@@ -215,6 +215,26 @@ def test_a_put_back_key_meets_wrong_fixes_by_where_the_intended_word_ranks(model
     assert (got["changed"], got["right"], got["second"], got["missed_first"]) == (0, 0, 0, 1)
 
 
+def test_a_hint_line_shows_words_left_alone_by_where_the_intended_word_ranks(model):
+    truth = ["tôi", "gõ", "nhanh"]
+    nearby = {
+        "xxx": ("xxx", {"phím": ["n"], "nhanh": ["f"]}),
+        "www": ("www", {"êm": ["n"]}),
+        "zzz": ("zzz", {"phím": ["n"]}),
+        "phin": ("phin", {"phím": ["n"]}),
+    }
+    cases = [(truth, 2, k, "near") for k in ["xxx", "www"]]
+    cases += [(["tôi", "gõ", "phím"], 2, "zzz", "near"), (["gõ", "phin"], 1, "phin", None)]
+    out, shown = tt.flags(model, cases, nearby, 2, 1000, 0, False)
+    assert out == dict(clean=1, mistyped=3, fixed=0)
+    assert shown[tt.FLOORS[0]] == dict(clean=1, first=1, second=1, third=0, absent=1)
+    for low, high in zip(tt.FLOORS, tt.FLOORS[1:]):
+        assert all(shown[low][k] >= shown[high][k] for k in shown[low])
+    # A word the fix changes is no hint.
+    out, shown = tt.flags(model, cases, nearby, 2, 0, 0, False)
+    assert out["fixed"] == 3 and sum(shown[tt.FLOORS[0]].values()) == 0
+
+
 def test_writes_each_decision_once_for_the_rust_check(model, tmp_path):
     truth = ["tôi", "gõ", "phin"]
     cases = [

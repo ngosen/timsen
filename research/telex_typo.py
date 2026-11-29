@@ -3,6 +3,7 @@
 usage: python -m research.telex_typo TABLE TESTFILE... --driver NEAR DICT ENGLISH KEEP [--plain] [--rare N]
            [--changed SCALE MARGIN] [--ways all|one|narrow|marks] [--write-fixes OUT] [--then MARGIN]
            [--then2] [--marks N] [--marks-after] [--slip mixed|mark] [--wrong SCALE MARGIN]
+           [--flags SCALE MARGIN]
        python -m research.telex_typo TABLE --driver NEAR DICT ENGLISH KEEP --keys KEYS... [--after WORDS] [--rare N]
 
 NEAR is scripts/ngosen_near.rs built against Ngó Sen's typing core; DICT, ENGLISH and KEEP are the word
@@ -26,6 +27,12 @@ unmarked letters the table lacks, one plain-letter edit away.
 typed would do at that scale and margin: words typed right that the fix changes (put back right),
 mistyped words fixed to another word with the intended word second, third or further among the
 candidates (put back as the slip), and mistyped words left alone with the intended word ranked first.
+
+--flags SCALE MARGIN prints, in place of the tables, what a hint line would show for each word
+the fix leaves alone at that scale and margin: for each floor in FLOORS, the words typed right
+whose best candidate beats keeping them by at least that much (shown wrongly), and the mistyped
+words so shown, by where the intended word ranks. The rating is the one with the word after when
+there is one, as by then the user may be past the word.
 
 --keys prints, for each of the keys typed after WORDS, what the core shows and the fix with its margin
 at each scale. --changed SCALE MARGIN lists, in place of the tables, each word typed right that the fix
@@ -59,6 +66,8 @@ from .text import MARKED, canon, edits, normalize, same, segments, strip_marks
 from .typo import known
 
 MARGINS = [0, 2, 4, 6, 8, 10, 12]
+# How far the best candidate must beat keeping a word left alone for a hint line to show it.
+FLOORS = [-4, -2, 0, 2, 4, 6, 8, 10]
 # How much each slip costs, in units of the scale: letters as scripts/ngosen_near.rs prints them.
 UNITS = {"n": 1, "s": 1, "t": 1, "r": 1, "p": 1, "m": 1, "k": 1, "e": 2, "i": 2, "f": 2.5}
 SCALES = [0, 2, 4, 6]
@@ -417,6 +426,46 @@ def wrongs(m, cases, nearby, scale, margin, rare, plain, then=None, marks=0, mar
     return out
 
 
+def beats(rating, scale):
+    """How far the best candidate of a rating beats keeping the word; -inf without candidates."""
+    stay, rated = rating
+    return max((score - scale * cost for _, score, cost in rated), default=-np.inf) - stay
+
+
+def flags(m, cases, nearby, scale, margin, rare, plain, then=None, marks=0, marks_after=False):
+    """Counts of a hint line for the words the fix leaves alone: words typed right and mistyped,
+    mistyped words fixed, and per floor of FLOORS the words typed right shown and the mistyped words
+    shown with the intended word first, second, third, or further or absent."""
+    shown_at = {f: dict(clean=0, first=0, second=0, third=0, absent=0) for f in FLOORS}
+    out = dict(clean=0, mistyped=0, fixed=0)
+    for truth, i, keys, kind in cases:
+        shown, words = nearby[keys]
+        ok = meant(truth[i], plain)
+        if ok(shown) != (kind is None):
+            continue
+        out["clean" if kind is None else "mistyped"] += 1
+        cands = nearby_words(m, shown, words, rare, marks)
+        if not cands:
+            continue
+        keep, left = m.id.get(shown, UNK), left_ids(m, truth, i, plain)
+        right = right_ids(m, truth, i, then)
+        rated = rate(m, left, keep, cands)
+        later = rate(m, left, keep, cands, right) if right else None
+        after = marks_after and seen(m, shown) >= max(rare, 1)
+        decision = staged(rated, later, scale, then, after)
+        if decision is not None and decision[0] >= margin:
+            out["fixed"] += kind is not None
+            continue
+        rating = later or rated
+        won = beats(rating, scale)
+        place = 0 if kind is None else rank(rating, scale, ok)
+        for f in FLOORS:
+            if won >= f:
+                key = "clean" if kind is None else {1: "first", 2: "second", 3: "third"}.get(place, "absent")
+                shown_at[f][key] += 1
+    return out, shown_at
+
+
 def write_fixes(m, cases, nearby, out, after=False):
     """One line per target that has nearby words, for the Rust check: the words before it, the word
     shown, each nearby word as WORD:UNITS, then the fix and its margin at the crate's scale, or `-`
@@ -526,6 +575,7 @@ def main():
     ap.add_argument("--after", default="", help="with --keys: the words typed before them")
     ap.add_argument("--keys", nargs="+", help="show the fix of each of these keys instead of scoring test files")
     ap.add_argument("--changed", nargs=2, metavar=("SCALE", "MARGIN"), help="list the clean words changed")
+    ap.add_argument("--flags", nargs=2, metavar=("SCALE", "MARGIN"), help="count what a hint line shows")
     ap.add_argument("--wrong", nargs=2, metavar=("SCALE", "MARGIN"), help="count what a put-back key meets")
     ap.add_argument("--ways", choices=list(WAYS), default="all", help="which ways to a candidate count")
     ap.add_argument("--write-fixes", help="write each decision at the crate's scale to this file")
@@ -551,6 +601,14 @@ def main():
         if a.write_fixes:
             with open(a.write_fixes, "a", encoding="utf-8") as out:
                 write_fixes(m, cases, nearby, out, a.then is not None)
+            continue
+        if a.flags:
+            args = (a.rare, a.plain, a.then, a.marks, a.marks_after)
+            out, shown_at = flags(m, cases, nearby, float(a.flags[0]), float(a.flags[1]), *args)
+            name = test.rsplit("/", 1)[-1]
+            print(name + ": " + " ".join(f"{k}={v}" for k, v in out.items()), flush=True)
+            for f, got in shown_at.items():
+                print(f"  floor {f}: " + " ".join(f"{k}={v}" for k, v in got.items()), flush=True)
             continue
         if a.wrong:
             args = (a.rare, a.plain, a.then, a.marks, a.marks_after, a.then2)
