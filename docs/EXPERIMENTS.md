@@ -4411,3 +4411,59 @@ if at some floor at least half the lines show a real slip at a slip rate of 1%, 
 least 5% of mistyped words, and the intended word is first for at least 70% of the slips shown. If
 it is first for less, but first to third for at least 85%, the line is worth building with the
 other candidates to pick from.
+
+Result (words typed right shown / mistyped words shown / intended word first, first to third of
+those / lines that show a slip at a slip rate of 1%):
+
+| fix, file, floor | typed right | mistyped | first, top 3 | slip at 1% |
+| --- | --- | --- | --- | --- |
+| typed keys, `wiki-unseen`, -2 | 0.011% | 10.5% | 93.3, 94.4 | 90% |
+| typed keys, `wiki-unseen`, 0 | 0.004% | 3.6% | 93.6, 94.9 | 91% |
+| typed keys, `forum-unseen`, -2 | 0.024% | 10.6% | 89.7, 92.7 | 82% |
+| typed keys, `forum-unseen`, 0 | 0.009% | 5.7% | 92.5, 94.7 | 86% |
+| typed keys, `social`, -2 | 0.234% | 15.3% | 87.9, 92.5 | 40% |
+| typed keys, `social`, 0 | 0.086% | 7.5% | 89.9, 94.0 | 47% |
+| marks, `wiki-unseen`, 2 | 0.334% | 52.9% | 97.3, 99.1 | 62% |
+| marks, `wiki-unseen`, 8 | 0.030% | 28.4% | 99.1, 99.9 | 91% |
+| marks, `forum-unseen`, 2 | 0.693% | 67.3% | 95.9, 99.3 | 50% |
+| marks, `forum-unseen`, 8 | 0.094% | 34.7% | 98.2, 99.8 | 79% |
+| marks, `social`, 2 | 3.175% | 65.1% | 89.4, 97.6 | 17% |
+| marks, `social`, 8 | 0.291% | 21.4% | 94.7, 99.2 | 43% |
+| marks, `social`, 10 | 0.112% | 10.3% | 95.6, 99.2 | 48% |
+
+The typed-keys fix shows almost nothing from floor 2 up (0.1% of mistyped words or less): a slip it
+leaves alone with a candidate that beats keeping it by 2 or more is rare, since the fix then makes
+it. At floor -4 it shows 13.6% to 23.2% of mistyped words, with 0.041% to 0.511% of words typed
+right. The marks fix shows 42.7% to 57.9% of words typed right at floor -4, and 0.8%, 1.6% and 6.6%
+at floor 0.
+
+Against the prediction:
+
+- Typed-keys fix, floor 0: words typed right shown missed on all, under (0.004%, 0.009%, 0.086%);
+  mistyped words shown missed on all, under (3.6% to 7.5% against 10% to 30%); the intended word
+  first missed on all, over (89.9% to 93.6% against 50% to 75%), second under (1.3% to 3.5%). Floor
+  4: missed on all, it shows almost nothing. Lines that show a slip at 1%: missed on all, over at
+  floor 0 (91%, 86%, 47% against 10% to 40%); at floor 4 there are 3 to 7 lines a file.
+- Marks fix, floor 0: words typed right shown 0.81% and 1.56%, under 2% (missed), 6.63% on `social`
+  (hit); shown 60.8% (hit), 73.2% and 76.4% (over); first 96.6% and 94.2% (over), 86.6% (hit).
+  Floor 8: typed right 0.030% and 0.094% (under), 0.291% (hit); shown 28.4%, 34.7%, 21.4% (hit);
+  first 99.1% and 98.2% (over), 94.7% (hit). Lines that show a slip at 1%: floor 0, 43% and 32%
+  (over), 10% (hit); floor 8, 91% and 79% (over), 43% (hit).
+
+By the bar set before the run, neither fix passes, both for `social` alone. The typed-keys fix at
+floor 0 passes on `forum-unseen` (86% of lines show a slip, 5.7% of mistyped words shown, first
+92.5%) and misses on `social` at 47% of lines; at a slip rate of 3% it is 73% there. The marks fix
+passes on `forum-unseen` at floor 2 (50%, 67.3%, 95.9%) and on `social` reaches at most 48% of lines,
+at floor 10.
+
+What the run shows that the bar did not ask: when a line shows a slip, its first candidate is right
+nine times in ten or more for both fixes, so a key that applies it needs no list. What decides is
+how often the line shows a word typed right, and that is a matter of the text: on `social`, chat
+spellings the table lacks are shown ten times as often as on the other files. Ngó Sen's keep list
+of chat spellings is loaded by the driver as a word list; whether it keeps those words from being
+targets was not checked.
+
+Conclusion: a hint line for slips left alone shows a right candidate when it shows a slip, but on
+chat text half its lines would show a word typed right. Not worth building as measured; worth
+measuring again on chat with the words a user keeps learned, which this run does not have. Limits:
+one slip per run, the rating with the next word as context, slip rates assumed.
