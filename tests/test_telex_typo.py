@@ -197,6 +197,24 @@ def test_judges_clean_and_mistyped_words_apart(model, driver, tmp_path):
     assert np.array_equal(out["today"][1].made, out["today"][1].right) and out["today"][1].right[0] == 1
 
 
+def test_a_put_back_key_meets_wrong_fixes_by_where_the_intended_word_ranks(model):
+    truth = ["tôi", "gõ", "nhanh"]
+    nearby = {
+        "xxx": ("xxx", {"phím": ["n"], "nhanh": ["f"]}),
+        "yyy": ("yyy", {"phím": ["n"], "êm": ["n"], "nhanh": ["f"]}),
+        "www": ("www", {"êm": ["n"]}),
+        "zzz": ("zzz", {"phím": ["n"]}),
+        "phin": ("phin", {"phím": ["n"]}),
+    }
+    cases = [(truth, 2, k, "near") for k in ["xxx", "yyy", "www"]]
+    cases += [(["tôi", "gõ", "phím"], 2, "zzz", "near"), (["gõ", "phin"], 1, "phin", None)]
+    got = tt.wrongs(model, cases, nearby, 2, 0, 0, False)
+    assert got == dict(clean=1, mistyped=4, changed=1, right=1, second=1, third=1, absent=1, missed_first=0)
+    # Short of the margin nothing is changed, and only zzz had the intended word first.
+    got = tt.wrongs(model, cases, nearby, 2, 1000, 0, False)
+    assert (got["changed"], got["right"], got["second"], got["missed_first"]) == (0, 0, 0, 1)
+
+
 def test_writes_each_decision_once_for_the_rust_check(model, tmp_path):
     truth = ["tôi", "gõ", "phin"]
     cases = [

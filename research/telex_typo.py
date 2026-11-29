@@ -2,7 +2,7 @@
 
 usage: python -m research.telex_typo TABLE TESTFILE... --driver NEAR DICT ENGLISH KEEP [--plain] [--rare N]
            [--changed SCALE MARGIN] [--ways all|one|narrow|marks] [--write-fixes OUT] [--then MARGIN]
-           [--then2] [--marks N] [--marks-after] [--slip mixed|mark]
+           [--then2] [--marks N] [--marks-after] [--slip mixed|mark] [--wrong SCALE MARGIN]
        python -m research.telex_typo TABLE --driver NEAR DICT ENGLISH KEEP --keys KEYS... [--after WORDS] [--rare N]
 
 NEAR is scripts/ngosen_near.rs built against Ngó Sen's typing core; DICT, ENGLISH and KEEP are the word
@@ -21,6 +21,11 @@ The clean pass counts words typed right that would be changed. The mistyped pass
 run a slip, drawn as KINDS says, and counts how often the intended word comes back; a slip the core
 reads as the intended word anyway is left out. "today" is the fix the crate has now: a word shown as
 unmarked letters the table lacks, one plain-letter edit away.
+
+--wrong SCALE MARGIN prints, in place of the tables, what a key that puts a changed word back as
+typed would do at that scale and margin: words typed right that the fix changes (put back right),
+mistyped words fixed to another word with the intended word second, third or further among the
+candidates (put back as the slip), and mistyped words left alone with the intended word ranked first.
 
 --keys prints, for each of the keys typed after WORDS, what the core shows and the fix with its margin
 at each scale. --changed SCALE MARGIN lists, in place of the tables, each word typed right that the fix
@@ -351,6 +356,67 @@ def changed(m, cases, nearby, scale, margin, rare, plain, then=None, marks=0, ma
             yield truth[i], decision[1], decision[0], " ".join(truth[max(0, i - 3) : i + 4])
 
 
+def deciding(rated, later, scale, then, after=False, latest=None, third=False):
+    """The rating whose best candidate `staged` decides on, or None when it decides nothing."""
+    if not after:
+        first = choose(*rated, scale)
+        if then is None or first is None or first[0] >= then:
+            return rated
+    if not later:
+        return None
+    second = choose(*later, scale)
+    if not third or second is None or second[0] >= then:
+        return later
+    return latest
+
+
+def rank(rating, scale, ok):
+    """Where the intended word is among the candidates of a rating, 1 for the best; 0 when absent."""
+    stay, rated = rating
+    best = {}
+    for word, score, cost in rated:
+        best[word] = max(best.get(word, -np.inf), score - scale * cost)
+    ranked = sorted(best.items(), key=lambda x: (-x[1], x[0]))
+    return next((k + 1 for k, (word, _) in enumerate(ranked) if ok(word)), 0)
+
+
+def wrongs(m, cases, nearby, scale, margin, rare, plain, then=None, marks=0, marks_after=False, third=False):
+    """Counts of what a put-back key meets at this scale and margin: words typed right and mistyped,
+    clean words changed, mistyped words fixed right, fixed wrong by where the intended word ranks
+    (2, 3, further or absent), and left alone with the intended word ranked first."""
+    out = dict(clean=0, mistyped=0, changed=0, right=0, second=0, third=0, absent=0, missed_first=0)
+    for truth, i, keys, kind in cases:
+        shown, words = nearby[keys]
+        ok = meant(truth[i], plain)
+        if ok(shown) != (kind is None):
+            continue
+        out["clean" if kind is None else "mistyped"] += 1
+        cands = nearby_words(m, shown, words, rare, marks)
+        if not cands:
+            continue
+        keep, left = m.id.get(shown, UNK), left_ids(m, truth, i, plain)
+        right = right_ids(m, truth, i, then)
+        rated = rate(m, left, keep, cands)
+        later = rate(m, left, keep, cands, right) if right else None
+        two = right_ids(m, truth, i, then, 2) if third else []
+        latest = rate(m, left, keep, cands, two) if two else None
+        after = marks_after and seen(m, shown) >= max(rare, 1)
+        decision = staged(rated, later, scale, then, after, latest, third)
+        made = decision is not None and decision[0] >= margin
+        if kind is None:
+            out["changed"] += made
+            continue
+        used = deciding(rated, later, scale, then, after, latest, third)
+        place = rank(used, scale, ok) if used else 0
+        if not made:
+            out["missed_first"] += place == 1
+        elif ok(decision[1]):
+            out["right"] += 1
+        else:
+            out[{2: "second", 3: "third"}.get(place, "absent")] += 1
+    return out
+
+
 def write_fixes(m, cases, nearby, out, after=False):
     """One line per target that has nearby words, for the Rust check: the words before it, the word
     shown, each nearby word as WORD:UNITS, then the fix and its margin at the crate's scale, or `-`
@@ -460,6 +526,7 @@ def main():
     ap.add_argument("--after", default="", help="with --keys: the words typed before them")
     ap.add_argument("--keys", nargs="+", help="show the fix of each of these keys instead of scoring test files")
     ap.add_argument("--changed", nargs=2, metavar=("SCALE", "MARGIN"), help="list the clean words changed")
+    ap.add_argument("--wrong", nargs=2, metavar=("SCALE", "MARGIN"), help="count what a put-back key meets")
     ap.add_argument("--ways", choices=list(WAYS), default="all", help="which ways to a candidate count")
     ap.add_argument("--write-fixes", help="write each decision at the crate's scale to this file")
     ap.add_argument("--then", type=float, help="decide a word that misses this margin again after the next word")
@@ -484,6 +551,11 @@ def main():
         if a.write_fixes:
             with open(a.write_fixes, "a", encoding="utf-8") as out:
                 write_fixes(m, cases, nearby, out, a.then is not None)
+            continue
+        if a.wrong:
+            args = (a.rare, a.plain, a.then, a.marks, a.marks_after, a.then2)
+            got = wrongs(m, cases, nearby, float(a.wrong[0]), float(a.wrong[1]), *args)
+            print(test.rsplit("/", 1)[-1] + ": " + " ".join(f"{k}={v}" for k, v in got.items()), flush=True)
             continue
         if a.changed:
             scale = None if a.changed[0] == "today" else float(a.changed[0])
