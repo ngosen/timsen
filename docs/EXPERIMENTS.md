@@ -4101,3 +4101,92 @@ shorthands turned into another word, which the five files of the bar have none o
 such shorthands are typed, and the second decision has the same fault. The word changes two words
 behind the cursor; what that costs the person typing was not measured. Limits as before: synthetic
 slips in assumed shares, Telex only, both words after taken as typed right.
+
+## 2026-11-29 · Tables without OpenSubtitles
+
+Question: OpenSubtitles comes with no licence (`docs/DATA_SOURCES.md`), so a Linux distribution
+cannot package a table counted from it. How much do the small and the large table lose when they
+are counted without it, and does a fifth forum file (ODC-By, like the other four) win back what
+subtitles gave? Subtitles are 35.1 million words and the only spoken text in the corpora; a forum
+file is about 43 million words of conversation in writing.
+
+Setup: two models from the stored corpora, `research.train MODEL wiki forum tech`:
+- without subtitles: `forum` is files 1 to 4, as in the released model;
+- with a fifth forum file: `research.fetch_fineweb forum 5` first, so `forum` is files 1 to 5.
+
+From each, `research.prune MODEL --bytes 12374504 --min-plain 1000` and `--bytes 50000000
+--min-plain 1000`, the released tables' file sizes. Scored with `research.evaluate` on the frozen
+`wiki`, `subs` and `forum` files against the released version 3 tables. The `subs` test file stays a
+test file: it is held out of the corpus and never ships.
+
+Check that `subs` is left out and the fifth file is in: no `subs` file in either corpus directory,
+and the model's token count against the released model's 535,893,473 falls by about 35 million
+without subtitles and rises by about 8 million with the fifth file.
+
+Prediction, before training:
+
+- without subtitles: `subs` loses the most, 0.5 to 1.5 points on each table; `forum` 0.05 to 0.3
+  points lower; `wiki` within 0.05 points, since the bytes freed by subtitle n-grams go to n-grams
+  of the remaining text;
+- with the fifth forum file: `forum` back to within 0.1 points of the released tables or above;
+  `subs` wins back less than half of its loss, since forum writing is not speech; `wiki` within
+  0.05 points;
+- every file within 0.5% of its target size.
+
+The check passed: neither corpus directory holds a `subs` file; the model without subtitles has
+494,865,151 tokens, 41.0 million fewer than the released model's 535,893,473 (subtitles are 35.1
+million words, and their many short lines add an end of segment each), and the one with the fifth
+forum file 541,526,502, 5.6 million more (about 8 million predicted; the file holds 42.3
+million words, so most of it is not counted, for a reason not yet looked into).
+
+Result. `research.evaluate`, with the "Ca dao and tục ngữ" file (`sayings`) scored too:
+
+| Table | File | `wiki` | `subs` | `forum` | `sayings` |
+| --- | --- | --- | --- | --- | --- |
+| small, released | 12,374,504 bytes | 96.03% | 95.74% | 93.27% | 75.79% |
+| small, without subtitles | 12,312,744 bytes | 96.09% | 94.23% | 93.32% | 75.96% |
+| small, without subtitles, fifth forum file | 12,313,592 bytes | 96.01% | 94.35% | 93.34% | 76.04% |
+| large, released | 49,687,280 bytes | 97.04% | 96.55% | 94.26% | 80.20% |
+| large, without subtitles | 49,687,672 bytes | 97.09% | 94.89% | 94.29% | 80.61% |
+| large, without subtitles, fifth forum file | 49,687,520 bytes | 97.00% | 95.04% | 94.45% | 80.58% |
+
+Against the prediction, without subtitles: `subs` loses 1.51 and 1.66 points, just over the 0.5
+to 1.5 predicted; `forum` does not lose (0.05 and 0.03 higher, against 0.05 to 0.3 lower predicted),
+and `wiki` moves by 0.06 and 0.05, at the edge of the 0.05 predicted. With the fifth forum file:
+`forum` is 0.07 and 0.19 above the released tables, as predicted; `subs` wins back 0.12 and 0.15
+of its loss, under half as predicted; `wiki` is within 0.05. Every file is within 0.5% of its
+target size, the small ones at 0.50% and 0.49%.
+
+Conclusion: leaving subtitles out costs only spoken text, about 1.5 points, and nothing on wiki or
+forum text; a fifth forum file adds a little on forum text and does not bring speech back. Which
+table ships cannot be decided from these sets: chat, with and without the personal dictionary, is
+what users type, and is not measured yet.
+
+## 2026-11-29 · Ca dao and tục ngữ on the released tables
+
+Question: should restore match the words typed against known sayings and take their marks? First,
+how well do the released tables restore sayings already?
+
+Setup: verse lines from six Vietnamese Wikiquote pages of ca dao and tục ngữ (CC BY-SA 4.0; the
+Sino-Vietnamese page left out), one verse line per line, three words or more, variants in brackets
+removed, duplicates dropped: 2,629 lines, 18,052 words. Kept in RAM, not committed. Scored with
+`research.evaluate` on both version 3 tables.
+
+Prediction, before the run: 88% to 93% of words right on the small table, against 96.03% on `wiki`:
+the vocabulary is old and rural and the lines are short, with little context. The large table is 0.5
+to 1.5 points higher.
+
+Result: 75.79% of words right on the small table and 80.20% on the large one (18,041 words
+scored); 31.61% and 41.12% of lines all right.
+
+Check that the file is sound: twelve lines drawn at random and restored by hand-run `table.read`
+show real misreadings, not a broken file: `cõng voi về dày mả tổ` comes back as `cộng với vẻ đầy ma
+tổ`, `có cá đổ vạ cho cơm` as `cò cá độ và chờ cơm`.
+
+Against the prediction: missed by far, the wrong way: 12 to 17 points under the 88% to 93%
+predicted on the small table, and the large table 4.41 points higher, not 0.5 to 1.5. A saying puts
+common syllables in an order prose never uses, so the counts pull each word to its everyday reading.
+
+Conclusion: restore gets about one word in four of a saying wrong, so taking the marks of a saying
+the words typed match is worth building. What decides it is how often a match is wrong on text that
+is not a saying: to measure on `wiki`, `forum` and chat, by the number of words that must match.
