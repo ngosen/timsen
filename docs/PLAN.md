@@ -246,4 +246,26 @@ machine; the only thing a user may choose to send is a score (see "From users").
   top 3 for only 27% of words, and suggestions have been measured to slow typing (`PRIOR_WORK.md`).
   Next try, if any: a larger model trained on a rented GPU, which ships only if it clearly beats the
   table on chat.
+- **Known sayings and verse.** The tables restore ca dao and tục ngữ badly: 75.79% of words right on
+  the small table, 80.20% on the large ("Ca dao and tục ngữ on the released tables"). A run whose
+  words match a known saying or line of verse could take its marks and fix its typos while typing,
+  as restore does now, or be completed once its first words are typed (`ai đem con sáo` → `sang
+  sông`). A saying is fixed, so a run that matches exactly one predicts its marks and its rest. Kept
+  as a separate list beside the table, not as counts: one occurrence in hundreds of millions of
+  words would be pruned away. Sources with a free licence, not yet merged or deduplicated:
+  Vietnamese Wikiquote, six pages of about 2,600 verse lines (CC BY-SA 4.0); Huình Tịnh Paulus Của's
+  "Tục ngữ, cổ ngữ, gia ngôn" (1896, public domain) on Wikisource, A to Đ, each saying followed by
+  an explanation the parser must leave out, in 1896 southern spelling; and Vietnamese Wiktionary,
+  672 idioms and 328 proverbs (CC BY-SA 4.0). These three are the sources, likely 5,000 to 6,000
+  sayings once merged. The larger printed collections are still under copyright, and Nguyễn Văn
+  Ngọc's "Tục ngữ phong dao" (public domain) has no text edition to take, only scans that would need
+  OCR; not worth it before the suggestion proves useful. Classic verse on Vietnamese Wikisource,
+  public domain by age: Truyện Kiều and Chinh phụ ngâm in full, Lục Vân Tiên, Cung oán ngâm khúc,
+  Hoa tiên and Nhị độ mai in parts, and the poems of Hồ Xuân Hương, Bà Huyện Thanh Quan, Nguyễn Công
+  Trứ, Nguyễn Khuyến, Trần Tế Xương and Nguyễn Đình Chiểu. Poets who published after 1930 (Tản Đà's
+  later work, Hàn Mặc Tử, Nguyễn Bính) are public domain in Vietnam but may not be in the United
+  States until 95 years after publication; left out until checked. To measure first: how many words
+  must match before a suggestion is shown, from how often a prefix of a saying occurs in `wiki`,
+  `forum` and chat text that goes on differently. Showing and accepting the suggestion is Ngó Sen's
+  part.
 - **macOS and Windows,** once there is a machine to try typing on them.
