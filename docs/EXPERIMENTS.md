@@ -4278,3 +4278,99 @@ the word as typed is right for 85% or more of them, a key that puts words back a
 and choosing among other candidates can wait. Of the ways of putting back, every changed word of the
 run is the one to build if it breaks a word in no more than 10% of runs with a changed word shown
 wrong at 2% forgotten on those two files; otherwise the way under 0.99 if it leaves more runs right.
+
+Result. The guess, per file at 0 / 2% / 5% of marked words typed without their marks:
+
+| file | changed words shown wrong | right as typed | written word 2nd, 3rd, not among |
+| --- | --- | --- | --- |
+| `wiki` | 0.595 / 0.644 / 0.727% | 100 / 92.4 / 82.4% | 2%: 4.6, 1.3, 1.7 · 5%: 10.5, 3.2, 3.9 |
+| `forum` | 1.000 / 1.090 / 1.209% | 100 / 91.7 / 83.2% | 2%: 4.9, 1.6, 1.8 · 5%: 10.5, 2.9, 3.4 |
+| `wiki-unseen` | 0.353 / 0.385 / 0.443% | 100 / 92.0 / 80.7% | 2%: 5.0, 1.3, 1.8 · 5%: 12.0, 3.5, 3.8 |
+| `forum-unseen` | 0.608 / 0.668 / 0.745% | 100 / 91.2 / 82.4% | 2%: 5.0, 2.3, 1.6 · 5%: 10.7, 4.2, 2.6 |
+| `social` | 2.232 / 2.428 / 2.722% | 100 / 92.2 / 82.3% | 2%: 3.2, 1.7, 2.8 · 5%: 7.8, 3.4, 6.4 |
+
+Putting changed words back, of the runs with a changed word shown wrong (run right / breaks a word
+shown right):
+
+| file, forgotten | every changed word | the last 3 | under 0.9 | under 0.99 |
+| --- | --- | --- | --- | --- |
+| `wiki`, 2% | 82.3 / 10.3 | 52.6 / 1.6 | 68.7 / 0.7 | 84.6 / 0.9 |
+| `forum`, 2% | 76.7 / 14.9 | 35.0 / 3.5 | 59.6 / 1.6 | 76.5 / 3.4 |
+| `wiki-unseen`, 2% | 80.9 / 12.3 | 49.4 / 3.2 | 67.8 / 0.9 | 83.0 / 1.9 |
+| `forum-unseen`, 2% | 77.8 / 13.1 | 44.3 / 2.8 | 63.5 / 0.8 | 76.3 / 2.5 |
+| `social`, 2% | 81.3 / 9.9 | 41.9 / 2.6 | 60.6 / 1.9 | 75.2 / 4.3 |
+| `wiki`, 5% | 61.7 / 23.2 | 46.5 / 4.8 | 59.3 / 2.0 | 72.3 / 3.6 |
+| `forum`, 5% | 53.2 / 33.6 | 29.7 / 10.0 | 51.1 / 4.5 | 62.9 / 10.4 |
+| `wiki-unseen`, 5% | 60.9 / 25.9 | 41.9 / 6.6 | 57.0 / 3.2 | 68.6 / 6.2 |
+| `forum-unseen`, 5% | 57.4 / 28.6 | 38.8 / 7.3 | 55.3 / 2.5 | 64.9 / 7.3 |
+| `social`, 5% | 60.8 / 22.9 | 35.8 / 6.4 | 50.8 / 5.1 | 61.1 / 10.2 |
+
+At 0% every way breaks nothing; every changed word leaves every run right, the last 3 39.2% to
+57.4%, under 0.9 67.9% to 75.0%, under 0.99 87.1% to 93.0%.
+
+The fixes (words typed right changed / mistyped words fixed wrong, with the intended word 2nd, 3rd,
+further or absent / mistyped words left alone with the intended word first / right as typed at a
+slip rate of 1% and 3%):
+
+| fix, file | changed | fixed wrong | left, first | as typed 1%, 3% |
+| --- | --- | --- | --- | --- |
+| typed keys, `wiki-unseen` | 0.0025% | 0.156% (3, 1, 29) | 6.8% | 61.3, 34.1 |
+| typed keys, `forum-unseen` | 0.027% | 0.460% (8, 0, 24) | 10.0% | 85.4, 65.6 |
+| typed keys, `social` | 0.078% | 0.406% (26, 7, 24) | 21.9% | 95.0, 86.1 |
+| marks, `wiki-unseen` | 0.0075% | 0.010% (1, 0, 1) | 38.2% | 98.7, 96.0 |
+| marks, `forum-unseen` | 0.027% | 0.030% (1, 0, 1) | 56.1% | 98.9, 96.6 |
+| marks, `social` | 0.040% | 0.007% (0, 0, 1) | 62.3% | 99.8, 99.4 |
+
+All three together for someone who types with marks, at 2% forgotten: the word as typed is right
+for 91.2% (slips 1%) and 90.0% (3%) of the wrong changes on `forum-unseen`, 92.4% and 92.1% on
+`social`. At 5% forgotten, 83.1%, 82.0%, 82.9% and 82.7%. The guess makes nearly all of them: per
+word it changes 0.67% and 2.43% wrongly there, the typed-keys fix 0.03% and 0.08%, the marks fix
+0.03% and 0.04%.
+
+Against the prediction:
+
+- Forgotten 0%: hit on all. The changed words shown wrong are those of the entry above, to the
+  hundredth, so the example types as it did.
+- Forgotten 2%: right as typed missed on all, below (91.2% to 92.4% against 94% to 98%; `social`
+  92.2% against 97% or more); written word second hit on `social` (3.2%), over on the other four
+  (4.6% to 5.0%). Every changed word: run right hit on all, breaks hit on four and missed on `social`
+  (9.9%, under 10%). The last 3: hit on all. Under 0.9: run right hit on four, `forum` 59.6% under;
+  breaks hit on three, `forum` 1.6% and `social` 1.9% over. Under 0.99: run right hit on `wiki` and
+  `wiki-unseen`, under on the other three (75.2% to 76.5%); breaks hit on three, `wiki` 0.9% under,
+  `social` 4.3% over.
+- Forgotten 5%: right as typed missed on all, below (80.7% to 83.2% against 88% to 95%). Every
+  changed word: run right hit on all; breaks hit on three, `wiki` 23.2% and `social` 22.9% under.
+  Under 0.99: run right missed on all, below (61.1% to 72.3%); breaks hit on `wiki` and
+  `wiki-unseen`, over on the other three (7.3% to 10.4%).
+- Typed-keys fix: words typed right changed hit on all three. Fixed wrong hit on `wiki-unseen`,
+  over on `forum-unseen` (0.46%) and `social` (0.41%). Intended word second hit on `social` (46%),
+  under on the other two (9% and 25%); third hit on `social` (12%), under on the other two. Left
+  alone with the intended word first hit on `wiki-unseen` and `forum-unseen` (10.0%), over on
+  `social` (21.9%). As typed at 1%: hit on two, over on `social` (95.0%); at 3%, the same.
+- Marks fix: words typed right changed hit on `wiki-unseen` (0.0075%), under on `forum-unseen`
+  (0.027%) and `social` (0.040%), against 0.041% and 0.061% in the entry named; why they differ was
+  not checked. Fixed wrong missed on all, far under (0.007% to 0.030% against 0.2% to 1%), so where
+  the intended word is among so few says nothing.
+
+By the bar set before the run: the word as typed is right for 91.2% and 92.4% of wrong changes, 85%
+or more, so a key that puts words back as typed is enough, and choosing among other candidates can
+wait. Putting every changed word back breaks a word shown right in 13.1% of runs on `forum-unseen`,
+over 10%, and the way under 0.99 leaves fewer runs right there (76.3% against 77.8%) and on `social`
+(75.2% against 81.3%): by the bar neither way is chosen.
+
+What the run shows that the bar did not ask: when the guess changes a word wrongly, it nearly always
+did so to a word typed as meant, and when a typed-keys fix is wrong the intended word is usually not
+among its candidates at all (29 of 33 on `wiki-unseen`, 24 of 32 on `forum-unseen`), so a list
+would rarely help there either. What hurts putting back is the other side: a forgotten mark the
+guess put right is taken away too, in a tenth to a seventh of runs at 2% and a quarter to a third at
+5%. Confidence tells some of those apart: under 0.9 breaks 0.7% to 1.9% of runs at 2%, but leaves a
+wrong word in 31% to 40%. And many slips are left alone with the intended word ranked first: 7% to
+22% of words with a slip, 38% to 62% of those with a mark key left out. A key that applies the
+first candidate would reach those; one that puts back cannot.
+
+Conclusion: a key that puts changed words back as typed is the right fix for nine in ten of the
+wrong changes someone typing with marks meets, at 2% forgotten; at 5%, eight in ten. Putting back
+the whole run trades runs left right against right words broken, and a confidence limit trades the
+other way; neither wins by the bar. Limits: synthetic typing with forgotten marks drawn at fixed
+rates and one slip per run, the typed-keys and marks fixes measured apart from the guess and joined
+by assumed slip rates, Ngó Sen's keep list not loaded.
