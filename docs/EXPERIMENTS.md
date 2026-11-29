@@ -4214,3 +4214,67 @@ as typed is then always right, and the next reading or one of the two after it i
 94% of phrases. Pointing at a word by typing it again reaches 95% to 99% of wrong words typed as
 written. Limits: synthetic typing, every word right as typed or wholly without marks; the shorthand
 list and the typo fixes of Ngó Sen are not part of it.
+
+## 2026-11-29 · Whether putting a changed word back as typed is the fix a user wants
+
+Question: the entry above found that, typed as written, the words as typed are always the right
+reading of a phrase the guess changed wrongly. That holds because each word was typed as meant. A
+user who types with marks still forgets a mark now and then, and the typed-keys fix and the marks
+fix change words too: a slip fixed to the wrong word (`tohoi` to `tôi` for `thôi`) is not put right
+by giving back the slip. When the input method changes a word wrongly, how often is the word as
+typed the right one, and how often is it another candidate? And when a key puts every changed word
+of the run back at once, how often does that break a word the guess had put right?
+
+Setup, two parts.
+
+- The guess: `cargo run --release --example revert_eval TABLE RUNS TRUTH` on the released table,
+  with RUNS and TRUTH of the entry above (`wiki`, `forum`, `wiki-unseen`, `forum-unseen`,
+  `social`). Each run is typed as written, but each word with marks is typed without them at a rate
+  of 0, 2% or 5% (a fixed draw per word). After the last word, with the run open, each changed word
+  shown wrong is scored: typed as meant (the word as typed is right), or typed without its marks,
+  with the written word second, third or not among `Typing::choices`. Each run with one is scored
+  four ways of putting changed words back: every changed word of the run, those among the last 3
+  words, those whose guess has a confidence under 0.9, and under 0.99. Each way leaves the run
+  right, breaks a word shown right (a forgotten mark the guess put back), or leaves a word wrong.
+- The fixes: `research.telex_typo --wrong SCALE MARGIN` on `wiki-unseen`, `forum-unseen` and
+  `social`, with the search Ngó Sen uses (`--ways marks`, scale 2). The typed-keys fix at the
+  margin of Ngó Sen's strongest setting: `--then 2 --wrong 2 2`. The marks fix as Ngó Sen has it:
+  `--marks 1000000000000 --marks-after --then 12 --slip mark --wrong 2 12`. Counted: words typed
+  right that are changed (the word as typed is right), mistyped words fixed right, fixed wrong with
+  the intended word second, third or further, and mistyped words left alone with the intended word
+  ranked first (a key that fixes could reach them; a key that puts back cannot).
+
+How often people slip or forget a mark is not known, so the shares are given at slip rates of 1%
+and 3% of words, from the counts per word typed right and per word mistyped.
+
+Seen before this prediction: `revert_eval` on the first 2,000 lines of `wiki`. At 2% forgotten,
+97.0% of changed words shown wrong are right as typed, and putting every changed word back breaks a
+word shown right in 15.6% of the 64 runs with one (12 words); at 5%, 92.9% and 37.3%. The last two
+ways were added after that run, and seen on the same lines once.
+
+Prediction, before any run on the files:
+
+- Forgotten 0%: changed words shown wrong as the entry above has them typed as written (0.60%,
+  1.00%, 0.35%, 0.61%, 2.23%), every one right as typed, and putting every changed word back leaves
+  every run right. This is the check that the example types as the entry above did.
+- Forgotten 2%: right as typed 94% to 98% of changed words shown wrong, 97% or more on `social`;
+  the written word second for 1% to 4%. Putting every changed word back: run right 75% to 88%,
+  breaks a word in 10% to 22% of runs. The last 3: run right 35% to 55%. Confidence under 0.9: run
+  right 60% to 75%, breaks under 1%. Under 0.99: run right 80% to 92%, breaks 1% to 4%.
+- Forgotten 5%: right as typed 88% to 95%, 94% or more on `social`. Every changed word: run right
+  50% to 70%, breaks 25% to 45%. Under 0.99: run right 75% to 88%, breaks 2% to 7%.
+- The typed-keys fix at margin 2: words typed right changed 0.001% to 0.01% on `wiki-unseen`,
+  0.005% to 0.03% on `forum-unseen`, 0.03% to 0.1% on `social`; mistyped words fixed wrong 0.1% to
+  0.4% of mistyped words, the intended word second for 30% to 60% of those and third for 5% to 15%;
+  left alone with the intended word first, 3% to 10% of mistyped words. At a slip rate of 1%, right
+  as typed for 50% to 90% of the words it changes wrongly; at 3%, 30% to 75%.
+- The marks fix: words typed right changed near the entry "A mark key left out, decided only once
+  the next word ends" (0.008%, 0.041%, 0.061%); words with a mark key left out fixed wrong 0.2% to
+  1%, the intended word second for 40% to 70% of those.
+
+The bar, set now. For someone who types with marks, at 2% forgotten and a slip rate of 1% for both
+kinds of slip, adding the wrong changes of all three per word on `forum-unseen` and `social`: if
+the word as typed is right for 85% or more of them, a key that puts words back as typed is enough,
+and choosing among other candidates can wait. Of the ways of putting back, every changed word of the
+run is the one to build if it breaks a word in no more than 10% of runs with a changed word shown
+wrong at 2% forgotten on those two files; otherwise the way under 0.99 if it leaves more runs right.
