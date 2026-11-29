@@ -24,6 +24,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Run::keep` keeps any syllable as typed, whatever changed it (a fix or the guess), and returns a
+  `Held` that `Run::release` takes to bring the syllable back as it went in. For an input method's
+  key that puts the changed words of a run back as typed, and a second press that undoes that.
+  `Run::confidence` gives how sure the guess is of one syllable.
 - `Run::push_marks` and `Typing::fix_marks` fix a word the table knows to one that differs from it
   only in marks (`những` typed as `nhuwng`, `được` as `dduowc`), given the words an input method
   found near the keys typed. Keeping the word is scored as that word, and the word is decided only
