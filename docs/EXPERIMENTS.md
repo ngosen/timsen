@@ -4374,3 +4374,40 @@ the whole run trades runs left right against right words broken, and a confidenc
 other way; neither wins by the bar. Limits: synthetic typing with forgotten marks drawn at fixed
 rates and one slip per run, the typed-keys and marks fixes measured apart from the guess and joined
 by assumed slip rates, Ngó Sen's keep list not loaded.
+
+## 2026-11-29 · A hint line for the slips the fix leaves alone
+
+Question: the entry above found many slips left alone with the intended word ranked first: 7% to
+22% of words with a slip, 38% to 62% of those with a mark key left out. Nothing on the screen
+changes for those, so a user does not know the input method has a candidate. A line beside the
+cursor (`Ctrl: tohoi → thôi`) could show it until the run ends, and a key apply it, also after the
+user typed on. How often would such a line show a word typed right (noise), and when it shows a
+slip, how often is its candidate the intended word?
+
+Setup: `research.telex_typo --flags SCALE MARGIN` on `wiki-unseen`, `forum-unseen` and `social`,
+with the search Ngó Sen uses (`--ways marks`, scale 2), as in the entry above: the typed-keys fix at
+margin 2 (`--then 2 --flags 2 2`) and the marks fix (`--marks 1000000000000 --marks-after --then 12
+--slip mark --flags 2 12`). A word the fix leaves alone is shown when its best candidate beats
+keeping it by at least a floor, for floors -4 to 10. The rating is the one with the word after when
+there is one. Counted per floor: words typed right shown (per word typed right), and mistyped words
+shown (per word mistyped) by where the intended word ranks. The share of lines that show a real slip
+is given at slip rates of 1% and 3%.
+
+Nothing of this run was seen before this prediction.
+
+Prediction:
+
+- Typed-keys fix. Floor 0: words typed right shown 0.1% to 0.5% on `wiki-unseen`, 0.2% to 1.5% on
+  `forum-unseen` and `social`; mistyped words shown 10% to 30%; the intended word first for 50% to
+  75% of those, second for 10% to 20%. Floor 4: words typed right 0.05% to 0.5%; mistyped 5% to
+  15%; first 60% to 85%. Lines that show a slip at a slip rate of 1%: 10% to 40% at floor 0, 20% to
+  60% at floor 4.
+- Marks fix. Floor 0: words typed right shown 2% to 8%; words with a mark key left out shown 40% to
+  70%, the intended word first for 70% to 90%. Floor 8: words typed right 0.1% to 1%; shown 20% to
+  45%, first 80% to 95%. Lines that show a slip at 1%: under 15% at floor 0, 15% to 60% at floor 8.
+
+The bar, set now, for each fix apart, on `forum-unseen` and `social`: a hint line is worth building
+if at some floor at least half the lines show a real slip at a slip rate of 1%, the line shows at
+least 5% of mistyped words, and the intended word is first for at least 70% of the slips shown. If
+it is first for less, but first to third for at least 85%, the line is worth building with the
+other candidates to pick from.
