@@ -58,4 +58,8 @@ out abbreviations (`ko` → `không`), which restore deliberately keeps as typed
   voz.vn, daynhauhoc.com, viblo.asia, kipalog.com) from FineWeb-2 files 1 to 29, with a 50%
   marked-word bar, since their English terms carry no marks. The forum corpus leaves these hosts
   out, so no page is counted twice.
+- Dialogue (`research.fetch_fineweb dialogue`) keeps only the dash-led lines that read as speech
+  from pages that are not forums, mostly story sites; it stands in for the spoken text of subtitles.
+  Hosts whose name marks adult content are dropped (`ADULT`), so ambiguous syllables do not learn
+  explicit readings.
 - Tone placement is normalized to the new style (`hoà`, `thuỷ`) before counting.
