@@ -4190,3 +4190,65 @@ common syllables in an order prose never uses, so the counts pull each word to i
 Conclusion: restore gets about one word in four of a saying wrong, so taking the marks of a saying
 the words typed match is worth building. What decides it is how often a match is wrong on text that
 is not a saying: to measure on `wiki`, `forum` and chat, by the number of words that must match.
+
+## 2026-11-29 · Dialogue from stories in place of subtitles
+
+Question: tables counted without OpenSubtitles lose about 1.5 points on `subs` ("Tables without
+OpenSubtitles"), and a fifth forum file wins back almost none of it. Does dialogue taken from
+FineWeb-2 (ODC-By) win it back? Subtitles are translated film dialogue; the dash-led lines of speech
+in stories and interviews are the nearest text with a licence.
+
+Setup: `research.fetch_fineweb dialogue 1` and `dialogue 2` keep, from pages that are not forums or
+adult sites, the lines that start with a dash and read as speech (end on a particle or an address
+word, or hold `?` or `!`; 2 to 40 words), when such lines are at least five and at least half of
+the page's dash lines. A probe of the first 4,000 pages of file 0 kept 65 pages and 27,526 words;
+most kept lines were speech, some were interview or FAQ questions. Model: the one with the fifth
+forum file plus `dialogue`, `research.train MODEL wiki forum tech dialogue`; pruned to the same two
+sizes and scored as in "Tables without OpenSubtitles", against those tables, on `wiki`, `subs`,
+`forum`, `sayings`, and the held-out `dialogue-1` test file.
+
+Check: the model's token count rises over 541,526,502 by about the words fetched plus one end of
+segment per line.
+
+Prediction, before fetching:
+
+- each file gives 10 to 20 million words of dialogue;
+- `subs` wins back 0.5 to 1.0 of the 1.5 points lost, on each table;
+- `wiki` within 0.05 points; `forum` within 0.1; `sayings` within 0.3;
+- `dialogue-1` at least 1 point higher than without it;
+- every file within 0.5% of its target size.
+
+Fetching files 1 and 2 missed the first prediction: 4,031,909 and 4,182,415 words (15,681 and
+15,789 pages, mostly story sites such as truyenfull.vn and truyenyy.com), not 10 to 20 million. The
+probe's first 4,000 pages held more stories than the rest of the file (1.6% of pages kept against
+0.7%). So the setup changes before training: files 1 to 8, about 33 million words, near the 35.1
+million of subtitles; the test file is `dialogue-1` and `dialogue-2` joined (537 lines). The other
+predictions stand.
+
+Check: `research.train` counted 508,958,879 words against 477,960,135 for the model with the fifth
+forum file, 30,998,744 more, exactly the words the eight files fetched. (The token counts quoted in
+"Tables without OpenSubtitles" come from another count and are not comparable with these.)
+
+Result. `research.evaluate`; "before" is the table with the fifth forum file and no dialogue:
+
+| Table | `wiki` | `subs` | `forum` | `sayings` | `dialogue` |
+| --- | --- | --- | --- | --- | --- |
+| small, released (with subtitles) | 96.03% | 95.74% | 93.27% | 75.79% | 91.28% |
+| small, before | 96.01% | 94.35% | 93.34% | 76.04% | 90.84% |
+| small, with dialogue, 12,313,608 bytes | 95.89% | 94.98% | 93.34% | 76.69% | 92.47% |
+| large, released (with subtitles) | 97.04% | 96.55% | 94.26% | 80.20% | 92.00% |
+| large, before | 97.00% | 95.04% | 94.45% | 80.58% | 91.88% |
+| large, with dialogue, 49,686,112 bytes | 96.95% | 95.63% | 94.38% | 81.11% | 93.71% |
+
+Against the prediction: `subs` wins back 0.63 and 0.59 points, inside the 0.5 to 1.0 predicted;
+`dialogue` gains 1.63 and 1.83, over the 1 predicted; `forum` moves by 0 and 0.07, inside 0.1.
+Missed: `wiki` loses 0.12 on the small table, more than the 0.05 predicted (0.05 on the large, at
+the edge), as dialogue n-grams take bytes from prose; and `sayings` gains 0.65 and 0.53, more than
+the 0.3 predicted, the right way. Both files are within 0.01% of the released sizes. The
+`dialogue` test file is small (537 lines, 5,897 words), so its gains carry more noise than the
+others.
+
+Conclusion: dialogue from stories wins back about 40% of what leaving subtitles out cost on
+`subs`, and does better than the released tables on dialogue and sayings, for 0.05 to 0.12 points
+of `wiki`. Against the released tables the small one is still 0.76 points behind on `subs` and the
+large one 0.92. As before, chat decides which table ships.
