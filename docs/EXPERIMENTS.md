@@ -4459,3 +4459,45 @@ from one long thread.
 Conclusion: a capital mid-sentence is worth a quarter to a half point on edited text at no cost to
 other words, and costs one number per word in the table. What it leaves is choosing between two
 names, which needs the name's neighbours: a list of full names is the next step.
+
+## 2026-11-30 · Tables without subtitles on chat
+
+Question: the tables counted without OpenSubtitles, with dialogue from stories in their place
+("Dialogue from stories in place of subtitles"), are to replace the released ones. Chat is what
+users type, and subtitles were the only spoken text: how much do the new tables lose on chat,
+alone and with the personal dictionary?
+
+Setup: the chat set rebuilt from the same Messenger export as in "Format version 3: one byte per
+count, under 50 MB" (the maintainer's own messages, links and repeated messages removed, the
+latest 20,000 kept), read from the export's zips in place; `research.chat_testset` makes 17,453
+sentences and 117,116 words, fewer than the 18,553 and 126,027 then, as the filtering script was
+rewritten. Kept in RAM and deleted after the run. `research.personal TABLE CHAT 0 auto` on the
+released small and large tables and on the new ones (`wiki forum tech dialogue`, same sizes).
+
+Prediction, before scoring:
+
+- table alone: the new tables 0.3 to 1.0 points under the released ones of the same size;
+- with the personal dictionary: 0 to 0.4 points under, as the dictionary learns the user's own
+  spoken style.
+
+Result, word accuracy on 114,571 scored words:
+
+| Table | alone | with the personal dictionary |
+| --- | --- | --- |
+| small, released | 82.82% | 89.42% |
+| small, new | 83.15% | 89.49% |
+| large, released | 83.89% | 88.81% |
+| large, new | 84.14% | 88.98% |
+
+The released tables score within 0.2 points of their figures on the set built in "Format version
+3" (82.92%, 83.93%, 89.24%, 88.49%), so the rebuilt set measures much the same text.
+
+Against the prediction: missed, the other way. The new tables are not under the released ones but
+above them: 0.33 and 0.25 points alone, 0.07 and 0.17 with the personal dictionary. A likely reason,
+not checked: subtitles are translated film dialogue, not how this user writes messages, and the
+dialogue lines and the fifth forum file that replace them are closer to it.
+
+Conclusion: leaving subtitles out costs nothing on chat, on this user's messages. The new tables
+can replace the released ones; the small one stays the default (89.49% against 88.98% with the
+personal dictionary). One user's messages are not all users: the ranking should be checked again
+when another chat set exists.
