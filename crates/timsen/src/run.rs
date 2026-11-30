@@ -92,7 +92,7 @@ impl Held {
 /// whether those differ from it only in marks ([`Run::push_marks`]).
 struct Waiting {
     at: usize,
-    nearby: Vec<(String, f64)>,
+    nearby: Vec<(String, f64, f64)>,
     marks: bool,
 }
 
@@ -174,7 +174,7 @@ impl<'t> Run<'t> {
         let at = self.shown.len() - 1;
         if self.fixed[at].is_none() && !nearby.is_empty() {
             let nearby = (nearby.iter())
-                .map(|near| (near.word.to_string(), near.cost))
+                .map(|near| (near.word.to_string(), near.cost, near.keep_bonus))
                 .collect();
             self.waiting = Some(Waiting {
                 at,
@@ -198,7 +198,7 @@ impl<'t> Run<'t> {
         let at = self.shown.len() - 1;
         if self.fixed[at].is_none() && !nearby.is_empty() {
             let nearby = (nearby.iter())
-                .map(|near| (near.word.to_string(), near.cost))
+                .map(|near| (near.word.to_string(), near.cost, near.keep_bonus))
                 .collect();
             self.waiting = Some(Waiting {
                 at,
@@ -226,7 +226,11 @@ impl<'t> Run<'t> {
         }
         let typed = typed.clone();
         let nearby: Vec<Nearby> = (nearby.iter())
-            .map(|(word, cost)| Nearby { word, cost: *cost })
+            .map(|(word, cost, keep_bonus)| Nearby {
+                word,
+                cost: *cost,
+                keep_bonus: *keep_bonus,
+            })
             .collect();
         let i = self.context.len() + at;
         let fix = (self.fix_margin)
@@ -1033,7 +1037,11 @@ mod tests {
     /// Pushes a word with the words near its keys and applies the change, as an input method would.
     fn type_nearby(run: &mut Run, word: &str, nearby: &[(&str, f64)]) {
         let nearby: Vec<Nearby> = (nearby.iter())
-            .map(|&(word, cost)| Nearby { word, cost })
+            .map(|&(word, cost)| Nearby {
+                word,
+                cost,
+                keep_bonus: 0.0,
+            })
             .collect();
         run.push_nearby(word, &nearby);
         if let Some(c) = run.change(false, Reach::Run, ToneStyle::New) {
@@ -1208,7 +1216,11 @@ mod tests {
     /// Pushes a word with the words that differ from it only in marks and applies the change.
     fn type_marks(run: &mut Run, word: &str, raw: Option<&str>, nearby: &[(&str, f64)]) {
         let nearby: Vec<Nearby> = (nearby.iter())
-            .map(|&(word, cost)| Nearby { word, cost })
+            .map(|&(word, cost)| Nearby {
+                word,
+                cost,
+                keep_bonus: 0.0,
+            })
             .collect();
         run.push_marks(word, raw, &nearby);
         if let Some(c) = run.change(false, Reach::Run, ToneStyle::New) {
@@ -1299,6 +1311,7 @@ mod tests {
         let near = [Nearby {
             word: "gõ",
             cost: 1.0,
+            keep_bonus: 0.0,
         }];
         let fix = run.typing.fix_marks(1, false, &near).unwrap();
         assert!(fix.margin < -5.0, "{}", fix.margin);
