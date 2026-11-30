@@ -2,14 +2,15 @@
 
 usage: python -m research.evaluate MODEL.npz|TABLE.timsen TESTFILE... [--min-tri N] [--min-bi N]
        [--backoff X] [--leftover GAMMA] [--breaks] [--sayings FILE... --min-match K] [--capitals NPZ]
-       [--names FILE... [--names-anywhere] [--names-min N]]
+       [--names FILE... [--names-anywhere] [--names-min N]] [--extras FILE]
 Test files hold one sentence per line. hoà/hòa count as the same word. With --breaks, runs go on
 across commas, digits and symbols (see text.segments), for a model trained with --breaks; the
 <p> they become is not scored. "names" scores the words written with a capital mid-sentence; with
 --capitals, restore uses that capital as evidence (see research.capitals). With --sayings, a run
 that matches K words in a row of a listed saying or verse line takes their marks (see
 research.sayings). With --names, a listed name typed whole takes its marks, by default only where
-it is written with capitals (see research.names).
+it is written with capitals (see research.names). --extras takes all three from the file the crate
+reads (see research.extras).
 """
 
 import argparse
@@ -17,8 +18,8 @@ import os
 
 import numpy as np
 
+from . import extras, table
 from . import model as model_mod
-from . import table
 from .model import Model
 from .names import Names
 from .sayings import Sayings
@@ -87,6 +88,7 @@ def main():
     ap.add_argument("--names", nargs="+", default=[], help="files of names of people and places to match")
     ap.add_argument("--names-anywhere", action="store_true", help="match names typed in lower case too")
     ap.add_argument("--names-min", type=int, default=2, help="shortest name matched, in words")
+    ap.add_argument("--extras", help="capitals, sayings and names from a research.extras file")
     a = ap.parse_args()
     model_mod.BACKOFF = np.log(a.backoff)
     model_mod.LEFTOVER = a.leftover
@@ -99,9 +101,14 @@ def main():
     if a.capitals:
         m.load_capitals(a.capitals)
     sayings = Sayings.load(a.sayings, a.min_match) if a.sayings else None
+    names = Names.load(a.names, not a.names_anywhere, a.names_min) if a.names else None
+    if a.extras:
+        cap_logp, default, said, a.min_match, named = extras.read(a.extras)
+        m.set_capitals(cap_logp, default)
+        a.capitals = a.extras
+        sayings, names = Sayings(said, a.min_match), Names(named)
     if sayings:
         print(f"  sayings: {len(sayings.index):,} windows of {a.min_match} words", flush=True)
-    names = Names.load(a.names, not a.names_anywhere, a.names_min) if a.names else None
     if names:
         print(f"  names: {len(names.index):,}", flush=True)
 

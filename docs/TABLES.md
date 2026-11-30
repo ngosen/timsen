@@ -56,6 +56,32 @@ They differ in how many rare word sequences they keep. Both leave out unmarked w
 either way, and leaving them out cost nothing measurable ("Trimming the table vocabulary" in
 [`EXPERIMENTS.md`](EXPERIMENTS.md)).
 
+## The extras file
+
+Each version 2 release also has an extras file (`small.extras`, `large.extras`; the two are the
+same, 2.54 MB), read with `Table::load_extras`. With it a capital typed mid-sentence counts as
+evidence for a name, and a run takes the marks of a listed saying or line of verse once four of its
+words match, and of a listed name typed with capitals. It holds 39,533 words with capital counts,
+30,204 sayings and lines of verse, and the 15,625 names the corpora write one way:
+
+```
+python -m research.extras TABLE.timsen OUT.extras capitals.npz sayings.txt --names trusted.txt
+```
+
+| | Small | Small + extras | Large | Large + extras |
+| --- | --- | --- | --- | --- |
+| Wikipedia | 95.89% | 96.26% | 96.95% | 97.21% |
+| Subtitles | 94.98% | 94.99% | 95.63% | 95.63% |
+| Forum | 93.34% | 93.81% | 94.38% | 94.69% |
+| Dialogue | 92.47% | 92.73% | 93.71% | 93.91% |
+| Sayings on the list | 76.69% | 97.30% | 81.11% | 97.73% |
+
+A saying not on the list gets what the table alone gives. Chat with the extras is not measured yet:
+messages are mostly typed in lower case, where capitals add nothing, and a saying matches only once
+four of its words are typed in a row. The file costs 0.05 ms per key or less and about 22 MB once
+loaded ("The extras file for the version 2 tables" and "Capitals and sayings in the crate" in
+[`EXPERIMENTS.md`](EXPERIMENTS.md)).
+
 ## How the sizes were chosen
 
 The two sizes were chosen on 2026-10-15 from tables pruned by count, in format version 1 and before

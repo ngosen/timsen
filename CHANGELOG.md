@@ -10,6 +10,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   mid-sentence counts as evidence for a name, and a run takes the marks of a listed saying or verse
   line once four of its words match. `Typing::mid_sentence` says a run goes on a sentence already
   begun. Restores exactly like `research.model` with the same file.
+- The version 2 releases carry an extras file (`small.extras`, `large.extras`): capital counts,
+  30,204 sayings and lines of verse, and 15,625 names of people and places from Wikidata that the
+  corpora write one way. With it the small table scores 96.26% on Wikipedia and 93.81% on forum
+  text, from 95.89% and 93.34% (`docs/TABLES.md`). `research.evaluate --extras` scores a table with
+  such a file.
 
 ### Changed
 
