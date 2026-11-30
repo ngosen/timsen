@@ -1,4 +1,4 @@
-from research.sayings import Sayings
+from research.sayings import Sayings, clean
 from research.text import strip_marks
 
 
@@ -28,3 +28,43 @@ def test_two_sayings_that_read_a_window_differently_leave_it_alone():
 def test_old_and_new_tone_placement_are_one_reading():
     s = Sayings(["hòa cả làng đi", "hoà cả làng đi"], 3)
     assert s.apply(plain("hoa ca lang"), ["hoa", "ca", "lang"]) == ["hoà", "cả", "làng"]
+
+
+KNOWN = {
+    "lìa": 500,
+    "lià": 6,
+    "người": 900,
+    "ngườị": 20,
+    "mùa": 90,
+    "nhân": 900,
+    "nhơn": 5,
+    "bá": 80,
+    "tính": 700,
+    "tánh": 30,
+    "ai": 999,
+    "đi": 999,
+}
+
+
+def test_a_tone_on_the_wrong_vowel_moves_to_a_known_word():
+    kept, dropped, moved, _ = clean(["ai đi lià"], KNOWN)
+    assert kept == ["ai đi lìa"]
+    assert (dropped, moved) == (0, 1)
+
+
+def test_a_line_with_a_word_that_cannot_be_repaired_is_dropped():
+    # Two words run together and two tones on one word are not guessed at.
+    kept, dropped, _, _ = clean(["ai đi bannàng", "ai đi vừạ", "ai đi ngườị"], KNOWN)
+    assert kept == []
+    assert dropped == 3
+
+
+def test_an_old_spelling_adds_a_modern_copy():
+    kept, _, _, copies = clean(["Bá nhơn, bá tánh"], KNOWN)
+    assert kept == ["bá nhơn, bá tánh", "bá nhân, bá tính"]
+    assert copies == 1
+
+
+def test_the_same_line_from_two_sources_is_kept_once():
+    kept, _, _, _ = clean(["Ai đi mùa", "ai đi mùa."], KNOWN)
+    assert kept == ["ai đi mùa"]
