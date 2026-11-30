@@ -6,12 +6,13 @@ who mostly write long edited text.
 
 | | Small (default) | Large |
 | --- | --- | --- |
-| File | 12.37 MB | 49.69 MB |
-| Chat + personal | 89.24% | 88.49% |
-| Chat | 82.92% | 83.93% |
-| Wikipedia | 96.03% | 97.04% |
-| Subtitles | 95.74% | 96.55% |
-| Forum | 93.27% | 94.26% |
+| File | 12.31 MB | 49.69 MB |
+| Chat + personal | 89.49% | 88.98% |
+| Chat | 83.15% | 84.14% |
+| Wikipedia | 95.89% | 96.95% |
+| Subtitles | 94.98% | 95.63% |
+| Forum | 93.34% | 94.38% |
+| Dialogue | 92.47% | 93.71% |
 
 On edited prose, and on chat before the personal dictionary has learned anything, the large table
 gets about one more word in 100 right. Once it has learned, the small table is ahead on chat. Keeping every n-gram of the
@@ -19,22 +20,30 @@ model would add 0.5 points on Wikipedia, 0.3 on subtitles and nothing on forum t
 stops rising, and what fits under 50 MB" in [`EXPERIMENTS.md`](EXPERIMENTS.md)), so the large table
 is close to what this model can do.
 
-Both are built from the model trained on Wikipedia, subtitles, forum pages from FineWeb-2 files 1
-to 4 and technology forums from files 1 to 29 (`python -m research.train MODEL.npz wiki subs forum
-tech`), in format version 3:
+These are version 2 of both tables (releases `table-small-v2` and `table-large-v2`). They are built
+from the model trained on Wikipedia and, from FineWeb-2, forum pages of files 1 to 5, technology
+forums of files 1 to 29 and lines of dialogue from stories in files 1 to 8 (`python -m
+research.train MODEL.npz wiki forum tech dialogue`), in format version 3:
 
 ```
-python -m research.prune MODEL.npz small.timsen --entries 2965860 --min-plain 1000
+python -m research.prune MODEL.npz small.timsen --bytes 12374504 --min-plain 1000
 python -m research.prune MODEL.npz large.timsen --bytes 50000000 --min-plain 1000
 ```
 
-The figures are from "The same table file on every machine" in
-[`EXPERIMENTS.md`](EXPERIMENTS.md), on the frozen test files. The small table keeps the n-grams of
-the 22.65 MB table of format version 2; the large one replaces the 130.96 MB table, which scored
-97.15%, 96.59% and 94.30%.
+The figures are from "Dialogue from stories in place of subtitles" and "Tables without subtitles on
+chat" in [`EXPERIMENTS.md`](EXPERIMENTS.md), on the frozen test files.
 
-Chat is 18,553 sentences from one writer's Messenger messages ("The two version 3 tables on
-Messenger chat"), so it may differ for other people. It is a different set from the 2,604 prompts
+Version 1 (`table-small-v1`, `table-large-v1`) also held counts from OpenSubtitles, which has no
+licence a Linux distribution can accept; subtitles are now a test file only. Against version 1 the
+new tables lose 0.76 and 0.92 points on subtitles and 0.14 and 0.09 on Wikipedia, and gain on chat
+(0.33 and 0.25 alone, 0.07 and 0.17 with the personal dictionary), forum text and dialogue. Version
+1 scored, small and large: chat with the personal dictionary 89.42% and 88.81%, chat 82.82% and
+83.89%, Wikipedia 96.03% and 97.04%, subtitles 95.74% and 96.55%, forum 93.27% and 94.26%.
+
+Chat is 17,453 sentences from one writer's Messenger messages ("Tables without subtitles on chat"),
+so it may differ for other people. Version 1 was first measured on a set built from the same
+messages with an older script (18,553 sentences), where it scored within 0.32 points of the figures
+above (89.24% and 88.49% with the personal dictionary, 82.92% and 83.93% alone). It is a different set from the 2,604 prompts
 to a coding assistant used in version 2, where the small table scored 90.61% and 92.91% with the
 personal dictionary and the 130.96 MB table 90.65% and 92.78% ("Forum pages from every FineWeb-2
 file"); figures on the two sets are not comparable. How each step got here, from the count-pruned tables of 2026-10-15: choosing n-grams by weight ("Keeping the n-grams that matter instead of the frequent ones"), the

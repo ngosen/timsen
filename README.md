@@ -142,28 +142,33 @@ Hai bảng đều dùng chung định dạng nhị phân và hoạt động cùn
 
 | Bộ kiểm tra | Bảng nhỏ (mặc định) | Bảng lớn |
 | :--- | :--- | :--- |
-| Kích thước tệp | 12,37 MB | 49,69 MB |
-| Trò chuyện + từ điển cá nhân | 89,24% | 88,49% |
-| Trò chuyện | 82,92% | 83,93% |
-| Wikipedia | 96,03% | 97,04% |
-| Phụ đề | 95,74% | 96,55% |
-| Diễn đàn | 93,27% | 94,26% |
+| Kích thước tệp | 12,31 MB | 49,69 MB |
+| Trò chuyện + từ điển cá nhân | 89,49% | 88,98% |
+| Trò chuyện | 83,15% | 84,14% |
+| Wikipedia | 95,89% | 96,95% |
+| Phụ đề | 94,98% | 95,63% |
+| Diễn đàn | 93,34% | 94,38% |
+| Lời thoại trong truyện | 92,47% | 93,71% |
 
-Số liệu lấy từ hai mục "The same table file on every machine" và "The two version 3 tables on
-Messenger chat" trong [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md):
+Đây là bản 2 của hai bảng (`table-small-v2`, `table-large-v2`). Số liệu lấy từ hai mục "Dialogue
+from stories in place of subtitles" và "Tables without subtitles on chat" trong
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md):
 
-- **Bộ kiểm tra:** `wiki` (4.000 câu, 73.604 từ), `subs` (4.000 câu, 31.845 từ) và `forum` (4.000
-  câu, 92.220 từ) là các tệp giữ riêng, không bao giờ dùng để huấn luyện. `chat` gồm 18.553 câu lấy từ
-  tin nhắn Messenger của một người viết, nên kết quả có thể khác với người khác.
-- **Dữ liệu huấn luyện:** cả hai bảng đều được huấn luyện trên Wikipedia, OpenSubtitles, các tệp
-  diễn đàn 1–4 của FineWeb-2 và các diễn đàn công nghệ từ tệp 1–29
-  (`python -m research.train MODEL.npz wiki subs forum tech`).
+- **Bộ kiểm tra:** `wiki` (4.000 câu, 73.604 từ), `subs` (4.000 câu, 31.845 từ), `forum` (4.000
+  câu, 92.220 từ) và `dialogue` (537 câu, 5.897 từ) là các tệp giữ riêng, không bao giờ dùng để
+  huấn luyện. `chat` gồm 17.453 câu lấy từ tin nhắn Messenger của một người viết, nên kết quả có
+  thể khác với người khác.
+- **Dữ liệu huấn luyện:** cả hai bảng đều được huấn luyện trên Wikipedia và ba phần của FineWeb-2:
+  diễn đàn từ tệp 1–5, diễn đàn công nghệ từ tệp 1–29 và lời thoại trong truyện từ tệp 1–8
+  (`python -m research.train MODEL.npz wiki forum tech dialogue`). Bảng không còn số đếm từ
+  OpenSubtitles, vì nguồn này không có giấy phép mà các bản phân phối Linux chấp nhận; phụ đề chỉ
+  còn là tệp kiểm tra.
 - **Tỉa bớt từ vựng:** cả hai bảng đều bỏ qua các từ không dấu xuất hiện dưới 1.000 lần mà cách
   viết duy nhất chỉ là chính nó (`--min-plain 1000`), giúp giữ nguyên từ tiếng Anh và lỗi gõ phím
   như khi gõ mà không tốn dung lượng bảng.
 - **Lựa chọn bảng:** khi gõ trò chuyện có kèm từ điển cá nhân, bảng nhỏ nhỉnh hơn bảng lớn
-  (89,24% so với 88,49%). Với văn bản biên tập chỉn chu, hoặc khi từ điển cá nhân chưa học được
-  gì, bảng lớn đoán đúng hơn khoảng 1 từ trên 100 từ (96,03% so với 97,04% trên Wikipedia). Bảng nhỏ phát hành trước và là mặc
+  (89,49% so với 88,98%). Với văn bản biên tập chỉn chu, hoặc khi từ điển cá nhân chưa học được
+  gì, bảng lớn đoán đúng hơn khoảng 1 từ trên 100 từ (95,89% so với 96,95% trên Wikipedia). Bảng nhỏ phát hành trước và là mặc
   định; bảng lớn là tuỳ chọn cho người dùng chủ yếu soạn thảo các văn bản dài đã qua biên tập.
 - **Mức chiếm dụng bộ nhớ:** tệp bảng được đọc toàn bộ vào bộ nhớ khi mở (~17 ms với bảng nhỏ,
   ~44 ms với bảng lớn); sau khi đã gõ qua, bảng nhỏ chiếm khoảng 19 MB RAM và bảng lớn 56 MB.
@@ -234,19 +239,20 @@ lượng cần khoảng vài GB:
 ```bash
 pip install -e '.[dev]'
 python -m research.fetch_wiki                 # Wikipedia, CC BY-SA
-python -m research.fetch_subs                 # OpenSubtitles, counts ship with attribution
-python -m research.fetch_fineweb forum 1      # forum pages from FineWeb-2 file 1 (repeat for 2-4)
+python -m research.fetch_subs                 # OpenSubtitles, test file only
+python -m research.fetch_fineweb forum 1      # forum pages from FineWeb-2 file 1 (repeat for 2-5)
 python -m research.fetch_fineweb tech 1       # technology forums from file 1 (repeat for 2-29)
-python -m research.train /tmp/timsen/models/wsft.npz wiki subs forum tech
-python -m research.evaluate /tmp/timsen/models/wsft.npz \
+python -m research.fetch_fineweb dialogue 1   # dialogue from stories in file 1 (repeat for 2-8)
+python -m research.train /tmp/timsen/models/wftd.npz wiki forum tech dialogue
+python -m research.evaluate /tmp/timsen/models/wftd.npz \
     /tmp/timsen/test/wiki /tmp/timsen/test/forum
 ```
 
 Để tạo các bảng nhỏ và lớn dùng cho phát hành:
 
 ```bash
-python -m research.prune /tmp/timsen/models/wsft.npz small.timsen --bytes 22650896 --min-plain 1000
-python -m research.prune /tmp/timsen/models/wsft.npz large.timsen --bytes 130958840 --min-plain 1000
+python -m research.prune /tmp/timsen/models/wftd.npz small.timsen --bytes 12374504 --min-plain 1000
+python -m research.prune /tmp/timsen/models/wftd.npz large.timsen --bytes 50000000 --min-plain 1000
 ```
 
 Để đo đạc trên chính văn bản của bạn, hãy đặt các tin nhắn vào một tệp văn bản (mỗi dòng một tin)
@@ -320,10 +326,11 @@ Các bảng số đếm phát hành tuân theo giấy phép của kho văn bản
 
 - **Wikipedia:** CC BY-SA 4.0; bảng phát hành theo giấy phép CC BY-SA 4.0.
 - **FineWeb-2:** ODC-By 1.0, kèm theo điều khoản sử dụng của Common Crawl.
-- **OpenSubtitles:** (<http://www.opensubtitles.org/>, qua [OPUS](https://opus.nlpl.eu/);
-  P. Lison and J. Tiedemann, 2016, "OpenSubtitles2016: Extracting Large Parallel Corpora from Movie
-  and TV Subtitles", LREC 2016). Không có giấy phép chính thức; bản phát hành chỉ gửi kèm số đếm,
-  không bao giờ chứa văn bản.
+
+Bảng bản 2 không chứa số đếm từ OpenSubtitles. Bản 1 (`table-small-v1`, `table-large-v1`) còn chứa,
+nên ghi công nguồn này (<http://www.opensubtitles.org/>, qua [OPUS](https://opus.nlpl.eu/);
+P. Lison and J. Tiedemann, 2016, "OpenSubtitles2016: Extracting Large Parallel Corpora from Movie
+and TV Subtitles", LREC 2016) vẫn nằm trong ghi chú phát hành của bản 1.
 
 <a id="english"></a>
 
