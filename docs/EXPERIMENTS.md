@@ -4312,3 +4312,52 @@ Conclusion: four words in a row is the length to match. It costs nothing measura
 text and restores a listed saying almost entirely, where the table alone gets one word in four
 wrong. What limits it is the list: a saying not on it gains nothing, so the value grows with how
 many well-known sayings the list holds, not with the matcher.
+
+## 2026-11-30 · Cleaning the sayings list
+
+Question: the lists hold words copied wrong on Wikisource and Wikiquote (two words run together,
+two tone marks on one word, a tone on the wrong vowel as in `lià`) and old southern spellings
+(`nhơn`, `chơn`, `sanh`, `bịnh`). A miscopied word would hand its wrong marks to whoever types that
+line; an old spelling never matches the modern word typed. Does cleaning them cost the matcher
+anything?
+
+Setup: `python -m research.sayings TABLE` merges the four lists into one, word by word: a word the
+table knows stays; a word that becomes one the table knows by moving its tone to another vowel is
+moved (`lià` → `lìa`); a line with any other unknown word is dropped. A line holding an old
+spelling also gets a copy with the modern word (`nhơn` → `nhân`, `chơn` → `chân`, `sanh` → `sinh`,
+`bịnh` → `bệnh`, `nhựt` → `nhật`, `hườn` → `hoàn`, `đờn` → `đàn`, `chưn` → `chân`, `quới` → `quý`,
+`tánh` → `tính`). Scored as in "Matching known sayings and verse", K = 4, on the released small
+table, with the merged list in place of the four.
+
+Prediction, before writing the cleaning:
+
+- 1% of lines or fewer dropped; 150 to 400 modern copies added, most from `huynh1896`;
+- `sayings` (the control: its lines are on the list) within 0.3 points of 97.26%;
+- `wiki`, `subs`, `forum` and `dialogue` within 0.02 points of the run with the four lists.
+
+A first run moved only 2 tones: the corpora hold the same miscopies a few times (`lià` 6 times), so
+the table knows them. Before scoring, the rule became: a tone moves when the word it makes is more
+than 20 times as common, and a word with two tone marks is never trusted. The words moved and the
+words that drop a line were then read by eye: moves such as `lià` → `lìa`, `gìa` → `già`, `qụa` →
+`quạ`; drops mostly words run together (`bannàng`, `tránhcâu`) or with two tones (`vừạ`, `ngồị`),
+and a few real words the small table does not know (`sàigòn`, `achilles`, `doành`).
+
+Result: 27,299 lines read, 81 dropped (0.30%), 22 tones moved, 312 modern copies added, 27,382
+lines written (duplicates across the four lists counted once). Word accuracy, released small table,
+K = 4:
+
+| List | `wiki` | `subs` | `forum` | `dialogue` | `sayings` |
+| --- | --- | --- | --- | --- | --- |
+| four lists | 96.03% | 95.72% | 93.27% | 91.32% | 97.26% |
+| merged and cleaned | 96.03% | 95.72% | 93.27% | 91.32% | 97.16% |
+
+Check that the modern copies do their job: the 312 copies as a test file score 65.14% with the
+table alone, 84.58% with the four lists (windows without an old spelling still match) and 97.68%
+with the cleaned list.
+
+Against the prediction: 0.30% of lines dropped, under 1%; 312 modern copies, inside 150 to 400;
+`sayings` 0.10 points lower, inside 0.3 (lines dropped for a word the table does not know can no
+longer be matched); the other files unchanged, inside 0.02.
+
+Conclusion: the cleaned list loses nothing measurable and stops handing out miscopied marks, and a
+saying typed in today's spelling now matches its old-spelling source.

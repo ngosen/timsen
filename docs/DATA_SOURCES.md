@@ -63,4 +63,7 @@ out abbreviations (`ko` → `không`), which restore deliberately keeps as typed
   from pages that are not forums, mostly story sites; it stands in for the spoken text of subtitles.
   Hosts whose name marks adult content are dropped (`ADULT`), so ambiguous syllables do not learn
   explicit readings.
+- The sayings lists are merged by `research.sayings TABLE` into `sayings.txt`: a tone on the wrong
+  vowel moves where it makes a word far more common, a line with a word the table does not know is
+  dropped, and a line with an old southern spelling (`nhơn`, `sanh`) also gets a modern copy.
 - Tone placement is normalized to the new style (`hoà`, `thuỷ`) before counting.
