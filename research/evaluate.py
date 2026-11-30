@@ -2,12 +2,14 @@
 
 usage: python -m research.evaluate MODEL.npz|TABLE.timsen TESTFILE... [--min-tri N] [--min-bi N]
        [--backoff X] [--leftover GAMMA] [--breaks] [--sayings FILE... --min-match K] [--capitals NPZ]
+       [--names FILE... [--names-anywhere] [--names-min N]]
 Test files hold one sentence per line. hoà/hòa count as the same word. With --breaks, runs go on
 across commas, digits and symbols (see text.segments), for a model trained with --breaks; the
 <p> they become is not scored. "names" scores the words written with a capital mid-sentence; with
 --capitals, restore uses that capital as evidence (see research.capitals). With --sayings, a run
 that matches K words in a row of a listed saying or verse line takes their marks (see
-research.sayings).
+research.sayings). With --names, a listed name typed whole takes its marks, by default only where
+it is written with capitals (see research.names).
 """
 
 import argparse
@@ -18,6 +20,7 @@ import numpy as np
 from . import model as model_mod
 from . import table
 from .model import Model
+from .names import Names
 from .sayings import Sayings
 from .text import BREAK, MARKED, cased_segments, same, segments, strip_marks
 
@@ -30,13 +33,13 @@ def runs_with_case(line, breaks):
 
 
 def evaluate(model, path, restore, breaks=False, capitals=False):
-    """Scores restore on path. With capitals, restore also takes each run's capital flags."""
+    """Scores restore on path. With capitals, restore also takes each run's flags (text.cased_segments)."""
     words = right = sents = sents_right = marked = marked_right = plain = plain_changed = names = names_right = 0
     for line in open(path, encoding="utf-8"):
         ok = True
         for run, flags in runs_with_case(line, breaks):
             plain_run = [strip_marks(w) for w in run]
-            got = restore(plain_run, [f is True for f in flags]) if capitals else restore(plain_run)
+            got = restore(plain_run, flags) if capitals else restore(plain_run)
             # zip would score only the words returned, so a shortened run would look right.
             if len(got) != len(run):
                 raise ValueError(f"restore returned {len(got)} words for {len(run)}")
@@ -81,6 +84,9 @@ def main():
     ap.add_argument("--sayings", nargs="+", default=[], help="files of sayings and verse lines to match")
     ap.add_argument("--min-match", type=int, default=4)
     ap.add_argument("--capitals", help="research.capitals counts: a capital mid-sentence marks a name")
+    ap.add_argument("--names", nargs="+", default=[], help="files of names of people and places to match")
+    ap.add_argument("--names-anywhere", action="store_true", help="match names typed in lower case too")
+    ap.add_argument("--names-min", type=int, default=2, help="shortest name matched, in words")
     a = ap.parse_args()
     model_mod.BACKOFF = np.log(a.backoff)
     model_mod.LEFTOVER = a.leftover
@@ -95,9 +101,13 @@ def main():
     sayings = Sayings.load(a.sayings, a.min_match) if a.sayings else None
     if sayings:
         print(f"  sayings: {len(sayings.index):,} windows of {a.min_match} words", flush=True)
+    names = Names.load(a.names, not a.names_anywhere, a.names_min) if a.names else None
+    if names:
+        print(f"  names: {len(names.index):,}", flush=True)
 
-    def restore(plain, capitals=None):
-        got = m.restore(plain, capitals=capitals if a.capitals else None)
+    def restore(plain, flags):
+        got = m.restore(plain, capitals=[f is True for f in flags] if a.capitals else None)
+        got = names.apply(plain, got, flags) if names else got
         return sayings.apply(plain, got) if sayings else got
 
     for test in a.tests:
