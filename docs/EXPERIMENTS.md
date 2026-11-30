@@ -4800,3 +4800,96 @@ the first letters of a run, where the words seen after the start of a run are ma
 Conclusion: the box passes both thresholds on all three sets. Tab alone saves 13.36% on chat, 1.36
 points above the bar, and digits add about 8 points everywhere. The crate keeps `Completer`; Ngó
 Sen builds the box. The chat set was deleted after the run.
+
+## 2026-12-01 · Showing the keys as typed while an English word is on its way
+
+Question: Ngó Sen shows `té` while `test` is typed and switches to `test` only at the space. Could
+it show the keys as pressed from the first key where they differ from what the core composed, when
+the table, after the two words shown before, expects a word spelled by those keys? How many English
+words would show right early, how many Vietnamese words would show as keys for a moment, and how
+much more would already shown text change (each change is a delete and retype in an app without
+preedit)?
+
+Setup: `Completer::raw_share` gives, after the two words shown before, the share of the table's
+weight that goes to words growing from the keys as pressed (`tes` → test, testing) among those and
+the words growing from what the core composed (`té` → tét, tế), offered words only, each counted
+once by its score. `research.mixed_readings` now keeps what the core shows after each key, from a
+driver of Ngó Sen's typing engine alone at default settings (ngosen/ngosen 7c40539e, autoNonVnRestore
+on; `test` → t te té tét, then tét at the space). `examples/raw_prefix_eval.rs` shows the keys at a
+key where they differ from the core when the share reaches c (0.9, 0.99, 0.999), else what the
+core shows; the word end is decided as today, the raw reading when `Choices::takes_raw` at 0.99
+says so, word by word as typed. The small version 2 table (`small-v3-nosubs`). Text: Vikey's
+`chat_lazy` and `synthetic_lazy` at commit 6b29780151 (the two-column lines, 20,676 and 87,038
+words, as before; fetched into RAM as data, none of its code run) and the frozen `wiki` as a
+mostly Vietnamese control. "English" here is a word typed as written whose keys the core showed as
+something else at some key; "Vietnamese" a word that needs marks and that the core read right.
+
+Prediction, before scoring:
+
+- English words shown as keys from the first key where they differ: 35% to 55% at 0.9, 15% to 35%
+  at 0.99, 5% to 20% at 0.999 on chat and synthetic; today none.
+- Vietnamese words shown as keys at some key: chat 100 to 400 at 0.9, 20 to 120 at 0.99, 2 to 40
+  at 0.999; synthetic about 4 times chat; `wiki` 200 to 800, 30 to 200, 5 to 50. Most common:
+  words whose keys start an English word, `tôi` (`too`), `rồi` (`roo`, room), `có` (`cos`), `cả`
+  (`car`), `thế` (`thes`, these), `sẽ` (`sex`).
+- Changes to shown text: today 700 to 1,000 per 1,000 words on chat (most marked words change at
+  least once as they are composed); the rule adds 15 to 60 at 0.9, 5 to 30 at 0.99, 1 to 15 at
+  0.999, and less than half as much on `wiki`. Words switching between keys and composed text more
+  than once: 0.5% to 2% of words at 0.9, 0.1% to 0.8% at 0.99.
+- English word types whose keys compose a Vietnamese word the table knows: 40 to 90 on chat, 200
+  to 500 on synthetic; most common `is` → í, `this` → thí, `now` → nơ, `too` → tô, `there` → thể,
+  `has` → há, `test` → tét. Right at the word end today: `is` under 10%, `test` over 80%.
+- `raw_share` p99 under 2 ms a call.
+
+Result. The driver printed one reading per key for every word, and the word counts are those of
+2026-11-02 (20,676 and 87,038). "Shown as keys from the first key" counts words whose display was
+the keys at the first key where they differ from the core, whatever the word end then decides.
+
+| | chat (20,676 words) | synthetic (87,038) | `wiki` (73,604) |
+|---|---|---|---|
+| English composed on the way | 1,664 | 7,918 | 1,168 |
+| … right at the end today (end / never) | 1,433 / 231 | 6,294 / 1,624 | 912 / 256 |
+| 0.9: first key / later key / end only / never | 338 / 200 / 919 / 207 | 2,010 / 644 / 3,791 / 1,473 | 340 / 81 / 522 / 225 |
+| 0.99 | 163 / 155 / 1,127 / 219 | 965 / 527 / 4,840 / 1,586 | 255 / 56 / 617 / 240 |
+| 0.999 | 78 / 148 / 1,215 / 223 | 425 / 472 / 5,417 / 1,604 | 184 / 55 / 687 / 242 |
+| Vietnamese shown as keys at 0.9 / 0.99 / 0.999 | 2 / 0 / 0 | 1 / 0 / 0 | 5 / 1 / 1 |
+| Changes per 1,000 words: today / 0.9 / 0.99 / 0.999 | 959.8 / 925.5 / 943.0 / 951.1 | 922.3 / 876.5 / 899.3 / 911.3 | 1,300.5 / 1,291.3 / 1,293.4 / 1,295.5 |
+| Words switching more than once at 0.9 / 0.99 / 0.999 | 53 / 44 / 44 | 161 / 107 / 102 | 24 / 17 / 18 |
+| English types composing a known Vietnamese word | 39 | 75 | 48 |
+
+The Vietnamese words shown as keys: `rồi` and `à` on chat at 0.9, `rồi` on synthetic, and on `wiki`
+`chíp`, `gả`, `sẻ`, `vỉa` and `ải` at 0.9, `chíp` alone at 0.99 and 0.999. The most common English
+types, with how often today's word end gets them right: on chat `test` → tét 31 of 53, `is` → í
+21 of 34, `this` → thí 11 of 29, `of` → ò 17 of 20, `now` → nơ 7 of 19, `down` → dơn 6 of 16,
+`room` → rôm 0 of 12, `there` → thể 0 of 8, `too` → tô 0 of 8; on synthetic `is` 357 of 583,
+`this` 71 of 244, `of` 233 of 235, `now` 61 of 127, `too` 1 of 94, `there` 0 of 59, `these` → thế
+0 of 36, `car` → cả 0 of 16. `raw_share` takes 0.061 ms to 0.068 ms at p50 and 0.75 ms to 0.78 ms
+at p99 (at most 2.98 ms), 28,031 to 147,438 calls.
+
+Against the prediction:
+
+- English shown from the first key: 20% and 25% at 0.9, 10% and 12% at 0.99, under the 35% to 55%
+  and 15% to 35% predicted (missed low); 4.7% and 5.4% at 0.999, inside 5% to 20% on synthetic,
+  just under on chat. A guess, not checked: a share that high needs a context that points to
+  English, and the words before are often Vietnamese.
+- Vietnamese shown as keys: 2, 1 and 5 at 0.9 against 100 to 400, about 400 and 200 to 800; missed
+  low by two orders of magnitude, the good way. `tôi` never shows as `too`: after Vietnamese words
+  the share of `too` stays far below 0.9. None of the predicted words appears.
+- Changes to shown text: today 960 and 922 per 1,000 words (held, 700 to 1,000). The rule removes
+  changes instead of adding them: 34 and 46 fewer per 1,000 at 0.9. Missed, in direction: keys
+  shown early are kept to the end (`tes`, `test`) instead of being composed (`té`) and then
+  replaced at the space.
+- Words switching more than once: 0.26% and 0.18% of words at 0.9, under 0.5% to 2% (missed low);
+  0.21% and 0.12% at 0.99, inside 0.1% to 0.8%. Which words they are was not broken down; a word
+  shown as keys that the word end, still decided at 0.99, composes again switches twice.
+- Types: 39 and 75, under 40 to 90 and 200 to 500 (missed low). `is` ends right 62% and 61% of
+  the time, not under 10%; `test` 58% and 57%, not over 80% (both missed). The word end here is
+  decided as each word ends, with only the words before it.
+- `raw_share` p99 0.78 ms (held, under 2 ms).
+
+Conclusion: the rule is safe for Vietnamese text: at 0.99 no Vietnamese word on chat or synthetic
+shows as keys, and one on 73,604 words of `wiki`. It also cuts the delete-and-retype changes a
+little. It shows only a minority of English words early, 10% to 12% from the first key at 0.99.
+Words that switch twice (44 and 107 at 0.99) may come from the prefix rule and the word end
+disagreeing; deciding both from one rule might remove them, not measured here. Nothing ships from this entry
+but `Completer::raw_share` and the measurement.

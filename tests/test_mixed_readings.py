@@ -45,3 +45,24 @@ def test_writes_truth_interpreted_and_raw_per_run(tmp_path, monkeypatch):
     assert plain[2] == ""
     assert plain[3].startswith("tiếng\ttiếng\ttie")
     assert rows("--core-fixed")[:2] == ["issue\tissue\tissue", "test\ttét\ttest"]
+
+
+def test_keeps_what_the_core_shows_after_each_key(tmp_path, monkeypatch):
+    # A stand-in core that prints its reading after each key, then the word end.
+    driver = tmp_path / "driver"
+    driver.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "for line in sys.stdin:\n"
+        "    w = line.strip()\n"
+        "    print({'test': 't\\tte\\tté\\ttét\\ttét'}.get(w, '\\t'.join([w[: i + 1] for i in range(len(w))] + [w])))\n"
+    )
+    driver.chmod(0o755)
+    text = tmp_path / "text"
+    text.write_text("test go\n", encoding="utf-8")
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["mixed_readings", str(text), str(driver), str(out)])
+    mr.main()
+    lines = out.read_text(encoding="utf-8").split("\n")
+    assert lines[0] == "test\ttét\ttest\tt\tte\tté\ttét"
+    assert lines[1] == "go\tgo\tgo\tg\tgo"
