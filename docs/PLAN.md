@@ -36,9 +36,9 @@ machine; the only thing a user may choose to send is a score (see "From users").
   but cannot take personal counts by simple addition; revisit only with a measured way to combine it
   with the personal dictionary. No neural restore model was trained; an off-the-shelf XLM-R marker
   scored 86.9% on wiki.
-- **Corpora:** Wikipedia, OpenSubtitles and FineWeb-2 forum pages. OpenSubtitles has no formal
-  licence; the tables ship its counts with attribution, as `wordfreq` does, and are rebuilt without
-  it if a takedown request comes (`docs/DATA_SOURCES.md`).
+- **Corpora:** Wikipedia and FineWeb-2 forum, technology and dialogue pages, all with a licence a
+  Linux distribution accepts. OpenSubtitles has none, so it is a test file only; the released tables
+  still hold its counts until they are rebuilt and released without it (`docs/DATA_SOURCES.md`).
 - **Where the gain is:** the personal dictionary (+3.2 to +3.6 points on chat depending on the
   table: 88.63% → 92.19% small, 89.25% → 92.42% large, "Personal dictionary in Rust", after the
   total fix; it was still rising with more learned text before that fix, not rerun since) and revising the last few words
