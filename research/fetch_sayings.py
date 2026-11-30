@@ -3,8 +3,8 @@
 usage: python -m research.fetch_sayings
 
 Sources (see docs/DATA_SOURCES.md): ca dao and tục ngữ pages on Vietnamese Wikiquote, idioms and
-proverbs on Vietnamese Wiktionary, Huình Tịnh Của's "Tục ngữ, cổ ngữ, gia ngôn" (1896) and classic
-verse on Vietnamese Wikisource. One saying or verse line per line, marks as written.
+proverbs on Vietnamese and English Wiktionary, Huình Tịnh Của's "Tục ngữ, cổ ngữ, gia ngôn" (1896)
+and classic verse on Vietnamese Wikisource. One saying or verse line per line, marks as written.
 """
 
 import html
@@ -24,8 +24,28 @@ WIKIQUOTE = [
     "Tục ngữ Việt Nam về thiên nhiên và lao động sản xuất",
     "Ca dao, tục ngữ, thành ngữ nói về tỉnh Hải Dương",
     "Ca dao tục ngữ Bình Định",
+    "Ca dao Việt Nam",
+    "Ca dao Việt Nam châm biếm, hài hước",
+    "Ca dao Việt Nam về chống áp bức phong kiến và chống thực dân, đế quốc",
+    "Ca dao Việt Nam về chủ đề than thân",
+    "Ca dao Việt Nam về lao động và văn hóa",
+    "Ca dao Việt Nam về quan hệ xã hội",
+    "Ca dao Việt Nam về tình cảm gia đình",
+    "Ca dao Việt Nam về tình yêu",
+    "Ca dao Việt Nam về tình yêu quê hương, đất nước, con người",
+    "Ca dao hát ru",
+    "Đồng dao",
+    "Thành ngữ Việt Nam",
+    "Tục ngữ Hán Việt",
+    "Tục ngữ Việt Nam về Con người và Xã hội",
+    "Tục ngữ Việt Nam về tình cảm gia đình",
 ]
-WIKTIONARY = ["Thể loại:Thành ngữ tiếng Việt", "Thể loại:Tục ngữ tiếng Việt"]
+WIKTIONARY = [
+    ("vi.wiktionary.org", "Thể loại:Thành ngữ tiếng Việt"),
+    ("vi.wiktionary.org", "Thể loại:Tục ngữ tiếng Việt"),
+    ("en.wiktionary.org", "Category:Vietnamese idioms"),
+    ("en.wiktionary.org", "Category:Vietnamese proverbs"),
+]
 HUYNH_1896 = "Tục ngữ, cổ ngữ, gia ngôn"
 # Works whose text is on the page or its subpages, and author pages whose links are single poems.
 WORKS = [
@@ -91,13 +111,16 @@ def wikiquote():
     out = []
     for title in WIKIQUOTE:
         for line in wikitext("vi.wikiquote.org", title).splitlines():
-            if line.startswith("*"):
-                out += [clean(v) for v in re.split(r"<br\s*/?>|/", line.lstrip("*: "))]
+            # A verse starts with * and goes on in lines indented with :, or after <br> on one line;
+            # a Sino-Vietnamese saying is followed by = and its meaning.
+            if line[:1] in "*:":
+                line = line.lstrip("*: ").split(" = ")[0]
+                out += [clean(v) for v in re.split(r"<br\s*/?>|/", line)]
     return out
 
 
 def wiktionary():
-    return [t for cat in WIKTIONARY for t in category("vi.wiktionary.org", cat)]
+    return [t for site, cat in WIKTIONARY for t in category(site, cat)]
 
 
 def huynh_1896():
