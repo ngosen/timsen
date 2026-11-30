@@ -6,6 +6,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- Tables are no longer counted from OpenSubtitles, which has no licence a Linux distribution can
+  accept; the next released tables use Wikipedia and FineWeb-2 forum, technology and dialogue
+  pages only, and cost about 1 point on subtitle text (`docs/DATA_SOURCES.md`).
 - Table format version 3: a count is one byte (one of 256 levels) and a bigram's trigrams are found
   from a length byte, so the same n-grams take about half the file: the small table goes from
   22.65 MB to 12.37 MB with the same accuracy. The crate reads version 3 only; a version 2 file is
