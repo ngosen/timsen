@@ -6,8 +6,10 @@
 //! counts learned from the user's own text, and [`Dictionary`] keeps one for every field, read
 //! through snapshots. [`Run`] says what to change in the field when a word ends. A table may also
 //! read an extras file ([`Table::load_extras`]): a capital typed mid-sentence then counts as
-//! evidence for a name, and a run takes the marks of a listed saying it types.
+//! evidence for a name, and a run takes the marks of a listed saying it types. [`Completer`] offers
+//! the words a typist most likely means from the first letters of a word.
 
+mod complete;
 mod dictionary;
 mod extras;
 mod personal;
@@ -17,6 +19,7 @@ mod table;
 mod tone;
 mod typing;
 
+pub use complete::{Completer, MIN_FOREIGN_COUNT};
 pub use dictionary::{Dictionary, SaveJob, SyncJob};
 pub use personal::{MAX_WEIGHT, Personal};
 pub use run::{Change, Held, MAX_RUN, Reach, Run};

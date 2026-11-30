@@ -469,6 +469,30 @@ impl Table {
         self.find(b.next, range, w)
     }
 
+    /// Ids seen after `v` in a bigram, ascending.
+    pub(crate) fn bigram_next(&self, v: u32) -> impl Iterator<Item = u32> + '_ {
+        let b = &self.bigrams;
+        let group = v as usize;
+        let range = if group < b.groups {
+            u32_at(&self.bytes, b.start, group) as usize
+                ..u32_at(&self.bytes, b.start, group + 1) as usize
+        } else {
+            0..0
+        };
+        range.map(move |i| u32::from(u16_at(&self.bytes, b.next, i)))
+    }
+
+    /// Ids seen after `u v` in a trigram, ascending.
+    pub(crate) fn trigram_next(&self, u: u32, v: u32) -> impl Iterator<Item = u32> + '_ {
+        let ctx = if u == BOS && v == BOS {
+            Some(self.bigrams.n)
+        } else {
+            self.bigram_index(u, v)
+        };
+        let (a, b) = ctx.map_or((0, 0), |j| self.trigram_range(j));
+        (a..b).map(move |i| u32::from(u16_at(&self.bytes, self.trigrams.next, i)))
+    }
+
     /// Length of trigram group `j`; every long group was checked to be in the long list.
     fn trigram_len(&self, j: usize) -> usize {
         let t = &self.trigrams;

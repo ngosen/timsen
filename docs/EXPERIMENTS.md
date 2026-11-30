@@ -4737,3 +4737,66 @@ to 0.10, and no table loses. Missed the right way on the tables alone: +0.22 and
 Conclusion: the extras file helps on chat too, most before the personal dictionary has learned
 anything. The small table stays the default (89.59% against 89.04% with the personal dictionary).
 The chat set was deleted after the run.
+
+## 2026-11-30 · A word-suggestion box: does it save enough keys?
+
+Question: Ngó Sen could show a box of up to three words while a word is typed, completed from the
+first letters. Does it save enough keys over typing without marks (Đoán dấu) to be worth building?
+An earlier sketch in Python, with the true previous words as context, no filter on the words
+offered and no shorthand codes, saved 24.5% to 31.7% of keys with the first word and 33.5% to
+39.7% with any of the three, on the version 1 table.
+
+Setup: `Completer` in the crate offers words the typed letters can grow into, longer than what was
+typed, scored by the table after the two words before. Candidates are the words seen after the
+context plus the most frequent other words with that start; words are offered only if shaped like
+a syllable (the rule of `research.text.is_syllable`, on the unmarked form) or, for other words of
+ASCII letters with a vowel, seen at least 500 times. `examples/completion_eval.rs` on the small
+version 2 table (`small-v3-nosubs`), on `forum-3`, `forum-5` and the chat set (rebuilt in RAM as in
+"Tables without subtitles on chat", deleted after the run), runs from `research.crosscheck`:
+
+- the typist types letters without marks and glances at the box after the first, second and third
+  letter; the context is the words restoring has shown, not the true ones;
+- picking costs one key (Tab for the first word, a digit for the second or third) and adds the
+  space; every word costs its letters plus one key for the space or punctuation after it;
+- the baseline also types the 34 default chat codes of Ngó Sen (`data/chat-shorthand.tsv`,
+  `ko` → không): a word a code spells costs the code's keys (đ is two) plus one;
+- on chat, a token of letters then a digit 1 to 3 (`q3`) counts as a wrong pick when the box holds
+  that many words after its letters; each costs 2 keys, taken off the digits' gain;
+- every call is timed, at every letter of every word, the first call included.
+
+Decision, fixed before the run: Ngó Sen builds the box only if Tab alone saves at least 12% of keys
+on each of the three sets, and digits 2 and 3 add at least 4 points on each (on chat, after wrong
+picks). Otherwise the work stops here and the crate keeps no completion API.
+
+Prediction, before scoring:
+
+- Tab alone: `forum-3` 18% to 24%, `forum-5` 22% to 28%, chat 13% to 20% (short words, codes and
+  unknown words leave less to save);
+- digits add 6 to 9 points on the forum sets and 4 to 8 on chat;
+- p99 under 1 ms per call and the first call under 3 ms; building under 0.5 s.
+
+Result, `completion_eval` (keys saved against the baseline):
+
+| Set | Words | Tab alone | Tab or digit | Digits add |
+| --- | --- | --- | --- | --- |
+| `forum-3` | 69,701 | 22.91% | 31.35% | 8.43 points |
+| `forum-5` | 47,913 | 24.96% | 33.21% | 8.25 points |
+| chat | 114,571 | 13.36% | 21.20% | 7.78 points after wrong picks |
+
+On chat, 247 tokens are letters then a digit 1 to 3; the box would take the digit of 140 of them,
+which costs 0.06 points (7.84 before). The chat set came out as before, 17,453 sentences. The codes
+are seen: with an empty code file the chat baseline is 476,195 keys instead of 463,432, and Tab
+saves 15.27% instead of 13.36%.
+
+Timing, three sets run at once on 88 cores: building takes 32 ms; per call p50 0.065 ms, p99
+1.27 ms to 1.30 ms, the first call 0.46 ms to 1.31 ms, the slowest 3.33 ms. The first version
+checked every word seen after the context in full and had a p99 near 7.8 ms; checking the unmarked
+start first gives the same suggestions (the same savings to the key) at a sixth of the time.
+
+Against the prediction: every saving landed inside its range, chat near its low end. Missed: the
+p99 is 1.3 ms, above the 1 ms predicted, though under the 3 ms Ngó Sen needs; the slow calls are
+the first letters of a run, where the words seen after the start of a run are many.
+
+Conclusion: the box passes both thresholds on all three sets. Tab alone saves 13.36% on chat, 1.36
+points above the bar, and digits add about 8 points everywhere. The crate keeps `Completer`; Ngó
+Sen builds the box. The chat set was deleted after the run.
