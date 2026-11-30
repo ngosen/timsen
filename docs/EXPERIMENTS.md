@@ -4971,3 +4971,71 @@ Against the prediction:
 Conclusion: A is the better word end of the two. It costs nothing measured and removes the
 switches it can reach. B shows fewer English words right at the end and moves twice as many words
 later. The switches left come from the per-key rule itself.
+
+## 2026-12-01 · Keeping the keys shown once they show
+
+Question: in "A word end that agrees with the keys shown", 38, 96 and 9 words still switch twice
+while their keys are typed: the share passes 0.99 at one key and falls below it at a later one. Does
+keeping the keys shown remove those switches without losing the English shown early?
+
+- H, hysteresis: a word starts composed. At a key where the core's text differs from the keys, the
+  keys show once `Completer::raw_share` reaches 0.99 (0.9999 for a crude word, as before). Once they
+  show, they stay unless the composed side wins with 0.99, that is a share of 0.01 or less. Word end
+  and later decisions as A in that entry.
+- H2, hold: as H, but once the keys show they stay until the word ends, whatever the share. The upper
+  bound on what hysteresis can remove.
+
+Setup: same table, driver, texts and program (`examples/raw_end_eval.rs`) as that entry, with the
+two policies added; English words are now also counted by when the keys first show, as in "Showing
+the keys as typed while an English word is on its way" (318 of 1,664, 1,492 of 7,918 and 311 of 1,168
+shown early at 0.99). A word switching more than once counts as switching "while typed" if it
+switches twice before its end, else "at the end or later". Today is still checked against `Run`.
+
+Prediction, before running:
+
+- English shown early (first key and later key): H and H2 within 2% of the per-key rule (163 + 155,
+  965 + 527, 255 + 56), since the keys first show at the same key; only the words shown before differ.
+- English right at the end: H 0% to 1% above A, H2 0% to 2% above A.
+- Vietnamese shown as keys at some key: as the per-key rule (0, 0, 1). Wrong at the end: H as A
+  (`chíp` once on `wiki`); H2 0 to 3 on each text.
+- Words switching more than once: H 5 to 15 on chat, 10 to 40 on synthetic, 4 to 8 on `wiki`, of them
+  while typed at most a third of 38, 96, 9. H2 none while typed, 2 to 8 on each text in all.
+- Changes per 1,000 words: H 2 to 4 under A on chat, 1 to 2.5 on synthetic, 0.1 to 0.3 on `wiki`.
+- Words changed after their end: H and H2 within 10% of A (63, 527, 23).
+
+Result (chat / synthetic / `wiki`; today matched `Run` after every push on all three):
+
+| | today | per-key rule | A, sticky | H, hysteresis | H2, hold |
+| --- | --- | --- | --- | --- | --- |
+| English, keys from the first differing key | 0 / 0 / 0 | 163 / 974 / 255 | 163 / 974 / 255 | 164 / 975 / 255 | 164 / 975 / 255 |
+| … from a later key | 0 / 0 / 0 | 155 / 521 / 56 | 155 / 521 / 56 | 154 / 520 / 56 | 154 / 520 / 56 |
+| … only at the end | 119 / 1,114 / 90 | 68 / 642 / 27 | 68 / 642 / 27 | 68 / 642 / 27 | 68 / 642 / 27 |
+| … never | 1,545 / 6,804 / 1,078 | 1,278 / 5,781 / 830 | 1,278 / 5,781 / 830 | 1,278 / 5,781 / 830 | 1,278 / 5,781 / 830 |
+| English right at the end | 1,433 / 6,294 / 912 | 1,433 / 6,294 / 912 | 1,437 / 6,308 / 919 | 1,439 / 6,319 / 924 | 1,439 / 6,325 / 924 |
+| … after later decisions | 1,491 / 6,713 / 935 | 1,491 / 6,713 / 935 | 1,498 / 6,835 / 942 | 1,499 / 6,844 / 947 | 1,499 / 6,850 / 947 |
+| Vietnamese shown as keys at some key | 0 / 0 / 0 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 1 |
+| Vietnamese wrong at the end | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 1 | 0 / 0 / 1 | 0 / 0 / 1 |
+| Words switching more than once | 5 / 110 / 1 | 49 / 217 / 19 | 42 / 98 / 13 | 5 / 13 / 4 | 3 / 0 / 4 |
+| … while typed | 0 / 0 / 0 | 38 / 96 / 9 | 38 / 96 / 9 | 2 / 13 / 0 | 0 / 0 / 0 |
+| … at the end or later | 5 / 110 / 1 | 11 / 121 / 10 | 4 / 2 / 4 | 3 / 0 / 4 | 3 / 0 / 4 |
+| Changes per 1,000 words | 963.1 / 929.6 / 1,300.8 | 946.3 / 906.4 / 1,293.7 | 945.9 / 905.0 / 1,293.6 | 941.6 / 902.3 / 1,293.3 | 941.7 / 901.7 / 1,293.2 |
+| Words changed after their end | 68 / 635 / 25 | 68 / 635 / 25 | 63 / 527 / 23 | 62 / 525 / 23 | 62 / 525 / 23 |
+
+The Vietnamese word shown as keys and wrong at the end is `chíp`, once on `wiki`. Watched words right
+at the end under H and H2 are those of A ("A word end that agrees with the keys shown"). The per-key
+rule's early counts on synthetic (974 + 521) differ from that entry's (965 + 527) because the words
+shown before, the share's context, are decided here as `Run` decides them.
+
+Against the prediction:
+
+- English shown early: within 2% of the per-key rule (318, 1,495 and 311 under H). Hit.
+- English right at the end: H 0.1%, 0.2% and 0.5% above A; H2 up to 0.3%. Hit.
+- Vietnamese shown as keys and wrong at the end: as predicted (`chíp` once on `wiki`).
+- Words switching more than once: H 5, 13 and 4, of them 2, 13 and 0 while typed. Hit. H2 3, 0 and
+  4: missed on synthetic (0, below the 2 to 8 predicted).
+- Changes per 1,000 words: H 4.3, 2.7 and 0.3 under A. Above the range on chat and synthetic.
+- Words changed after their end: within 10% of A. Hit.
+
+Conclusion: H keeps all the English shown early and brings the words switching more than once to
+today's level (5, 13, 4 against today's 5, 110, 1), with no Vietnamese word added. H2 removes the
+last 15 words switching while typed but gains nothing else.
