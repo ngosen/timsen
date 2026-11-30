@@ -5,6 +5,8 @@ TEXT has one message per line. DRIVER is a program that reads one line of Telex 
 and prints what the core makes of them, one line each. OUT gets one word per line, as `truth`,
 `interpreted` and `raw` between tabs, and an empty line after each run. With --core-fixed, a word the
 core only lost a doubled letter of counts as read right, to show what is left once the core fixes that.
+A driver may print, before the word-end reading, what the core shows after each key, all between
+tabs; those readings follow `raw` in OUT, one per key.
 """
 
 import random
@@ -73,11 +75,11 @@ def main():
     with open(out, "w", encoding="utf-8") as f:
         for run in runs:
             for word in run:
-                interpreted, raw = next(read)
-                interpreted = canon(interpreted)
+                line, raw = next(read)
+                *shown, interpreted = (canon(r) for r in line.split("\t"))
                 if core_fixed and raw == word and lost_doubled_letter(word, interpreted):
                     interpreted = word
-                f.write(f"{word}\t{interpreted}\t{raw}\n")
+                f.write("\t".join([word, interpreted, raw, *shown]) + "\n")
             f.write("\n")
     print(f"{len(runs):,} runs, {len(keys):,} words")
 

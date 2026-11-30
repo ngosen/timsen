@@ -81,14 +81,7 @@ impl Completer {
                     .all(|(t, w)| covers(t, w));
             grows || (!keys.is_empty() && word.len() > keys.len() && word.starts_with(&keys))
         };
-        let ids: Vec<u32> = context
-            .iter()
-            .rev()
-            .take(2)
-            .map(|w| id_of(table, w))
-            .collect();
-        let v = ids.first().copied().unwrap_or(BOS);
-        let u = ids.get(1).copied().unwrap_or(BOS);
+        let (u, v) = context_ids(table, context);
 
         // Words seen after the context, scored with the context.
         let mut followers: Vec<u32> = table
@@ -133,6 +126,51 @@ impl Completer {
             .collect()
     }
 
+    /// How much of the table's weight after `context` goes to words that grow from the keys as
+    /// pressed (`tes` → test, testing), among those and the words that grow from what the input
+    /// method composed of them (`té` → tét, tế); `None` when neither side has a word. A word may
+    /// also be just what was typed. Words count as for [`Completer::complete`], each once, by its
+    /// score after the context.
+    pub fn raw_share(
+        &self,
+        table: &Table,
+        context: &[&str],
+        typed: &str,
+        keys: &str,
+    ) -> Option<f64> {
+        if typed.is_empty() || keys.is_empty() || self.plain.len() != table.len() {
+            return None;
+        }
+        let typed_low = typed.to_lowercase();
+        let keys = keys.to_lowercase();
+        let tones = tones(&typed_low);
+        let typed_len = typed_low.chars().count();
+        let (u, v) = context_ids(table, context);
+        let mut ids: Vec<u32> = self.starting_with(&tone::strip(&typed_low)).to_vec();
+        ids.extend_from_slice(self.starting_with(&keys));
+        ids.sort_unstable();
+        ids.dedup();
+        let (mut raw, mut all) = (0.0, 0.0);
+        for id in ids {
+            let word = table.word(id);
+            let from_keys = word.starts_with(&keys);
+            let composed = word.chars().count() >= typed_len
+                && (tones.is_empty() || tones == self::tones(word))
+                && typed_low
+                    .chars()
+                    .zip(word.chars())
+                    .all(|(t, w)| covers(t, w));
+            if from_keys || composed {
+                let p = table.logp(u, v, id).exp();
+                all += p;
+                if from_keys {
+                    raw += p;
+                }
+            }
+        }
+        (all > 0.0).then(|| raw / all)
+    }
+
     /// Offered ids whose unmarked form starts with `prefix`.
     fn starting_with(&self, prefix: &str) -> &[u32] {
         let plain = |id: &u32| &*self.plain[*id as usize];
@@ -140,6 +178,13 @@ impl Completer {
         let len = self.by_plain[lo..].partition_point(|id| plain(id).starts_with(prefix));
         &self.by_plain[lo..lo + len]
     }
+}
+
+/// The ids of the last two words of `context`, `<s>` where it has fewer.
+fn context_ids(table: &Table, context: &[&str]) -> (u32, u32) {
+    let mut last = context.iter().rev().map(|w| id_of(table, w));
+    let v = last.next().unwrap_or(BOS);
+    (last.next().unwrap_or(BOS), v)
 }
 
 /// The id of a restored word, or `<unk>` for a word the table does not know.

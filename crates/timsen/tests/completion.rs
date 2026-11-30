@@ -74,6 +74,16 @@ fn words_follow_the_chosen_tone_placement() {
 }
 
 #[test]
+fn the_raw_share_counts_words_on_each_side() {
+    let t = table();
+    let c = Completer::new(&t);
+    // No offered word starts with the keys "gox", and gõ itself grows from what was composed.
+    assert_eq!(c.raw_share(&t, &["bàn", "phím"], "gõ", "gox"), Some(0.0));
+    assert_eq!(c.raw_share(&t, &[], "", "gox"), None);
+    assert_eq!(c.raw_share(&t, &[], "xyzq", "xyzq"), None);
+}
+
+#[test]
 fn words_take_the_case_of_the_typed_letters() {
     let t = table();
     let c = Completer::new(&t);
@@ -116,6 +126,9 @@ proptest! {
         let context: Vec<&str> = context.iter().map(String::as_str).collect();
         let got = c.complete(&t, &context, &typed, &keys, n, ToneStyle::New);
         prop_assert!(got.len() <= n);
+        if let Some(share) = c.raw_share(&t, &context, &typed, &keys) {
+            prop_assert!((0.0..=1.0).contains(&share), "{share}");
+        }
         for w in &got {
             let long = w.chars().count() > typed.chars().count() || w.len() > keys.len();
             prop_assert!(long, "{w} after {typed}/{keys}");

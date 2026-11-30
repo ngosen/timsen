@@ -20,6 +20,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   `khỏe`). On the small table, picking the first with one key saves 22.91% to 24.96% of keys on
   forum text and 13.36% on chat, against typing without marks plus Ngó Sen's chat codes; p99
   1.3 ms per call (`completion_eval`).
+- `Completer::raw_share` gives the share of the table's weight, after the words shown, that goes
+  to words spelled by the keys as pressed (`tes` → test) rather than by what the input method
+  composed of them (`té` → tét), for showing the keys early when an English word is coming.
 - `Nearby::keep_bonus` raises a nearby word's margin over keeping the typed word, and only that:
   its margin over the other nearby words stays the same. For slips that rarely make another word;
   0 gives the margins as before. `Nearby::later_bonus` takes its place when `Run` decides the word
