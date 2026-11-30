@@ -8,7 +8,10 @@
 //! - sticky (A): keys shown early as in prefix; the word end and later decisions keep what is shown
 //!   unless the other reading wins with 0.99;
 //! - share (B): keys shown early as in prefix; the word end shows the keys when the share of the
-//!   whole keys against the whole composed word reaches 0.99; later decisions as in sticky.
+//!   whole keys against the whole composed word reaches 0.99; later decisions as in sticky;
+//! - hysteresis (H): as sticky, but once the keys show at a key they stay at later keys unless the
+//!   composed side wins with 0.99 (a share of 0.01 or less);
+//! - hold (H2): as sticky, but once the keys show at a key they stay until the word ends.
 //!
 //! A crude word needs `SENSITIVE_CONFIDENCE` to be shown, either way and under each policy. "today"
 //! is checked against `Run` itself, word for word after every push.
@@ -31,8 +34,17 @@ enum Policy {
     Prefix,
     Sticky,
     Share,
+    Hysteresis,
+    Hold,
 }
-const POLICIES: [Policy; 4] = [Policy::Today, Policy::Prefix, Policy::Sticky, Policy::Share];
+const POLICIES: [Policy; 6] = [
+    Policy::Today,
+    Policy::Prefix,
+    Policy::Sticky,
+    Policy::Share,
+    Policy::Hysteresis,
+    Policy::Hold,
+];
 
 struct Reading {
     truth: String,
@@ -81,6 +93,9 @@ struct Word {
     changes: usize,
     /// Switches while the keys are typed, before the word end.
     key_switches: usize,
+    /// Whether the keys showed at each key where they differed from the core's text.
+    key_sources: Vec<bool>,
+    end_raw: bool,
     at_end: bool,
     revisits: usize,
 }
@@ -106,6 +121,9 @@ struct Tally {
     changes: usize,
     flipping: usize,
     flipping_keys: usize,
+    /// English words by when the keys first show: first differing key, later key, end, never.
+    english_when: [usize; 4],
+    vietnamese_keys: HashMap<String, usize>,
     revisited: usize,
     revisits: usize,
     watched: HashMap<&'static str, (usize, usize)>,
@@ -124,15 +142,24 @@ fn key_steps(
     if r.shown.len() != keys.len() {
         return Vec::new();
     }
+    // Whether the keys showed at the last key where they differed from the core's text.
+    let mut keeping = false;
     (r.shown.iter().enumerate())
         .map(|(k, shown)| {
             let pressed: String = keys[..=k].iter().collect();
             let differ = *shown != pressed;
-            let early = policy != Policy::Today
-                && differ
-                && completer
-                    .raw_share(table, context, shown, &pressed)
-                    .is_some_and(|s| s >= needed(&pressed));
+            let share = || completer.raw_share(table, context, shown, &pressed);
+            let early = differ
+                && match policy {
+                    Policy::Today => false,
+                    Policy::Hold if keeping => true,
+                    // Composed wins with the same confidence: the share is 1 - 0.99 or less.
+                    Policy::Hysteresis if keeping => share().is_none_or(|s| s > 1.0 - THRESHOLD),
+                    _ => share().is_some_and(|s| s >= needed(&pressed)),
+                };
+            if differ {
+                keeping = early;
+            }
             if early || !differ {
                 (pressed, true, differ)
             } else {
@@ -151,7 +178,7 @@ fn revisit(policy: Policy, w: &mut Word, r: &Reading, c: &Choices) {
     let differ = r.interpreted != r.raw;
     let raw = match policy {
         Policy::Today | Policy::Prefix => wins(c, &r.raw),
-        Policy::Sticky | Policy::Share => {
+        Policy::Sticky | Policy::Share | Policy::Hysteresis | Policy::Hold => {
             if w.raw {
                 !wins(c, &r.interpreted)
             } else {
@@ -193,6 +220,8 @@ fn simulate(
             sources: steps.iter().filter(|s| s.2).map(|s| s.1).collect(),
             changes: 0,
             key_switches: 0,
+            key_sources: Vec::new(),
+            end_raw: false,
             at_end: false,
             revisits: 0,
         };
@@ -208,7 +237,7 @@ fn simulate(
         let raw = differ
             && match policy {
                 Policy::Today | Policy::Prefix => wins(mine, &r.raw),
-                Policy::Sticky => {
+                Policy::Sticky | Policy::Hysteresis | Policy::Hold => {
                     if last_raw {
                         !wins(mine, &r.interpreted)
                     } else {
@@ -220,6 +249,8 @@ fn simulate(
                     .is_some_and(|s| s >= needed(&r.raw)),
             };
         w.key_switches = w.sources.windows(2).filter(|p| p[0] != p[1]).count();
+        w.key_sources = w.sources.clone();
+        w.end_raw = raw;
         w.raw = raw;
         if differ {
             w.sources.push(raw);
@@ -268,6 +299,16 @@ fn simulate(
         if english {
             tally.english_end += usize::from(w.at_end);
             tally.english_final += usize::from(*fin == r.truth);
+            let when = if w.key_sources.first() == Some(&true) {
+                0
+            } else if w.key_sources.contains(&true) {
+                1
+            } else if w.end_raw {
+                2
+            } else {
+                3
+            };
+            tally.english_when[when] += 1;
             if let Some(&t) = WATCHED.iter().find(|&&t| t == r.truth) {
                 let e = tally.watched.entry(t).or_default();
                 e.0 += 1;
@@ -275,6 +316,9 @@ fn simulate(
             }
         }
         if vietnamese {
+            if w.key_sources.contains(&true) {
+                *tally.vietnamese_keys.entry(r.truth.clone()).or_default() += 1;
+            }
             if !w.at_end {
                 *tally
                     .vietnamese_end_wrong
@@ -289,6 +333,16 @@ fn simulate(
         tally.revisited += usize::from(w.revisits > 0);
         tally.revisits += w.revisits;
     }
+}
+
+/// The most frequent words of a count, with their counts.
+fn listed(counts: &HashMap<String, usize>) -> String {
+    let mut top: Vec<_> = counts.iter().collect();
+    top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    let top: Vec<String> = (top.iter().take(LISTED))
+        .map(|(w, n)| format!("{w}×{n}"))
+        .collect();
+    top.join(", ")
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -314,13 +368,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         let wrong: usize = t.vietnamese_end_wrong.values().sum();
-        let mut top: Vec<_> = t.vietnamese_end_wrong.iter().collect();
-        top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-        let top: Vec<String> = top
-            .iter()
-            .take(LISTED)
-            .map(|(w, n)| format!("{w}×{n}"))
-            .collect();
+        let top = listed(&t.vietnamese_end_wrong);
+        let keyed: usize = t.vietnamese_keys.values().sum();
         let watched: Vec<String> = WATCHED
             .iter()
             .map(|w| {
@@ -341,8 +390,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             t.revisited,
             t.revisits
         );
+        let [first, later, end, never] = t.english_when;
+        println!("  English first key / later / end / never: {first} / {later} / {end} / {never}");
+        println!(
+            "  switching more than once at the end or later {}",
+            t.flipping - t.flipping_keys
+        );
+        println!(
+            "  Vietnamese shown as keys at some key {keyed}: {}",
+            listed(&t.vietnamese_keys)
+        );
         println!("  watched, right at the end: {}", watched.join(", "));
-        println!("  Vietnamese wrong at the end: {}", top.join(", "));
+        println!("  Vietnamese wrong at the end: {top}");
     }
     println!(
         "today matched Run after every push in all {} runs",
