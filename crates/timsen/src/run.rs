@@ -1145,6 +1145,40 @@ mod tests {
     }
 
     #[test]
+    fn a_keep_bonus_counts_again_when_the_next_word_ends() {
+        let t = table();
+        let near = |cost, keep_bonus| {
+            [Nearby {
+                word: "người",
+                cost,
+                keep_bonus,
+            }]
+        };
+        // A cost that leaves người 2 above keeping ngwoif once "ta" follows: short of the margin.
+        let mut typing = Typing::new(&t);
+        typing.push("ngwoif");
+        typing.push("ta");
+        let free = typing.fix_nearby(0, false, &near(0.0, 0.0)).unwrap();
+        let cost = (free.margin - 2.0) / 2.0;
+        for (bonus, shown) in [(0.0, "ngwoif"), (4.0, "người")] {
+            let run = Run::new(Typing::new(&t), 0.99).fixing(Some(FIX_MARGIN));
+            let mut run = run.fixing_again(true);
+            run.push_nearby("ngwoif", &near(cost, bonus));
+            assert_eq!(run.change(false, Reach::Run, ToneStyle::New), None);
+            assert_eq!(
+                run.shown(),
+                strings(&["ngwoif"]),
+                "bonus {bonus}: at its end"
+            );
+            run.push("ta");
+            if let Some(change) = run.change(false, Reach::Run, ToneStyle::New) {
+                assert!(run.apply(&change));
+            }
+            assert_eq!(run.shown(), strings(&[shown, "ta"]), "bonus {bonus}");
+        }
+    }
+
+    #[test]
     fn the_setting_counts_when_the_next_word_ends() {
         let t = table();
         for (at_its_end, at_the_next) in [(false, true), (true, false)] {
