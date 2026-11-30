@@ -4503,3 +4503,97 @@ Conclusion: leaving subtitles out costs nothing on chat, on this user's messages
 can replace the released ones; the small one stays the default (89.49% against 88.98% with the
 personal dictionary). One user's messages are not all users: the ranking should be checked again
 when another chat set exists.
+
+## 2026-11-30 · Names of people and places from Wikidata
+
+Question: with a capital as evidence ("A capital mid-sentence as evidence for a name"), restore
+still gets about one name word in 20 wrong on `wiki` and one in 8 on `forum`. A name is a few
+common syllables in an order the table may never have counted. If a listed name typed whole takes
+its marks, how many more come back right, and how often does it change words that are not names?
+
+Setup: `research.fetch_names` takes from Wikidata (CC0) the titles of the Vietnamese Wikipedia
+articles about people (82,916, `P31 Q5`) and about places (243,326, items with coordinates), and
+keeps each comma-separated part without its bracketed note, also without a leading kind word
+(`xã`, `huyện`, `sông`…), when it has two or more syllables, all Vietnamese, and a mark: 19,299
+names of people and 14,831 of places. Most titles are foreign names with no marks, which are
+typed as spelled. `research.names` matches a whole name, longest first; two names with the same
+letters and different marks match neither. `research.evaluate --capitals --names people places`
+on the version 2 small table, against the same run without `--names`:
+
+- gated (the default): a name matches only where each of its words is written with a capital, the
+  first possibly starting the sentence;
+- `--names-anywhere`: lower case matches too, as in chat where names are often typed without
+  capitals; with `--names-min 2` and `--names-min 3`.
+
+`wiki` is drawn from Wikipedia, whose article titles the list is: its gain is an upper bound.
+`forum` is the fairer test of names; `subs` and `dialogue` hold few names and show the cost.
+
+Baseline, version 2 small table with `--capitals capitals.npz`: `wiki` 96.22% (names 95.00% of
+13,473), `subs` 95.01% (93.40% of 939), `forum` 93.76% (87.90% of 8,543), `dialogue` 92.67%
+(85.61% of 264).
+
+Prediction, before scoring:
+
+- gated: names on `wiki` +0.8 to +1.5 points and words +0.1 to +0.25; names on `forum` +0.5 to
+  +1.5 and words +0.05 to +0.15; `subs` and `dialogue` words within 0.05;
+- anywhere, 2 words: more names right than gated, but `subs` and `dialogue` lose 0.05 to 0.3 on
+  words, as two common syllables in a row often spell a place;
+- anywhere, 3 words: `subs` and `dialogue` within 0.05; names gain less than gated.
+
+Result, 32,172 names (one per set of letters, ambiguous ones included); words, then names:
+
+| Run | `wiki` | `subs` | `forum` | `dialogue` |
+| --- | --- | --- | --- | --- |
+| no list | 96.22%, 95.00% | 95.01%, 93.40% | 93.76%, 87.90% | 92.67%, 85.61% |
+| gated | 96.18%, 94.77% | 95.00%, 93.18% | 93.66%, 87.15% | 92.71%, 86.36% |
+| anywhere, 2 words | 91.57%, 93.04% | 91.40%, 92.55% | 89.65%, 86.00% | 89.01%, 84.85% |
+| anywhere, 3 words | 96.19%, 94.99% | 95.00%, 93.40% | 93.76%, 87.97% | 92.62%, 85.61% |
+
+Against the prediction: missed, the wrong way. Gated, names lose 0.23 points on `wiki` and 0.75 on
+`forum` instead of gaining; anywhere with 2 words, every file loses 3.6 to 4.6 points, ten times the
+cost predicted; with 3 words nothing moves. On `forum` the gated list turns 187 right words wrong
+and 97 wrong words right; on `wiki` 121 and 88. The list knows which names exist, not which is
+meant: a commune `Đồng Đức` turns every `Đông Đức` (East Germany, whose article has another title)
+wrong, `Vũ Dương` every `Vu Dương` (51 words on `forum`), and `Nhà Trắng` overrides
+`Nha Trang`. In lower case the list matches ordinary pairs of words.
+
+## 2026-11-30 · Names the corpora write one way
+
+Question: the Wikidata list loses because it cannot tell which of two names with the same letters
+is meant ("Names of people and places from Wikidata"). The corpora can: if a listed name's letters
+are matched only when the training text writes them, capitalized, with one reading at least 90% of
+the time, does the list then gain?
+
+Setup: `python -m research.names trusted.txt people.txt places.txt --corpora wiki forum tech
+dialogue` counts, for each set of letters on the list, the readings written with capitals in the
+corpora the table is counted from (gated as above), and keeps the most common reading when it holds
+at least 90% of at least 5 uses, whichever name on the list it is. Then `research.evaluate
+--capitals --names trusted.txt` (gated) on the version 2 small table, against the same baseline.
+
+Prediction, before counting:
+
+- about a third of the 32,172 sets of letters are kept;
+- names on `wiki` +0.2 to +0.8 points and on `forum` +0.2 to +1.0; words within +0.02 to +0.15 on
+  both; `subs` and `dialogue` within 0.05;
+- no file loses on words: a reading the corpora use 90% of the time is what restore with capitals
+  mostly picks already, so the gain is small and comes from names the table pruned.
+
+Counting took 19 minutes, most of it the Wikipedia file in one process. 15,625 sets of letters
+kept, 49%.
+
+Result, words then names, against the same baseline:
+
+| Run | `wiki` | `subs` | `forum` | `dialogue` |
+| --- | --- | --- | --- | --- |
+| no list | 96.22%, 95.00% | 95.01%, 93.40% | 93.76%, 87.90% | 92.67%, 85.61% |
+| trusted names, gated | 96.26%, 95.22% | 95.01%, 93.40% | 93.80%, 88.20% | 92.69%, 85.98% |
+
+Against the prediction: names gain 0.22 points on `wiki` and 0.30 on `forum`, at the bottom of the
+0.2 to 0.8 and 0.2 to 1.0 predicted; words gain 0.04 on both, inside +0.02 to +0.15; `subs` does
+not move and `dialogue` gains 0.02; no file loses. Missed: half the sets of letters are kept, not a
+third.
+
+Conclusion: checked against the corpora, the list no longer hurts, but it gains little: capital
+evidence already gets most names the corpora write one way, and those are the only ones the list
+may now spell. It can ship beside the table at no cost in accuracy; it does not reach names the
+corpora lack, which the unchecked list showed it cannot spell safely either.
