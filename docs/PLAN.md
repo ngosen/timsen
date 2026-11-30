@@ -268,7 +268,9 @@ machine; the only thing a user may choose to send is a score (see "From users").
   verse"): `research.fetch_sayings` gathers 27,299 lines; taking the marks of a saying once 4 words
   in a row match lifts a listed saying from 75.79% to 97.26% of words right and moves `wiki`,
   `subs`, `forum` and `dialogue` by 0.04 points or less, while 3 words cost 0.3 to 0.7. A saying
-  not on the list gains nothing, so the list's reach is what is left to grow. Next: the matcher in
-  the crate, the list shipped beside the table, and false matches on chat. Showing and accepting a
+  not on the list gains nothing, so the list's reach is what is left to grow. The crate now
+  matches like `research` from an extras file beside the table, with the capital evidence ("Capitals
+  and sayings in the crate"). Next: ship that file with the tables, and measure false matches on
+  chat. Showing and accepting a
   suggested rest of the line is Ngó Sen's part.
 - **macOS and Windows,** once there is a machine to try typing on them.

@@ -229,6 +229,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+### Tệp phụ: chữ hoa, ca dao và tên riêng
+
+Bảng có thể đọc thêm một tệp phụ do `python -m research.extras` tạo ra. Khi có tệp phụ:
+
+- Một chữ viết hoa giữa câu được coi là dấu hiệu của tên riêng: `Nguyen` dễ là `Nguyễn` hơn `nguyên`.
+- Khi gõ đủ 4 chữ liên tiếp của một câu ca dao, tục ngữ hay một câu thơ có trong danh sách, cả
+  đoạn lấy dấu của câu đó.
+
+```rust
+let mut table = Table::open("small.timsen")?;
+table.load_extras(std::io::BufReader::new(std::fs::File::open("small.extras")?))?;
+// A run after a comma goes on the sentence: a capital on its first word then marks a name.
+let typing = timsen::Typing::new(&table).mid_sentence();
+```
+
+Tệp phụ của bảng nhỏ nặng 2,2 MB và chiếm thêm khoảng 22 MB bộ nhớ. Mỗi phím chậm thêm không quá
+0,05 ms (mục "Capitals and sayings in the crate" trong [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md)).
+
 <a id="chay-lai-do-dac"></a>
 
 ## 🔬 Tự chạy lại đo đạc

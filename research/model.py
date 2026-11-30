@@ -130,6 +130,13 @@ class Model:
         self.cap_logp = np.log(np.where(share > 0, share, 0.25))
         self.cap_logp[UNK] = 0.0
 
+    def set_capitals(self, cap_logp, default):
+        """Capital evidence as research.extras stores it: a log share per word, default for the rest."""
+        self.cap_logp = np.full(len(self.words), default)
+        for w, v in cap_logp.items():
+            self.cap_logp[self.id[w]] = v
+        self.cap_logp[UNK] = 0.0
+
     def restore(self, plain_words, ended=True, capitals=None):
         """Best marked spelling for each unmarked syllable, using the whole run (left and right context).
         With ended=False the run may still go on, so its end is not scored, as for a run being typed.

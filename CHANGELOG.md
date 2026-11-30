@@ -4,6 +4,13 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Added
+
+- `Table::load_extras` reads an extras file beside the table (`research.extras`): a capital typed
+  mid-sentence counts as evidence for a name, and a run takes the marks of a listed saying or verse
+  line once four of its words match. `Typing::mid_sentence` says a run goes on a sentence already
+  begun. Restores exactly like `research.model` with the same file.
+
 ### Changed
 
 - Tables are no longer counted from OpenSubtitles, which has no licence a Linux distribution can

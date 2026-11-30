@@ -4597,3 +4597,61 @@ Conclusion: checked against the corpora, the list no longer hurts, but it gains 
 evidence already gets most names the corpora write one way, and those are the only ones the list
 may now spell. It can ship beside the table at no cost in accuracy; it does not reach names the
 corpora lack, which the unchecked list showed it cannot spell safely either.
+
+## 2026-11-30 · Capitals and sayings in the crate
+
+Question: capital evidence ("A capital mid-sentence as evidence for a name") and the sayings
+matcher ("Matching known sayings and verse") exist only in `research`. Can the crate restore with
+them exactly like `research.model`, and what do they cost per key?
+
+Setup: `research.extras` writes one text file beside the table: the log share of capitalized
+mid-sentence uses for each table word (from `research.capitals`), the default for the rest, the
+sayings as runs with the words a match needs, and names (none in the file measured here, which
+was built before "Names the corpora write one way" was scored). `Table::load_extras` reads it; `Typing` adds the capital evidence to each candidate of a
+syllable typed with a capital mid-sentence (`Typing::mid_sentence` says a run goes on a sentence,
+as after a comma), and respells a run where it types a name or a saying, except syllables typed
+with marks. For the version 2 small table, `capitals.npz` and the 30,204 cleaned sayings: a
+2.2 MB file (39,533 words with counts).
+
+Same restore: `research.crosscheck.write_extras` writes each run of the frozen `wiki`, `subs`,
+`forum`, `dialogue` and the `sayings` test file as typed (capitals kept, `S` or `M` for the start of
+a sentence) and how `research.model` restores it with the extras; the `restore` example with
+`--extras` must give the same runs. (This check was run before this entry was written; it has no
+prediction.) Result: no run differs, of 11,765 (`wiki`), 5,460 (`subs`), 10,179 (`forum`), 933
+(`dialogue`) and 3,484 (`sayings`). That the comparison can see a difference: without
+`--extras` the crate differs on 361 `wiki`, 557 `forum` and 1,821 `sayings` runs.
+
+Timing: the `latency` example with and without `--extras`, alternately, twice each, on the small
+table; the runs are those of `wiki`, `subs` and `forum` as typed above (capitals kept, start marks
+dropped), the learned text the first 500 lines of the frozen `subs` file, in runs of 50 and 200.
+
+Prediction, before timing:
+
+- loading the extras file takes under 300 ms and 10 to 30 MB of memory, most of it the sayings
+  index;
+- p50 per key rises by 0.01 to 0.05 ms, p99 by under 10%, as each key now hashes every window of
+  four words in the run once.
+
+Result. `latency` example, release build, Xeon E5-2696 v4, load average 12 to 19 (another counting
+job and other sessions ran), 197,650 keys in runs of 50 and 197,600 in runs of 200; rounds 1 and 2:
+
+| | without extras | with extras |
+| --- | --- | --- |
+| loading the extras | | 207.6, 212.2 ms |
+| resident after typing | 19.2, 19.1 MB | 45.7, 38.6 MB |
+| p50 per key, runs of 50 | 0.327, 0.318 ms | 0.340, 0.336 ms |
+| p99 per key, runs of 50 | 2.330, 2.237 ms | 2.319, 2.299 ms |
+| p50 per key, runs of 200 | 0.358, 0.347 ms | 0.406, 0.395 ms |
+| p99 per key, runs of 200 | 2.350, 2.277 ms | 2.391, 2.323 ms |
+
+The extras file adds 21.7 MB once loaded (34.2 MB against 12.5 for the table alone). With extras the
+crate types other text (the hashes of what was shown differ), each the same in both rounds.
+
+Against the prediction: as predicted. Loading takes 0.21 s and 21.7 MB, inside 300 ms and 10 to
+30 MB; p50 rises by 0.013 to 0.018 ms in runs of 50 and by 0.048 in runs of 200, at the top of the
+0.01 to 0.05 predicted, as each key hashes every window of the run; p99 moves by 2% or less, inside
+the spread between rounds.
+
+Conclusion: the crate restores with capitals and sayings exactly like `research`, at a cost of
+0.05 ms per key or less and 22 MB. The run's windows are hashed again on every key; hashing only
+the windows that end in the last few syllables would take the cost back if it ever matters.

@@ -4,7 +4,9 @@ usage: python -m research.fixture [OUT_DIR]   (default: crates/timsen/tests/fixt
 Writes tiny.timsen, tiny.runs and tiny.expected, for the personal dictionary tiny.learned and
 tiny.personal.expected, for fixing unknown syllables tiny.fixes, and for fixing them to words near
 their keys tiny.nearby, and decided once more with the word after tiny.nearby-after. long.timsen, long.runs and
-long.expected are a second table where one pair of words has hundreds of continuations. Rerun after
+long.expected are a second table where one pair of words has hundreds of continuations. tiny.extras
+holds capital evidence, sayings and names for the tiny table, with tiny.extras.runs and
+tiny.extras.expected. Rerun after
 changing the table format or the model.
 """
 
@@ -14,7 +16,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
-from . import crosscheck, paths, table, telex_typo, train, typo
+from . import crosscheck, extras, paths, table, telex_typo, train, typo
 from .model import Model
 
 OUT = Path(__file__).resolve().parent.parent / "crates" / "timsen" / "tests" / "fixtures"
@@ -83,6 +85,19 @@ NEARBY_AFTER = [
     ("tôi gõ", "xyzzy", {"zzz": ["n"], "phmí": ["n"]}, "rất"),
     ("tôi gõ", "Phsifm", {"phím": ["n"]}, "xyzzy"),
 ]
+# Capital evidence, a saying and names for the tiny table: a capital mid-sentence makes gõ likelier
+# than gỗ, a saying matched three words at a time spells "ta có gỗ cửa", and names spell "Gỗ Phím"
+# and "Hà Nội" when typed with capitals.
+EXTRAS_CAPITALS = {"gõ": -0.01, "gỗ": -9.2, "hà": -0.1}
+EXTRAS_SAYINGS = ["ta có gỗ cửa"]
+EXTRAS_NAMES = ["Gỗ Phím", "Hà Nội", "Gõ"]
+EXTRAS_TEST = [
+    "Người ta có Gõ cửa, người ta có gõ cửa.",
+    "Tôi thích Gõ Phím rất nhanh, tôi thích gõ phím.",
+    "Ta có gỗ cửa",
+    "Bạn thích Gỗ phím, tôi ở Gỗ, tôi ở gõ.",
+    "Gia đình tôi ở Hà Nội, HÀ NỘI và Gỗ quý.",
+]
 # Syllables that follow "ta có" with a rising tone and "anh thấy" with a falling one, which is the
 # commoner of the two: only the trigram after "ta có" restores the rising one.
 LONG_SYLLABLES = [
@@ -148,6 +163,15 @@ def build(out):
         with open(out / "tiny.fixes", "w", encoding="utf-8") as f:
             typo.write_fixes(table.read(out / "tiny.timsen"), [r.split(" ") for r in FIX_RUNS], f)
         write_nearby(table.read(out / "tiny.timsen"), out / "tiny.nearby")
+        extras.write(out / "tiny.extras", EXTRAS_CAPITALS, -1.5, EXTRAS_SAYINGS, 3, EXTRAS_NAMES)
+        (tmp / "extras-test").write_text("\n".join(EXTRAS_TEST) + "\n", encoding="utf-8")
+        crosscheck.write_extras(
+            out / "tiny.timsen",
+            out / "tiny.extras",
+            tmp / "extras-test",
+            out / "tiny.extras.runs",
+            out / "tiny.extras.expected",
+        )
 
 
 if __name__ == "__main__":

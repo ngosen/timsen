@@ -9,13 +9,16 @@ written, with tone marks in the new placement (the table's), for scoring another
 With --personal, the table first learns the lines of TEXT whose words it knows, as research.personal
 does with its auto weight; LEARNED gets their runs, one per line, for the other implementation to learn.
 RUNS must already exist. With --lines, OUT keeps the lines of TESTFILE, each as its runs separated by
-tabs, every run written twice: as written (new tone placement), then unmarked.
+tabs, every run written twice: as written (new tone placement), then unmarked. write_extras does the
+same for restore with an extras file (research.extras), for the crate's Table::load_extras.
 """
 
 import sys
 
-from . import personal, table
-from .text import segments, strip_marks
+from . import extras, personal, table
+from .names import Names
+from .sayings import Sayings
+from .text import cased_segments, segments, strip_marks
 
 
 def runs(path):
@@ -61,6 +64,30 @@ def write_personal(table_path, text_path, runs_path, learned_path, expected_path
     with open(expected_path, "w", encoding="utf-8") as e:
         for run in open(runs_path, encoding="utf-8").read().splitlines():
             e.write(" ".join(m.restore(run.split(" "))) + "\n")
+
+
+def write_extras(table_path, extras_path, test_path, runs_path, expected_path):
+    """Runs of the test lines as typed, without marks, and how restore with the extras reads them.
+
+    Each line of RUNS is S (the run starts a sentence) or M, a tab, and the run: a capital mid-sentence
+    as typed, a word whose case says nothing in capitals, any other in lower case.
+    """
+    m = table.read(table_path)
+    cap_logp, default, sayings, k, names = extras.read(extras_path)
+    m.set_capitals(cap_logp, default)
+    said, named = Sayings(sayings, k), Names(names)
+    with open(runs_path, "w", encoding="utf-8") as r, open(expected_path, "w", encoding="utf-8") as e:
+        for line in open(test_path, encoding="utf-8"):
+            for run, flags in cased_segments(line):
+                plain = [strip_marks(w) for w in run]
+                typed = [
+                    p.capitalize() if f is True else p.upper() if f is None and i else p
+                    for i, (p, f) in enumerate(zip(plain, flags))
+                ]
+                r.write(("S" if flags[0] is None else "M") + "\t" + " ".join(typed) + "\n")
+                got = m.restore(plain, capitals=[f is True for f in flags])
+                got = said.apply(plain, named.apply(plain, got, flags))
+                e.write(" ".join(got) + "\n")
 
 
 if __name__ == "__main__":
