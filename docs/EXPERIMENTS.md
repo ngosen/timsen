@@ -4400,3 +4400,62 @@ leaves to the table.
 Conclusion: the list grows by a tenth at no cost on ordinary text. The frozen test file cannot show
 what the new lines add, since they are not in it; that needs sayings from a source on none of the
 lists.
+
+## 2026-11-30 · A capital mid-sentence as evidence for a name
+
+Question: names are restored worse than other words. A first count on the released small table,
+with capitalized words not first in the line taken as names: 93.70% of them right on `wiki` against
+96.61% of the other words, 83.88% against 94.43% on `forum`, 93.61% against 95.81% on `subs`. The
+misses are mostly surnames and given names read the everyday way: `Nguyễn` → `nguyên`, `Lê` → `lễ`,
+`Trịnh` → `trình`, `Minh` → `mình`, `Nam` → `năm`. The table ignores case, yet `Nguyen` typed with a
+capital mid-sentence is almost always `Nguyễn`. How much does using that capital win?
+
+Setup: `research.capitals` counts, over `wiki`, `forum`, `tech` and `dialogue` (the corpora without
+subtitles), each word's uses mid-sentence and how many of them are written with a capital
+(`text.cased_segments`: not after `.`, `!`, `?`, `:`, a quote or a dash, not in all capitals).
+`Model.restore(..., capitals=flags)` adds to each candidate for a word written with a capital the
+log of that share. Lower case adds nothing: names are often typed without a capital. `research.evaluate`
+now reports `names`, the words written with a capital mid-sentence, and with `--capitals` uses the
+counts. Released small version 3 table, frozen `wiki`, `subs`, `forum` and `dialogue`.
+
+Prediction, before counting:
+
+- `names`: `wiki` from about 94% to 96% to 97.5%; `forum` from about 84% to 88% to 92%; `subs`
+  and `dialogue` 1 to 3 points up;
+- all words: `wiki` 0.4 to 0.8 points up, `forum` 0.4 to 0.9, `subs` 0.03 to 0.1, `dialogue` 0.1 to
+  0.4;
+- the words not written with a capital move by 0.05 points or less, since only flagged words get
+  the extra score.
+
+`research.capitals` over 43 files: 471,540,085 mid-sentence uses, 56,166,965 of them with a
+capital; 330,803 words seen at least 5 times mid-sentence. Before scoring, `text.cased_segments` was
+checked against `text.segments` on all five frozen files: the same runs on every line (a first
+version split two lines of look-alike letters differently, and now reads case by position in the
+lower-cased text).
+
+Result, released small table, `research.evaluate` without and with `--capitals`:
+
+| File | all words | `names` | `names` words |
+| --- | --- | --- | --- |
+| `wiki` | 96.03% → 96.30% | 93.78% → 95.05% | 13,473 |
+| `subs` | 95.74% → 95.80% | 93.40% → 95.10% | 939 |
+| `forum` | 93.27% → 93.72% | 83.50% → 88.07% | 8,543 |
+| `dialogue` | 91.28% → 91.52% | 76.14% → 80.30% | 264 |
+
+Words not written with a capital, from the totals: `wiki` 96.53% → 96.58%, `forum` 94.27% → 94.30%.
+
+Against the prediction:
+- `names`: `forum` +4.57 to 88.07%, at the low edge of 88% to 92%; `subs` +1.70, inside 1 to 3;
+  `dialogue` +4.16, over the 3 predicted; `wiki` +1.27 to 95.05%, missed (96% to 97.5% predicted).
+- all words: `forum` +0.45, `subs` +0.06 and `dialogue` +0.24, inside their ranges; `wiki` +0.27,
+  under the 0.4 to 0.8 predicted, following its `names`.
+- other words: +0.05 and +0.03, inside 0.05.
+
+Why `wiki` gains less: most names left wrong are a name read as another name, which a capital
+cannot settle: `Đồng` → `Đông` 26 times, `Thành` → `Thanh` 10, `Năm` → `Nam` 9, `Lam` → `Lâm` 6,
+`Doãn` → `Đoàn` 6. On `forum` one name, `Vu` read as `Vũ`, is 153 of the 1,019 left, most likely
+from one long thread.
+
+Conclusion: a capital mid-sentence is worth a quarter to a half point on edited text at no cost to
+other words, and costs one number per word in the table. What it leaves is choosing between two
+names, which needs the name's neighbours: a list of full names is the next step.
