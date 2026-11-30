@@ -119,19 +119,38 @@ class Model:
     def word(self, i, plain):
         return plain if i == UNK else self.words[i]
 
-    def restore(self, plain_words, ended=True):
+    def load_capitals(self, path):
+        """Log share of each word's mid-sentence uses written with a capital, from research.capitals."""
+        z = np.load(path)
+        share = np.zeros(len(self.words))
+        for w, cap, mid in zip(z["words"], z["cap"], z["mid"]):
+            if w in self.id:
+                share[self.id[w]] = (cap + 0.5) / (mid + 1)
+        # Words never seen mid-sentence get the share of a word seen once and never capitalized.
+        self.cap_logp = np.log(np.where(share > 0, share, 0.25))
+        self.cap_logp[UNK] = 0.0
+
+    def restore(self, plain_words, ended=True, capitals=None):
         """Best marked spelling for each unmarked syllable, using the whole run (left and right context).
-        With ended=False the run may still go on, so its end is not scored, as for a run being typed."""
+        With ended=False the run may still go on, so its end is not scored, as for a run being typed.
+
+        capitals flags the words written with a capital mid-sentence: each candidate for one scores
+        its log share of capitalized uses too (see load_capitals). Lower case says nothing, since
+        names are often typed without a capital.
+        """
         if self.qk is not None:
-            assert ended, "a run being typed is scored with trigrams only"
+            assert ended and capitals is None, "a run being typed is scored with trigrams only"
             return self.restore4(plain_words)
         opts = [self.options(p) for p in plain_words]
+        caps = capitals if capitals is not None else [False] * len(opts)
         pp_opts = np.array([BOS], dtype=np.int64)
         prev_opts = np.array([BOS], dtype=np.int64)
         score = np.zeros((1, 1))  # score[a, b]: best path ending with candidates a (previous), b (current)
         back = []
-        for o in opts:
+        for o, cap in zip(opts, caps):
             s = score[:, :, None] + self.logp(pp_opts[:, None, None], prev_opts[None, :, None], o[None, None, :])
+            if cap:
+                s = s + self.cap_logp[o][None, None, :]
             back.append(s.argmax(axis=0))
             score = s.max(axis=0)
             pp_opts, prev_opts = prev_opts, o

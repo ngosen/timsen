@@ -1,11 +1,13 @@
 """Strips marks from held-out sentences, restores them and scores the result.
 
 usage: python -m research.evaluate MODEL.npz|TABLE.timsen TESTFILE... [--min-tri N] [--min-bi N]
-       [--backoff X] [--leftover GAMMA] [--breaks] [--sayings FILE... --min-match K]
+       [--backoff X] [--leftover GAMMA] [--breaks] [--sayings FILE... --min-match K] [--capitals NPZ]
 Test files hold one sentence per line. hoà/hòa count as the same word. With --breaks, runs go on
 across commas, digits and symbols (see text.segments), for a model trained with --breaks; the
-<p> they become is not scored. With --sayings, a run that matches K words in a row of a listed saying
-or verse line takes their marks (see research.sayings).
+<p> they become is not scored. "names" scores the words written with a capital mid-sentence; with
+--capitals, restore uses that capital as evidence (see research.capitals). With --sayings, a run
+that matches K words in a row of a listed saying or verse line takes their marks (see
+research.sayings).
 """
 
 import argparse
@@ -17,25 +19,36 @@ from . import model as model_mod
 from . import table
 from .model import Model
 from .sayings import Sayings
-from .text import BREAK, MARKED, same, segments, strip_marks
+from .text import BREAK, MARKED, cased_segments, same, segments, strip_marks
 
 
-def evaluate(model, path, restore, breaks=False):
-    words = right = sents = sents_right = marked = marked_right = plain = plain_changed = 0
+def runs_with_case(line, breaks):
+    """(run, flags) per run; flags as in text.cased_segments, all None when runs go on across breaks."""
+    if breaks:
+        return ((run, [None] * len(run)) for run in segments(line, breaks=True))
+    return cased_segments(line)
+
+
+def evaluate(model, path, restore, breaks=False, capitals=False):
+    """Scores restore on path. With capitals, restore also takes each run's capital flags."""
+    words = right = sents = sents_right = marked = marked_right = plain = plain_changed = names = names_right = 0
     for line in open(path, encoding="utf-8"):
         ok = True
-        for run in segments(line, breaks=breaks):
-            got = restore([strip_marks(w) for w in run])
+        for run, flags in runs_with_case(line, breaks):
+            plain_run = [strip_marks(w) for w in run]
+            got = restore(plain_run, [f is True for f in flags]) if capitals else restore(plain_run)
             # zip would score only the words returned, so a shortened run would look right.
             if len(got) != len(run):
                 raise ValueError(f"restore returned {len(got)} words for {len(run)}")
-            for truth, g in zip(run, got):
+            for truth, g, flag in zip(run, got, flags):
                 if truth == BREAK:
                     continue
                 hit = same(truth, g)
                 words += 1
                 right += hit
                 ok &= hit
+                names += flag is True
+                names_right += hit and flag is True
                 if MARKED.search(truth):
                     marked += 1
                     marked_right += hit
@@ -51,6 +64,8 @@ def evaluate(model, path, restore, breaks=False):
         sent=sents_right / sents,
         marked_right=marked_right / max(marked, 1),
         plain_changed=plain_changed / max(plain, 1),
+        names=names_right / max(names, 1),
+        name_words=names,
     )
 
 
@@ -65,6 +80,7 @@ def main():
     ap.add_argument("--breaks", action="store_true")
     ap.add_argument("--sayings", nargs="+", default=[], help="files of sayings and verse lines to match")
     ap.add_argument("--min-match", type=int, default=4)
+    ap.add_argument("--capitals", help="research.capitals counts: a capital mid-sentence marks a name")
     a = ap.parse_args()
     model_mod.BACKOFF = np.log(a.backoff)
     model_mod.LEFTOVER = a.leftover
@@ -74,19 +90,22 @@ def main():
         f"({os.path.getsize(a.model) / 1e6:.1f} MB file)",
         flush=True,
     )
-    restore = m.restore
-    if a.sayings:
-        sayings = Sayings.load(a.sayings, a.min_match)
+    if a.capitals:
+        m.load_capitals(a.capitals)
+    sayings = Sayings.load(a.sayings, a.min_match) if a.sayings else None
+    if sayings:
         print(f"  sayings: {len(sayings.index):,} windows of {a.min_match} words", flush=True)
 
-        def restore(plain):
-            return sayings.apply(plain, m.restore(plain))
+    def restore(plain, capitals=None):
+        got = m.restore(plain, capitals=capitals if a.capitals else None)
+        return sayings.apply(plain, got) if sayings else got
 
     for test in a.tests:
-        r = evaluate(m, test, restore, a.breaks)
+        r = evaluate(m, test, restore, a.breaks, capitals=True)
         print(
             f"  {test.rsplit('/', 1)[-1]:12} sents {r['sents']:5} words {r['words']:6} word {r['word']:.2%} "
-            f"sent {r['sent']:.2%} marked-right {r['marked_right']:.2%} plain-changed {r['plain_changed']:.2%}",
+            f"sent {r['sent']:.2%} marked-right {r['marked_right']:.2%} plain-changed {r['plain_changed']:.2%} "
+            f"names {r['names']:.2%} of {r['name_words']}",
             flush=True,
         )
 

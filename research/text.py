@@ -7,6 +7,8 @@ import unicodedata
 VI_MARKED = "ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ"
 LETTERS = "a-z" + VI_MARKED
 TOKEN = re.compile(f"[{LETTERS}]+|\\S")
+# After these a capital starts a sentence or a quote and says nothing about the word.
+SENTENCE_START = set('.!?:…"“”-–—')
 WORD = re.compile(f"^[{LETTERS}]+$")
 MARKED = re.compile(f"[{VI_MARKED}]")
 # Sentence ends, as the fetch scripts split held-out text into test sentences.
@@ -67,6 +69,35 @@ def segments(line, tone_style=False, breaks=False):
         run.pop()
     if run:
         yield run
+
+
+def cased_segments(line):
+    """segments(line), each run with a flag per word: True when written with a capital mid-sentence,
+    False when in lower case mid-sentence, None when its case says nothing: it starts a sentence, a
+    quote or a line of dialogue, or is in all capitals (a heading).
+    """
+    text = unicodedata.normalize("NFC", line)
+    low = normalize(line)
+    if len(low) != len(text):
+        # Lower-casing changed the length (rare letters outside Vietnamese): positions would not line up.
+        yield from ((run, [None] * len(run)) for run in segments(line))
+        return
+    run, flags, start = [], [], True
+    # Tokens come from the lower-cased text, exactly as segments() splits it; case is read back by position.
+    for m in TOKEN.finditer(low):
+        tok, orig = m.group(), text[m.start() : m.end()]
+        if WORD.match(tok):
+            run.append(tok)
+            flags.append(None if start or (len(orig) > 1 and orig.isupper()) else orig[0].isupper())
+            start = False
+            continue
+        if run:
+            yield run, flags
+            run, flags = [], []
+        if tok in SENTENCE_START:
+            start = True
+    if run:
+        yield run, flags
 
 
 def marked_share(text):
