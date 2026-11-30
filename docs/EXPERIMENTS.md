@@ -4252,3 +4252,63 @@ Conclusion: dialogue from stories wins back about 40% of what leaving subtitles 
 `subs`, and does better than the released tables on dialogue and sayings, for 0.05 to 0.12 points
 of `wiki`. Against the released tables the small one is still 0.76 points behind on `subs` and the
 large one 0.92. As before, chat decides which table ships.
+
+## 2026-11-30 · Matching known sayings and verse
+
+Question: restore gets about one word in four of a saying wrong ("Ca dao and tục ngữ on the released
+tables"). If a run that matches K words in a row of a listed saying takes that saying's marks, how
+much of a saying comes back right, and how often does ordinary text match by mistake?
+
+Setup: `research.fetch_sayings` builds four lists: the six Wikiquote pages (`wikiquote`, the same
+lines as the `sayings` test file), Wiktionary's idioms and proverbs (`wiktionary`), Huình Tịnh Của's
+1896 book (`huynh1896`) and classic verse on Wikisource (`verse`). `research.evaluate --sayings
+LIST... --min-match K` on the released small version 3 table:
+
+- control, the list holding the test lines (`wikiquote` with the others): `sayings` must come back
+  nearly all right, or the matcher is broken;
+- the list without `wikiquote`: how many lines of one collection another collection covers, which
+  is closer to a user typing a saying the list may not hold;
+- false matches: the whole list on `wiki`, `subs`, `forum` and `dialogue`, for K from 3 to 6,
+  against the table alone.
+
+Prediction, before the lists were complete:
+
+- control, K = 4: `sayings` at least 98% (from 75.79%);
+- without `wikiquote`, K = 4: `sayings` 78% to 82%: the collections share their best-known
+  sayings, a fifth of the lines or less;
+- K = 3: `wiki` and `forum` lose 0.1 to 0.3 points, as three syllables of verse also occur in
+  prose; K = 4: within 0.05 points; K = 5 and 6: within 0.02.
+
+The lists: `wikiquote` 2,634 lines (18,081 words), `wiktionary` 916 (3,864), `huynh1896` 1,138
+(6,965), `verse` 22,611 (160,129), 27,299 lines in all. Twelve lines drawn at random from
+`huynh1896` and `verse` read as sayings and verse, not explanations or markup.
+
+Result, word accuracy on the released small table; "none" is the table alone:
+
+| List, K | `wiki` | `subs` | `forum` | `dialogue` | `sayings` |
+| --- | --- | --- | --- | --- | --- |
+| none | 96.03% | 95.74% | 93.27% | 91.28% | 75.79% |
+| all, 3 | 95.74% | 95.17% | 92.75% | 90.59% | 98.63% |
+| all, 4 | 96.03% | 95.72% | 93.27% | 91.32% | 97.26% |
+| all, 5 | 96.02% | 95.74% | 93.27% | 91.28% | 90.79% |
+| all, 6 | 96.03% | 95.74% | 93.27% | 91.28% | 89.31% |
+| without `wikiquote`, 3 | | | | | 77.33% |
+| without `wikiquote`, 4 | | | | | 76.73% |
+| without `wikiquote`, 5 | | | | | 76.18% |
+| without `wikiquote`, 6 | | | | | 76.08% |
+
+Against the prediction:
+- Control at K = 4: 97.26%, under the 98% predicted. The matcher works within a run, and runs end
+  at commas, which split many verse lines: 8.17% of the test file's words sit in runs shorter than
+  4 words, 31.92% shorter than 5, so they can never match. This also explains why K = 5 and 6 fall
+  to 90.79% and 89.31%.
+- Without `wikiquote`, K = 4: 76.73%, 0.94 points up, far under the 78% to 82% predicted. The
+  collections hardly overlap: a saying helps only when it is on the list.
+- False matches: K = 3 loses 0.29 on `wiki`, 0.57 on `subs`, 0.52 on `forum` and 0.69 on
+  `dialogue`, more than the 0.1 to 0.3 predicted. K = 4 moves no file by more than 0.04, inside the
+  0.05 predicted; K = 5 and 6 by 0.01 or less.
+
+Conclusion: four words in a row is the length to match. It costs nothing measurable on ordinary
+text and restores a listed saying almost entirely, where the table alone gets one word in four
+wrong. What limits it is the list: a saying not on it gains nothing, so the value grows with how
+many well-known sayings the list holds, not with the matcher.
