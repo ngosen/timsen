@@ -4361,3 +4361,42 @@ longer be matched); the other files unchanged, inside 0.02.
 
 Conclusion: the cleaned list loses nothing measurable and stops handing out miscopied marks, and a
 saying typed in today's spelling now matches its old-spelling source.
+
+## 2026-11-30 · More sayings from Wikiquote and Wiktionary
+
+Question: a saying helps only when it is on the list ("Matching known sayings and verse"). How many
+more lines do the other ca dao, thành ngữ and đồng dao pages of Vietnamese Wikiquote and the
+Vietnamese idioms and proverbs of English Wiktionary add, and do they bring false matches?
+
+Setup: `research.fetch_sayings` with fifteen more Wikiquote pages (left out: proverbs translated
+from other countries, a page of Bible proverbs, and "Ca dao Hồ Chí Minh", which is recent writing)
+and the two English Wiktionary categories. The Wikiquote reader also changes: a verse often starts
+on a line with `*` and goes on in lines indented with `:`, which it skipped, so even the six pages
+already read give more lines now; a Sino-Vietnamese saying loses the meaning after `=`. Then
+`research.sayings` merges and cleans as before, and `research.evaluate --min-match 4` scores the
+released small table with the new list. The `sayings` test file stays the frozen 2,629 lines.
+
+Prediction, before fetching:
+
+- the merged list grows by 2,000 to 4,000 lines;
+- `wiki`, `subs`, `forum` and `dialogue` within 0.02 points of the cleaned list's run;
+- `sayings` at least as high as with the cleaned list (97.16%), as lines the old reader cut short
+  now match whole.
+
+Result: `wikiquote` 5,330 lines (from 2,634), `wiktionary` 1,236 (from 916); merged and cleaned,
+30,204 lines (from 27,382): 84 dropped, 22 tones moved, 315 modern copies. Fifteen lines drawn at
+random read as ca dao and idioms; a few long lines carry a short explanation after a colon, and a
+few indented lines are a contributor's comment. Both are correctly marked Vietnamese, so a match on
+them gives right marks; they are left in.
+
+Word accuracy, released small table, K = 4: `wiki` 96.03%, `subs` 95.72%, `forum` 93.27%,
+`dialogue` 91.32%, the same as with the cleaned list; `sayings` 97.14%, against 97.16%.
+
+Against the prediction: 2,822 lines more, inside 2,000 to 4,000; the four ordinary files unchanged,
+inside 0.02; `sayings` 0.02 points lower, a miss of the "at least as high" predicted. A likely cause,
+not checked: more lines give more windows that two lines read differently, which the matcher
+leaves to the table.
+
+Conclusion: the list grows by a tenth at no cost on ordinary text. The frozen test file cannot show
+what the new lines add, since they are not in it; that needs sayings from a source on none of the
+lists.
