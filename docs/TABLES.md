@@ -76,9 +76,10 @@ python -m research.extras TABLE.timsen OUT.extras capitals.npz sayings.txt --nam
 | Dialogue | 92.47% | 92.73% | 93.71% | 93.91% |
 | Sayings on the list | 76.69% | 97.30% | 81.11% | 97.73% |
 
-A saying not on the list gets what the table alone gives. Chat with the extras is not measured yet:
-messages are mostly typed in lower case, where capitals add nothing, and a saying matches only once
-four of its words are typed in a row. The file costs 0.05 ms per key or less and about 22 MB once
+A saying not on the list gets what the table alone gives. On chat, mostly typed in lower case, the
+file still helps: 83.15% to 83.37% for the small table alone and 89.49% to 89.59% with the personal
+dictionary; 84.14% to 84.34% and 88.98% to 89.04% for the large one ("The extras file on chat").
+The file costs 0.05 ms per key or less and about 22 MB once
 loaded ("The extras file for the version 2 tables" and "Capitals and sayings in the crate" in
 [`EXPERIMENTS.md`](EXPERIMENTS.md)).
 
