@@ -16,9 +16,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   text, from 95.89% and 93.34% (`docs/TABLES.md`). `research.evaluate --extras` scores a table with
   such a file.
 - `Completer` offers up to n words a partly typed word can grow into, likeliest first after the
-  words shown before it, for a suggestion box. On the small table, picking the first with one key
-  saves 22.91% to 24.96% of keys on forum text and 13.36% on chat, against typing without marks
-  plus Ngó Sen's chat codes; p99 1.3 ms per call (`completion_eval`).
+  words shown before it, for a suggestion box, in the tone placement asked for (`khoẻ` or
+  `khỏe`). On the small table, picking the first with one key saves 22.91% to 24.96% of keys on
+  forum text and 13.36% on chat, against typing without marks plus Ngó Sen's chat codes; p99
+  1.3 ms per call (`completion_eval`).
 
 ### Changed
 
