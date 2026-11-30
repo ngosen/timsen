@@ -4893,3 +4893,81 @@ little. It shows only a minority of English words early, 10% to 12% from the fir
 Words that switch twice (44 and 107 at 0.99) may come from the prefix rule and the word end
 disagreeing; deciding both from one rule might remove them, not measured here. Nothing ships from this entry
 but `Completer::raw_share` and the measurement.
+
+## 2026-12-01 · A word end that agrees with the keys shown
+
+Question: with the keys shown early at 0.99 ("Showing the keys as typed while an English word is on
+its way"), 44, 107 and 17 words switch between keys and composed text more than once, as the word
+end still decides on its own. Two ways to make the word end agree:
+
+- A, sticky: the word end keeps what the last key showed unless the other reading wins with 0.99
+  (`Choices::takes_raw` for the keys, the same test the other way for the composed text);
+- B, same share: the word end shows the keys when `Completer::raw_share` of the whole keys against
+  the whole composed word reaches 0.99.
+
+Setup: same table, driver, texts and per-key rule as that entry. `examples/raw_end_eval.rs` decides
+each word at its end and again while it stays in `Run`'s window of four words and once more at the
+run end, as `Run` does: today and the per-key rule alone redecide with `takes_raw` each time; A
+and B keep what is shown unless the other reading wins with 0.99. A crude word needs
+`SENSITIVE_CONFIDENCE` either way. Today's policy is checked against `Run` itself after every push.
+Note: the first trial run on chat, made to check the program against `Run`, printed B's last lines
+on chat before this prediction (the six watched words right at the end: `test` 16 of 53, `is` 3 of
+34, `this` 2 of 29, the others 0; no Vietnamese word wrong). Nothing else was seen.
+
+Checks: today must match `Run` after every push on all three texts; English words right at the end
+today must be close to that entry's "end" column (1,433, 6,294, 912), which decided each word with
+the run so far only.
+
+Prediction, before scoring (B on chat partly seen, above):
+
+- English right at the end: A 1% to 5% above today; B 10% to 30% below today on synthetic and
+  `wiki`, since the share has no word after it and needs 0.99 alone.
+- Vietnamese wrong at the end: today, per-key rule and A at most 2 on chat and synthetic (`rồi`,
+  `à`) and at most 3 on `wiki` (`chíp`); B 0 to 3.
+- Words switching more than once: A and B at most a quarter of the per-key rule's (44, 107, 17).
+- Changes per 1,000 words: A and B 1 to 10 under the per-key rule.
+- Words changed after their end: A and B 30% to 70% fewer than today, since they move a shown
+  word only when the other reading wins with 0.99.
+
+Result (`cargo run --release --example raw_end_eval TABLE TEXT.readings`, chat / synthetic /
+`wiki`; today matched `Run` after every push on all three):
+
+| | today | per-key rule | A, sticky | B, same share |
+| --- | --- | --- | --- | --- |
+| English right at the end, chat | 1,433 | 1,433 | 1,437 | 1,374 |
+| English right at the end, synthetic | 6,294 | 6,294 | 6,308 | 5,665 |
+| English right at the end, `wiki` | 912 | 912 | 919 | 896 |
+| Vietnamese wrong at the end | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 1 | 0 / 0 / 1 |
+| Words switching more than once | 5 / 110 / 1 | 49 / 217 / 19 | 42 / 98 / 13 | 42 / 97 / 13 |
+| … of them while the keys are typed | 0 / 0 / 0 | 38 / 96 / 9 | 38 / 96 / 9 | 38 / 95 / 9 |
+| Changes per 1,000 words | 963.1 / 929.6 / 1,300.8 | 946.3 / 906.4 / 1,293.7 | 945.9 / 905.0 / 1,293.6 | 945.9 / 905.1 / 1,293.5 |
+| Words changed after their end | 68 / 635 / 25 | 68 / 635 / 25 | 63 / 527 / 23 | 135 / 1,176 / 53 |
+
+The only Vietnamese word wrong is `chíp`, once on `wiki`, shown as `chip` under A and B. Watched
+words right at the end on chat (synthetic): today and the per-key rule `test` 31 of 53 (29 of 51),
+`is` 21 of 34 (357 of 583), `this` 11 of 29 (71 of 244), `room` 0 of 12 (2 of 10), `there` 0 of 8
+(0 of 59), `too` 0 of 8 (1 of 94); A the same except `test` 33 on chat; B `test` 16 (9), `is` 3
+(97), `this` 2 (7), `room` 0 (2), `there` 0 (0), `too` 0 (0). After the later decisions B ends
+almost where A does (1,497 against 1,498 on chat, 6,829 against 6,835 on synthetic).
+
+"Words switching more than once" here counts later decisions too, so the per-key rule's row is
+higher than the entry before (44, 107, 17). The row "while the keys are typed" was added after
+the prediction, to see where the remaining switches are.
+
+Against the prediction:
+
+- English right at the end: A gains 0.3%, 0.2% and 0.8%, below the 1% to 5% predicted. B loses
+  4%, 10% and 2%: within the range on synthetic only.
+- Vietnamese wrong at the end: within the prediction (one `chíp` on `wiki`).
+- Words switching more than once: missed. A and B remove the switches at the word end and after
+  it, but 38, 96 and 9 words already switch twice while their keys are typed (the share passes
+  0.99 at one key and falls below it at a later one). No word-end policy can remove those.
+- Changes per 1,000 words: missed on chat and `wiki` (0.4 and 0.1 under the per-key rule; 1.4 on
+  synthetic).
+- Words changed after their end: A 7%, 17% and 8% fewer, below the 30% to 70% predicted. B has
+  about twice as many as today: missed in direction. Without the next word the share often stays
+  under 0.99 for a word the run then takes as keys.
+
+Conclusion: A is the better word end of the two. It costs nothing measured and removes the
+switches it can reach. B shows fewer English words right at the end and moves twice as many words
+later. The switches left come from the per-key rule itself.
