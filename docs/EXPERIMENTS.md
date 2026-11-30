@@ -4489,8 +4489,10 @@ Result, word accuracy on 114,571 scored words:
 | large, released | 83.89% | 88.81% |
 | large, new | 84.14% | 88.98% |
 
-The released tables score within 0.2 points of their figures on the set built in "Format version
-3" (82.92%, 83.93%, 89.24%, 88.49%), so the rebuilt set measures much the same text.
+The released tables score within 0.32 points of their figures on the set built in "Format version
+3" (82.92%, 83.93%, 89.24%, 88.49%; 0.10, 0.04, 0.18 and 0.32 apart), so the rebuilt set measures
+much the same text. (This entry first said within 0.2; the large table with the personal
+dictionary is 0.32 apart.)
 
 Against the prediction: missed, the other way. The new tables are not under the released ones but
 above them: 0.33 and 0.25 points alone, 0.07 and 0.17 with the personal dictionary. A likely reason,

@@ -7,7 +7,7 @@ the licence question is answered.
 | Corpus | Fetch | Licence | Ships? |
 | --- | --- | --- | --- |
 | Vietnamese Wikipedia, `wikimedia/wikipedia` 20231101.vi | `research.fetch_wiki` | CC BY-SA 4.0 | Yes, with attribution; the released count table is CC BY-SA 4.0 |
-| OpenSubtitles 2018, monolingual vi (OPUS) | `research.fetch_subs` | No formal licence; OPUS asks for a link to opensubtitles.org and a citation (see below) | No; test only (`test/subs`) from the next release on (see below) |
+| OpenSubtitles 2018, monolingual vi (OPUS) | `research.fetch_subs` | No formal licence; OPUS asks for a link to opensubtitles.org and a citation (see below) | No; test only (`test/subs`) from the version 2 tables on (see below) |
 | FineWeb-2 `vie_Latn` (Common Crawl, filtered by Hugging Face) | `research.fetch_fineweb` | ODC-By 1.0, plus the Common Crawl terms of use | Yes, with attribution |
 | Sayings and verse lists: Vietnamese Wikiquote ca dao and tục ngữ pages, Vietnamese and English Wiktionary idiom and proverb titles, Huình Tịnh Của's "Tục ngữ, cổ ngữ, gia ngôn" (1896) and classic verse on Vietnamese Wikisource | `research.fetch_sayings` | Wikiquote and Wiktionary CC BY-SA 4.0; the 1896 book and the verse public domain by age (authors who died before 1930) | Not yet; if a list ships, it ships as text under CC BY-SA 4.0 with attribution, like the table |
 | ViLexNorm social media comments (UIT), `test/social` | `research.fetch_vilexnorm` | CC BY-NC-SA 4.0, research only | Never; test only, never trained on |
@@ -23,14 +23,15 @@ not own the text and removes material on a valid takedown request; the Hugging F
 licence as unknown.
 
 The subtitles themselves are user translations of copyrighted films, so no clean licence exists for
-the text. The tables released so far ship its counts (never its text) with attribution, as
-`wordfreq` does. A Linux distribution cannot package data whose licence is unknown, so tables are
-no longer counted from it: from the next release on they are counted from Wikipedia, FineWeb-2
-forum, technology and dialogue pages only, and the subtitles stay a test file for spoken text.
-Leaving them out costs about 1.5 points on that file; dialogue from stories wins back about 40% of
-it ("Tables without OpenSubtitles" and "Dialogue from stories in place of subtitles" in
-`docs/EXPERIMENTS.md`). Until the new tables are out, releases keep naming OpenSubtitles with the
-link and the citation above.
+the text. The version 1 tables (`table-small-v1`, `table-large-v1`) ship its counts (never its
+text) with attribution, as `wordfreq` does, and their release notes keep the link and the citation
+above. A Linux distribution cannot package data whose licence is unknown, so tables are no longer
+counted from it: the version 2 tables (`table-small-v2`, `table-large-v2`) are counted from
+Wikipedia and FineWeb-2 forum, technology and dialogue pages only, and the subtitles stay a test
+file for spoken text. Leaving them out costs about 1.5 points on that file; dialogue from stories
+wins back about 40% of it ("Tables without OpenSubtitles" and "Dialogue from stories in place of
+subtitles" in `docs/EXPERIMENTS.md`). On chat the version 2 tables score higher ("Tables without
+subtitles on chat").
 
 ## ViLexNorm
 
