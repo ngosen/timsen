@@ -39,6 +39,9 @@ pub struct Nearby<'a> {
     /// How far this word's margin over keeping the typed word is raised; its margin over the other
     /// words is unchanged. For slips that rarely make another word; 0 for none.
     pub keep_bonus: f64,
+    /// The bonus in place of `keep_bonus` when [`Run`](crate::Run) decides the word again after the
+    /// next word ends. A direct call of [`Typing::fix_nearby`] reads `keep_bonus` only.
+    pub later_bonus: f64,
 }
 
 /// A candidate fix: the word, the ids it may stand for, and what its score loses.

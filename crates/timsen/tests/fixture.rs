@@ -256,6 +256,7 @@ fn check_nearby(name: &str, least: usize, after: bool) {
                     word,
                     cost,
                     keep_bonus: 0.0,
+                    later_bonus: 0.0,
                 }
             })
             .collect();
@@ -296,6 +297,7 @@ fn a_known_syllable_or_one_past_the_run_takes_no_nearby_word() {
         word: "phím",
         cost: 1.0,
         keep_bonus: 0.0,
+        later_bonus: 0.0,
     }];
     assert_eq!(typing.fix_nearby(0, false, &nearby), None, "known");
     assert_eq!(typing.fix_nearby(1, false, &nearby), None, "known, marked");
@@ -316,6 +318,7 @@ fn fix_with(nearby: &[(&str, f64, f64)]) -> Fix {
             word,
             cost,
             keep_bonus,
+            later_bonus: 0.0,
         })
         .collect();
     typing.fix_nearby(2, false, &nearby).unwrap()
