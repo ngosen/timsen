@@ -4698,3 +4698,42 @@ table alone gives ("Matching known sayings and verse").
 
 Conclusion: the file ships beside both version 2 tables. With it the small table gains 0.37 points
 on `wiki` and 0.47 on `forum`, the large one 0.26 and 0.31, and nothing is lost on `subs`.
+
+## 2026-11-30 · The extras file on chat
+
+Question: the extras file ships beside the version 2 tables ("The extras file for the version 2
+tables"), measured on edited text only. Chat is what users type: mostly lower case, where capitals
+say nothing and names do not match, and sayings are rare. Does the file help there, or cost?
+
+Setup: the chat set rebuilt as in "Tables without subtitles on chat" (the maintainer's own
+Messenger messages, read from the export's zips in place, kept in RAM and deleted after the run).
+`research.personal TABLE CHAT 0 auto`, which now takes `--extras` and, with it, reads each run's
+case as `research.evaluate` does, on both version 2 tables, with and without the file. Without it,
+the scores must equal those of that entry (83.15% and 89.49% small, 84.14% and 88.98% large) if
+the set is the same.
+
+Prediction, before scoring:
+
+- table alone: each table 0 to 0.15 points higher with the file;
+- with the personal dictionary: 0 to 0.10 higher;
+- no table loses more than 0.02 with the file.
+
+The set came out as before: 17,453 sentences, 114,571 scored words. Word accuracy:
+
+| Table | Alone | With the personal dictionary |
+| --- | --- | --- |
+| small | 83.15% | 89.49% |
+| small with extras | 83.37% | 89.59% |
+| large | 84.14% | 88.98% |
+| large with extras | 84.34% | 89.04% |
+
+Without the file both tables score exactly what "Tables without subtitles on chat" measured, so
+the set is the same and reading each run's case changes nothing by itself.
+
+Against the prediction: with the personal dictionary the file adds 0.10 and 0.06 points, inside 0
+to 0.10, and no table loses. Missed the right way on the tables alone: +0.22 and +0.20, above the
+0.15 predicted. Which part of the file brings the gain was not split out.
+
+Conclusion: the extras file helps on chat too, most before the personal dictionary has learned
+anything. The small table stays the default (89.59% against 89.04% with the personal dictionary).
+The chat set was deleted after the run.

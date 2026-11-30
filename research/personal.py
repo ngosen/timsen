@@ -1,12 +1,14 @@
 """Adds counts from the user's own text to a base model (the personal dictionary), scored 5-fold.
 
 usage: python -m research.personal MODEL.npz|TABLE.timsen CHATFILE WEIGHT|auto... [--fractions 0,0.1,1]
-       [--min-tri N] [--min-bi N] [--backoff X] [--leftover GAMMA] [--learn FILE]
+       [--min-tri N] [--min-bi N] [--backoff X] [--leftover GAMMA] [--learn FILE] [--extras FILE]
 Each fold is a contiguous fifth of the file, so sentences from one message rarely land on both sides.
 With --learn, the counts come from FILE instead and the whole CHATFILE is scored once, as an input
 method that learned from older messages and is tested on newer ones.
 With --fractions, each fold trains on that share of the other four fifths (sampled with a fixed seed).
 --min-tri and --min-bi prune the base table before personal counts are added, as a shipped table would be.
+With --extras, restore also uses the capitals, sayings and names of a research.extras file, as the
+crate does with Table::load_extras.
 """
 
 import argparse
@@ -14,10 +16,12 @@ import random
 
 import numpy as np
 
+from . import extras, table
 from . import model as model_mod
-from . import table
 from .model import BOS, EOS, SHIFT, UNK, Model
-from .text import same, segments, strip_marks
+from .names import Names
+from .sayings import Sayings
+from .text import cased_segments, same, segments, strip_marks
 
 FOLDS = 5
 MAX_WEIGHT = 3000
@@ -64,11 +68,18 @@ def personalize(m, base, lines, weight):
     m.tk, m.tc = add(base[3], base[4], t, weight)
 
 
-def score(m, lines):
+def score(m, lines, lists=None):
+    """Words and words right; lists is (names, sayings) from an extras file, whose capitals m holds."""
     words = right = 0
     for line in lines:
-        for run in segments(line):
-            got = m.restore([strip_marks(w) for w in run])
+        for run, flags in cased_segments(line):
+            plain = [strip_marks(w) for w in run]
+            if lists:
+                names, sayings = lists
+                got = m.restore(plain, capitals=[f is True for f in flags])
+                got = sayings.apply(plain, names.apply(plain, got, flags))
+            else:
+                got = m.restore(plain)
             words += len(run)
             right += sum(same(a, b) for a, b in zip(run, got))
     return words, right
@@ -93,6 +104,7 @@ def main():
     ap.add_argument("--backoff", type=float, default=0.4)
     ap.add_argument("--leftover", type=float, default=0.5, help="see Model.index_leftover; 0 is plain backoff")
     ap.add_argument("--learn", help="learn from this file and score all of CHATFILE")
+    ap.add_argument("--extras", help="capitals, sayings and names from a research.extras file")
     a = ap.parse_args()
     model_mod.BACKOFF = np.log(a.backoff)
     model_mod.LEFTOVER = a.leftover
@@ -100,13 +112,18 @@ def main():
     learned = open(a.learn, encoding="utf-8").read().splitlines() if a.learn else None
     m = table.read(a.model) if a.model.endswith(".timsen") else Model(a.model, a.min_tri, a.min_bi)
     base = m.snapshot()
+    lists = None
+    if a.extras:
+        cap_logp, default, said, k, named = extras.read(a.extras)
+        m.set_capitals(cap_logp, default)
+        lists = (Names(named), Sayings(said, k))
     for weight in a.weights:
         for frac in (float(x) for x in a.fractions.split(",")):
             rng = random.Random(3)
             words = right = 0
             for test, train in splits(lines, learned):
                 personalize(m, base, rng.sample(train, int(len(train) * frac)), weight)
-                w, r = score(m, test)
+                w, r = score(m, test, lists)
                 words += w
                 right += r
             label = "auto" if weight is None else f"{weight:g}"

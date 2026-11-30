@@ -212,8 +212,8 @@ machine; the only thing a user may choose to send is a score (see "From users").
 - **Shipping inside Ngó Sen:** Ngó Sen is GPL-3.0-or-later and vendors its crates for offline
   builds, so a Ngó Sen branch others can see carries the crate's source. This repository must be
   public before then; until it is, step 7 runs on a local build.
-- **Model file:** the small table is attached to a GitHub release with its corpus attributions
-  (`docs/DATA_SOURCES.md`).
+- **Model file:** done: the version 2 tables and their extras file are attached to the
+  `table-small-v2` and `table-large-v2` releases with their attributions (`docs/DATA_SOURCES.md`).
 
 ## From users
 

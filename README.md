@@ -64,8 +64,8 @@ Những gì chưa có ở bản đầu tiên:
 - **Không gạch chân kiểm tra chính tả:** chưa gạch chân những từ không phù hợp với ngữ cảnh.
 - **Tạm thời chỉ hỗ trợ Linux:** macOS và Windows phải chờ đến khi có máy để thử gõ trên đó.
 
-Hiện chưa phát hành gì: crate chưa có trên crates.io, bảng nhỏ mới là bản phát hành nháp, Ngó Sen
-chưa có tính năng này, và chưa có C API.
+Đã phát hành hai bảng bản 2 kèm tệp phụ (`table-small-v2`, `table-large-v2` trên GitHub). Crate
+chưa có trên crates.io, Ngó Sen chưa có tính năng này, và chưa có C API.
 
 <a id="tien-do"></a>
 
@@ -363,9 +363,9 @@ Tim Sen is the diacritic guesser behind the Đoán dấu feature of the
 [Ngó Sen](https://github.com/ngosen/ngosen) input method on Linux: type `toi da go phim` without
 marks, get `tôi đã gõ phím`. *Tim sen* is the green heart inside a lotus seed. This repository
 holds the research code that trains and measures the model (`research/`) and the Rust crate that
-restores marks while typing (`crates/timsen`). Nothing is released yet: the crate is not on
-crates.io, the small table is a draft release, Ngó Sen does not ship the feature, and there is no C
-API.
+restores marks while typing (`crates/timsen`). The version 2 tables and their extras file are
+released on GitHub (`table-small-v2`, `table-large-v2`); the crate is not on crates.io, Ngó Sen does
+not ship the feature yet, and there is no C API.
 
 The plan, measurements and corpus licences are in English under `docs/`. The code is licensed under
 GPL-3.0-or-later; tables follow their corpora's licences. The rest of this page is in Vietnamese.
