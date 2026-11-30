@@ -4655,3 +4655,46 @@ the spread between rounds.
 Conclusion: the crate restores with capitals and sayings exactly like `research`, at a cost of
 0.05 ms per key or less and 22 MB. The run's windows are hashed again on every key; hashing only
 the windows that end in the last few syllables would take the cost back if it ever matters.
+
+## 2026-11-30 · The extras file for the version 2 tables
+
+Question: the extras file ("Capitals and sayings in the crate") is to ship beside the version 2
+tables, now with the names the corpora write one way ("Names the corpora write one way"). What does
+each table score with the file it ships with?
+
+Setup: `python -m research.extras TABLE OUT capitals.npz sayings.txt --names trusted.txt` for each
+table: 39,533 words with capital counts, the 30,204 cleaned sayings, 15,625 names; 2.4 MB. The two
+tables share a vocabulary, so the two files are the same, byte for byte. `research.evaluate TABLE
+TESTS --extras FILE` on the frozen `wiki`, `subs`, `forum`, `dialogue` and the `sayings` test file,
+against the tables alone ("Dialogue from stories in place of subtitles"). The crate is checked
+against `research.crosscheck.write_extras` with this file on the same files, as before.
+
+Prediction, before scoring:
+
+- small table: `wiki` 96.20% to 96.35% (from 95.89%), `forum` 93.70% to 93.90% (from 93.34%), `subs`
+  and `dialogue` within 0.1 above their 94.98% and 92.47%, `sayings` 96.5% to 97.5% (from 76.69%);
+- large table: smaller gains on prose, `wiki` 97.10% to 97.30% (from 96.95%), `forum` 94.60% to
+  94.85% (from 94.38%), `sayings` 96.5% to 97.5% (from 81.11%);
+- no run differs between the crate and `research`.
+
+Result, `research.evaluate`, words:
+
+| Table | `wiki` | `subs` | `forum` | `dialogue` | `sayings` |
+| --- | --- | --- | --- | --- | --- |
+| small alone | 95.89% | 94.98% | 93.34% | 92.47% | 76.69% |
+| small with extras | 96.26% | 94.99% | 93.81% | 92.73% | 97.30% |
+| large alone | 96.95% | 95.63% | 94.38% | 93.71% | 81.11% |
+| large with extras | 97.21% | 95.63% | 94.69% | 93.91% | 97.73% |
+
+Names (words with a capital mid-sentence) with extras: small 95.22% on `wiki` and 88.18% on
+`forum`, large 96.41% and 89.85%. The crate against `research` with this file: no run differs, on
+either table, of the 31,821 runs of the five files.
+
+Against the prediction: `wiki` and `forum` inside the ranges on both tables; small `subs` +0.01,
+inside. Missed: small `dialogue` gains 0.26, more than the 0.1 predicted, and large `sayings` reaches
+97.73%, above 97.5%, both the right way. The `sayings` test lines are on the list (the Wikiquote
+pages), so 97.30% and 97.73% are what a listed saying gets; a saying not on the list gets what the
+table alone gives ("Matching known sayings and verse").
+
+Conclusion: the file ships beside both version 2 tables. With it the small table gains 0.37 points
+on `wiki` and 0.47 on `forum`, the large one 0.26 and 0.31, and nothing is lost on `subs`.

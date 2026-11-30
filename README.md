@@ -244,8 +244,13 @@ table.load_extras(std::io::BufReader::new(std::fs::File::open("small.extras")?))
 let typing = timsen::Typing::new(&table).mid_sentence();
 ```
 
-Tệp phụ của bảng nhỏ nặng 2,2 MB và chiếm thêm khoảng 22 MB bộ nhớ. Mỗi phím chậm thêm không quá
-0,05 ms (mục "Capitals and sayings in the crate" trong [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md)).
+Tệp phụ được phát hành kèm hai bảng bản 2 (`small.extras`, `large.extras`; hai tệp giống nhau, nặng
+2,54 MB). Ngoài chữ hoa và ca dao, tệp còn chứa 15.625 tên người và địa danh lấy từ Wikidata. Danh
+sách chỉ giữ những tên mà kho văn bản viết dấu theo một kiểu áp đảo. Tên trong danh sách được lấy
+dấu khi gõ cả tên và viết hoa. Với tệp phụ, bảng nhỏ đoán đúng 96,26% trên Wikipedia (trước là
+95,89%) và 93,81% trên diễn đàn (trước là 93,34%). Câu ca dao có trong danh sách đúng 97,30% (trước
+là 76,69%). Tệp chiếm thêm khoảng 22 MB bộ nhớ, và mỗi phím chậm thêm không quá 0,05 ms. Chi tiết ở
+[`docs/TABLES.md`](docs/TABLES.md).
 
 <a id="chay-lai-do-dac"></a>
 
