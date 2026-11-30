@@ -358,10 +358,17 @@ fn a_keep_bonus_does_not_raise_the_margin_over_another_word() {
 }
 
 #[test]
-fn a_word_listed_twice_keeps_the_bonus_of_its_better_score() {
+fn a_word_listed_twice_keeps_its_best_score_and_its_highest_bonus() {
     let (a, _) = costs_below_keep();
-    let fix = fix_with(&[("phím", a, 0.0), ("phím", a + 1.0, 8.0)]);
-    assert!(close(fix.margin, -1.0), "{}", fix.margin);
-    let fix = fix_with(&[("phím", a + 1.0, 0.0), ("phím", a, 8.0)]);
-    assert!(close(fix.margin, 7.0), "{}", fix.margin);
+    for nearby in [
+        [("phím", a, 0.0), ("phím", a + 1.0, 8.0)],
+        [("phím", a + 1.0, 8.0), ("phím", a, 0.0)],
+        [("phím", a + 1.0, 0.0), ("phím", a, 8.0)],
+        // Without marks, phim comes to the same spelling: a slip read as the plain word.
+        [("phím", a, 0.0), ("phim", a + 1.0, 8.0)],
+    ] {
+        let fix = fix_with(&nearby);
+        assert_eq!(fix.word, "phím");
+        assert!(close(fix.margin, 7.0), "{nearby:?}: {}", fix.margin);
+    }
 }

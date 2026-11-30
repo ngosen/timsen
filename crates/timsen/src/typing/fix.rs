@@ -205,10 +205,16 @@ impl Typing<'_> {
             };
             rated.push((word, score - cand.penalty, cand.keep_bonus));
         }
-        // By word, its best score first: each word keeps that score and its bonus, and the first
-        // of equal scores wins in the sorted order of the words.
+        // By word, its best score first: each word keeps that score and the highest bonus of its
+        // entries, and the first of equal scores wins in the sorted order of the words.
         rated.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
-        rated.dedup_by(|later, first| later.0 == first.0);
+        rated.dedup_by(|later, first| {
+            let same = later.0 == first.0;
+            if same {
+                first.2 = first.2.max(later.2);
+            }
+            same
+        });
         let best = (0..rated.len()).reduce(|b, k| if rated[k].1 > rated[b].1 { k } else { b })?;
         let keep = (keep.iter())
             .map(|&id| self.local(&seq, i, id, ended))
