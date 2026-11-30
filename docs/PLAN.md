@@ -264,8 +264,11 @@ machine; the only thing a user may choose to send is a score (see "From users").
   Hoa tiên and Nhị độ mai in parts, and the poems of Hồ Xuân Hương, Bà Huyện Thanh Quan, Nguyễn Công
   Trứ, Nguyễn Khuyến, Trần Tế Xương and Nguyễn Đình Chiểu. Poets who published after 1930 (Tản Đà's
   later work, Hàn Mặc Tử, Nguyễn Bính) are public domain in Vietnam but may not be in the United
-  States until 95 years after publication; left out until checked. To measure first: how many words
-  must match before a suggestion is shown, from how often a prefix of a saying occurs in `wiki`,
-  `forum` and chat text that goes on differently. Showing and accepting the suggestion is Ngó Sen's
-  part.
+  States until 95 years after publication; left out until checked. Measured ("Matching known sayings and
+  verse"): `research.fetch_sayings` gathers 27,299 lines; taking the marks of a saying once 4 words
+  in a row match lifts a listed saying from 75.79% to 97.26% of words right and moves `wiki`,
+  `subs`, `forum` and `dialogue` by 0.04 points or less, while 3 words cost 0.3 to 0.7. A saying
+  not on the list gains nothing, so the list's reach is what is left to grow. Next: the matcher in
+  the crate, the list shipped beside the table, and false matches on chat. Showing and accepting a
+  suggested rest of the line is Ngó Sen's part.
 - **macOS and Windows,** once there is a machine to try typing on them.
