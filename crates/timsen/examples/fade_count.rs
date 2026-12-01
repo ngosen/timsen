@@ -5,8 +5,8 @@
 //! learned words still counted: the counts of the one-word lines added up, run boundaries left
 //! out. For each CAP (12500, 25000 and 50000 when none is given) the counts are halved until the
 //! weight is CAP at most, and what is left is printed. With `--new`, only the words TABLE lacks
-//! are weighed and halved, with every line they are in. Without it no table is read, so lines a
-//! table could not take are counted and halved like the rest.
+//! are weighed and halved, with every line they are in; lines TABLE cannot take are left alone.
+//! Without it no table is read, so those lines are counted and halved like the rest.
 
 use timsen::{Personal, RAW_CONFIDENCE, Run, Table, Typing};
 

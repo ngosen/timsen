@@ -214,7 +214,7 @@ impl Fader {
         self.armed = true;
         let mut times = Vec::with_capacity(self.samples);
         let mut last = None;
-        for _ in 0..self.samples.max(1) {
+        for _ in 0..self.samples {
             let t = Instant::now();
             let (text, halvings) = fade::fade(saved(personal)?, self.cap, only)?;
             let faded = Personal::load(table, text.as_bytes())?;

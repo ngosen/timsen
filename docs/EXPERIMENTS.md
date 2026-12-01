@@ -5814,21 +5814,23 @@ On the whole text the cap of 260 loses 0.024 points of marks right, 0.017 of B a
 of unknown plain. The text after the first fade is 96,726 words at 130, 77,482 at 260 and 52,033
 at 520.
 
-- Check 2 held: in all 146 fades of these runs the lines left alone are the same number before
-  and after. At the first fade at 520, for instance, 56,875 lines became 55,702 and the 55,419
+- Check 2 held: in all 146 fades of these runs (the 135 of the table and the 11 of the probe
+  run) the lines left alone are the same number before and after. At the first fade at 520, for instance, 56,875 lines became 55,702 and the 55,419
   left alone stayed 55,419.
-- Check 3 held: the cap of 10 forgets nearly every new word as soon as it is learned and raises
-  unknown plain by 0.363 points; it moves marks right by 0.099 and B by 0.138. Forgetting the
-  new words, all of them, costs restoring about a tenth of a point.
+- Check 3 held: the cap of 10 raises unknown plain by 0.363 points and moves marks right by
+  0.099 and B by 0.138. It forgets most new words soon after they are learned, but not all: a
+  word learned often enough halves back to a few counts and stays. So this is what a cap of 10
+  costs, an upper end for the caps tried, and not the cost of forgetting every new word.
 - Check 4 held: at 130 the box lists all 20 invented words before the first fade and none after
   it, and all 20 are unknown after the third, also after saving and loading.
 - The cap of 130 fails (a3), on both tables and in both upgrade cases. The caps of 260 and 520
   pass all three, and so do 260 from 520 and 260 on the large table. By the rule of the entry
   above the cap taken is 260, in the weight of new words.
 - At 260 the fades come after 45,600, 58,755, 82,958, 102,491 and 115,806 words read: every
-  13,000 to 24,000 words, which is about four to six months at the 3,700 words a month this set
-  shows. A slip learned 5 times leaves the box at the first fade after it and is forgotten at
-  the third.
+  13,000 to 24,000 words read, which is about three to five months at the 4,800 words read a
+  month of this set (123,082 in 775 days). A slip learned 5 times and never learned again goes
+  5, 2, 1, 0: it leaves the box at the first halving after it and is forgotten at the third,
+  sooner when one fade halves more than once, later or never if it is learned again.
 - Time, reported and not gated: a fade that rebuilds the whole dictionary from its text took 172
   to 432 ms, growing with the dictionary, at the worst of 30 samples. At 260 a fade touches 450
   to 841 lines of 38,163 to 81,377; one that changes only those has to be built and timed in the
@@ -5842,8 +5844,14 @@ over the 30 to 130 ms predicted.
 
 Conclusion: fading only the words the table lacks, at a cap of 260 on their weight, passes the
 three accuracy gates on this user's chat, where halving every count failed at every cap. It
-keeps what restoring uses and takes away a slip in a few months. Not measured, as above: more
+keeps what restoring uses; a slip that is not learned again leaves the box at the next fade and
+is forgotten at the third halving, which at the intervals above comes about six to fifteen
+months after it was learned. Not measured, as above: more
 than one user's text; a dictionary whose learned counts weigh less than 3000 times the table's;
 how much a real user's new-word weight differs from this set's, which `fade_count FILE --new
 TABLE` reports from a saved file; and the time of a fade done in place, which the library change
 must measure. The chat set is deleted after the series.
+
+After review: lines a table cannot take, kept from a loaded file, never fade, since their word
+has no id to be found new by; the dictionaries of these runs start empty and hold none. A
+`--samples` of 0 is now refused, as is one over 1,000.

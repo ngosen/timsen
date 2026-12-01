@@ -534,7 +534,12 @@ fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn st
                 fade = true;
             }
             "--from" => options.from = number()?.parse()?,
-            "--samples" => options.samples = number()?.parse()?,
+            "--samples" => {
+                options.samples = number()?.parse()?;
+                if !(1..=1000).contains(&options.samples) {
+                    return Err("--samples takes 1 to 1000".into());
+                }
+            }
             "--probe" => options.probe = true,
             "--only-new" => options.only_new = true,
             _ => return Err(format!("{arg} is not an option of --learned").into()),
