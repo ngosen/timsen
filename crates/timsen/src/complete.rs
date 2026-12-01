@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 
 use crate::table::{BOS, EOS, UNK};
 use crate::typing::needed;
-use crate::{Counts, Personal, RAW_CONFIDENCE, Table, ToneStyle, tone};
+use crate::{Counts, MIN_COUNT, Personal, RAW_CONFIDENCE, Table, ToneStyle, tone};
 
 /// A word that is not a syllable is offered only if the table saw it this often.
 pub const MIN_FOREIGN_COUNT: f64 = 500.0;
@@ -140,7 +140,8 @@ impl Completer {
             }
             let known = self.starting_with(prefix).iter().copied();
             for id in known.chain(source.new_starting(prefix)) {
-                let count = source.uni(id);
+                // Scoring floors small counts, so words it cannot tell apart tie here too.
+                let count = source.uni(id).max(MIN_COUNT);
                 let rank = others.partition_point(|&(c, o)| {
                     c > count || (c == count && source.order(o, id).is_lt())
                 });

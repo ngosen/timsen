@@ -173,6 +173,11 @@ proptest! {
     }
 }
 
+/// Words of the fixture, words it lacks and a word nothing learns.
+const WORDS: [&str; 11] = [
+    "bàn", "phím", "nhà", "bạn", "zalo", "zara", "zama", "chatgpt", "codex", "coda", "qwerty",
+];
+
 fn learn(p: &mut Personal, run: &[&str], times: u64) {
     let run: Vec<Option<&str>> = run.iter().map(|w| Some(*w)).collect();
     for _ in 0..times {
@@ -282,6 +287,28 @@ fn learned_words_with_equal_counts_keep_their_order_after_loading() {
 }
 
 #[test]
+fn asking_for_fewer_words_gives_the_first_of_more() {
+    let t = table();
+    let c = Completer::new(&t);
+    let first = |p: &Personal, context: &[&str], n| {
+        c.complete_learned(p, context, "z", "z", n, ToneStyle::New)[0].clone()
+    };
+
+    // A word learned after one unknown word scores after any unknown word.
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["chatgpt", "zara"], MIN_LEARNED_COUNT);
+    learn(&mut p, &["zalo"], MIN_LEARNED_COUNT + 1);
+    assert_eq!(first(&p, &["qwerty"], 1), first(&p, &["qwerty"], 2));
+
+    // Counts too small to tell two words apart when scored.
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["nhà"], 10_000);
+    learn(&mut p, &["zalo"], MIN_LEARNED_COUNT);
+    learn(&mut p, &["zara"], MIN_LEARNED_COUNT + 1);
+    assert_eq!(first(&p, &["phím"], 1), first(&p, &["phím"], 2));
+}
+
+#[test]
 fn learned_words_shaped_unlike_a_word_are_not_offered() {
     let t = table();
     let c = Completer::new(&t);
@@ -354,6 +381,28 @@ proptest! {
         prop_assert!(got.len() <= n);
         for w in &got {
             prop_assert!(w.chars().count() > typed.chars().count(), "{w} after {typed}");
+        }
+    }
+
+    #[test]
+    fn fewer_learned_offers_are_the_first_of_more(
+        runs in prop::collection::vec(
+            (prop::collection::vec(prop::sample::select(WORDS.to_vec()), 1..4), 1u64..6),
+            0..8,
+        ),
+        context in prop::collection::vec(prop::sample::select(WORDS.to_vec()), 0..3),
+        typed in prop::sample::select(vec!["z", "za", "c", "co", "p", "n", "b"]),
+    ) {
+        let t = table();
+        let c = Completer::new(&t);
+        let mut p = Personal::new(&t);
+        for (run, times) in &runs {
+            learn(&mut p, run, *times);
+        }
+        let all = c.complete_learned(&p, &context, typed, typed, 4, ToneStyle::New);
+        for n in 1..4 {
+            let got = c.complete_learned(&p, &context, typed, typed, n, ToneStyle::New);
+            prop_assert_eq!(&got[..], &all[..n.min(all.len())], "n = {}", n);
         }
     }
 }

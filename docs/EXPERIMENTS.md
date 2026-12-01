@@ -5211,35 +5211,62 @@ word learned three times anywhere ranked like one typed a hundred times after th
 ties went by id, which follows the order words were learned in and changes when the file is
 loaded.
 
-Change: in the box, a learned word the table lacks scores by its own counts, and words that score
-alike go by spelling. Two tests fail without it, one for each half.
+Change 1: in the box, a learned word the table lacks scores by its own counts, and words that
+score alike go by spelling. Two tests fail without it, one for each half.
 
-Check that the rest did not move: the forum sets, which use no learned counts, give 22.91% and
-24.96% as before, and A (the table box with the learned context) is unchanged below.
+A review of that change found the box could give another first word when asked for fewer words.
+After a word the table lacks, scoring reads the counts of all such words together, but the words
+tried were only those learned after that very word; and words were cut by their raw counts where
+scoring cannot tell counts under 0.5 apart.
 
-Prediction, made before the run: Tab alone on chat moves by less than 0.3 points either way from
-17.16%, since few calls have two learned-only words to choose between.
+Change 2: the words learned after any word the table lacks are tried after each of them, and the
+cut uses the count scoring uses. A test fails without each half, and over random learned text
+asking for fewer words gives the first of asking for more.
 
-Result, same chat rebuild and typist as the entry above (123,082 words), keys saved:
+Commands, with TABLE the small version 2 table without substitutions (`small-v3-nosubs`), RUNS
+and TRUTH from `research.crosscheck` on the set, CODES Ngó Sen's `chat-shorthand.tsv`, and the
+chat set the rebuild of the entry above (123,082 words):
+
+```sh
+cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES                   # table box
+cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --learned empty
+cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --learned folds   # 5-fold
+cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --learned order   # in order
+```
+
+Checks that the rest did not move, after each change: the table box gives 22.91% on `forum-3`,
+24.96% on `forum-5` and 13.32% on chat as before; `--learned empty` gives the table box's keys
+(430,548 and 391,351) with 0 of 262,311 calls differing; and A, the table box with the learned
+context, is unchanged below.
+
+Predictions, each made before its run: change 1 moves Tab alone on chat by less than 0.3 points
+either way from 17.16%, since few calls have two learned-only words to choose between; change 2
+moves it by less than 0.1 points from the result of change 1, since a word the table lacks is
+seldom the word before.
+
+Result, keys saved on chat:
 
 | | Tab | Tab or digit | p99 |
 | --- | --- | --- | --- |
 | A, table box, 5-fold | 13.93% | 21.82% | |
 | B before, 5-fold | 17.16% | 25.76% | 1.40 ms |
-| B now, 5-fold | 18.29% | 27.20% | 1.45 ms |
+| B after change 1, 5-fold | 18.29% | 27.20% | 1.45 ms |
+| B after change 2, 5-fold | 18.29% | 27.19% | 1.51 ms |
 | A, in order | 13.87% | 21.75% | |
 | B before, in order | 17.08% | 25.57% | 1.37 ms |
-| B now, in order | 17.80% | 26.41% | 1.39 ms |
+| B after change 1, in order | 17.80% | 26.41% | 1.39 ms |
+| B after change 2, in order | 17.80% | 26.41% | 1.44 ms |
 
 Offers of words only the learned counts give, 5-fold: 75,502 of 116 words before, 4,518 of 103
-words now.
+after change 1, 4,530 of 104 after change 2. Change 2 moves 6 keys of 405,871 for Tab alone.
 
-Against the prediction: missed. Tab alone gains 1.13 points 5-fold and 0.72 in order. The pooled
-score did more than misorder two learned words: it lifted every learned-only word that fit the
-letters above table words, about seventeen times as many offers as their own counts earn, and
-those offers took slots from the right word.
+Against the predictions: the first missed. Tab alone gains 1.13 points 5-fold and 0.72 in order.
+The pooled score did more than misorder two learned words: it lifted every learned-only word that
+fit the letters above table words, about seventeen times as many offers as their own counts earn,
+and those offers took slots from the right word. The second held.
 
 Conclusion: the box with the learned counts is now +4.36 points over the table box for Tab alone
-5-fold, +3.93 in order. The gate of the entry above was passed with this fault in; a gate on keys
-saved does not show that the ranking is right. Limits as above. The chat set stays in memory only
-and is deleted when these measurements end.
+5-fold, +3.93 in order. The gate of the entry above was passed with these faults in; a gate on
+keys saved does not show that the ranking is right. Limits as above. The chat set is kept in
+memory only and deleted when this series of measurements ends, not after the first run as the
+entry above says.
