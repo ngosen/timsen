@@ -5648,3 +5648,60 @@ links, and holds one chat app only.
 For check 6, written before any faded run: a cap of 1,000 must lower marks right by at least 0.2
 points and raise unknown plain by at least 0.2 points after the first fade, besides the 0.5
 points of B.
+
+Results. Machine: two Xeon E5-2696 v4, release build, load average 6 to 8 during the runs (the
+eight runs on the small table ran together, then the three on the large one), so the times are
+ceilings. All numbers but the last column are on the text after the first fade, faded against
+not faded, in points.
+
+| Run | Fades | Marks right (a) | B (a2) | Unknown plain (a3) | Worst fade |
+| --- | --- | --- | --- | --- | --- |
+| cap 1,000 (control) | 149 | -2.895 | -2.310 | +0.367 | 2.4 ms |
+| cap 12,500 | 13 | -1.782 | -1.447 | +0.177 | 18.6 ms |
+| cap 25,000 | 6 | -1.157 | -1.070 | +0.098 | 33.0 ms |
+| cap 50,000 | 2 | -0.538 | -0.657 | +0.031 | 66.8 ms |
+| cap 12,500 from 25,000 | 12 | -1.879 | -1.582 | +0.191 | 33.7 ms |
+| cap 12,500 from 50,000 | 8 | -2.182 | -1.850 | +0.192 | 52.3 ms |
+| cap 25,000 from 50,000 | 5 | -1.393 | -1.360 | +0.125 | 66.7 ms |
+| large table, cap 12,500 | 13 | -1.293 | -1.196 | +0.177 | 16.8 ms |
+| large table, cap 25,000 | 6 | -0.926 | -0.897 | +0.098 | 33.0 ms |
+| large table, cap 50,000 | 2 | -0.585 | -0.554 | +0.031 | 60.3 ms |
+
+The stretches differ from row to row: 106,572 words after the first fade at 12,500, 89,977 at
+25,000, 57,778 at 50,000, and the `--from` rows are read on the stretch of the weight they start
+from. On the whole text the three caps on the small table lose 1.543, 0.846 and 0.253 points of
+marks right and 1.256, 0.787 and 0.310 of B. Times are over 30 samples a fade: p50 12.0, 21.9
+and 61.8 ms and p99 18.5, 31.1 and 66.8 ms at the three caps on the small table. The weight of a
+learned count was 3000 in every run.
+
+- Check 6 held: the cap of 1,000 moves all three gates past the least asked of it, so each gate
+  sees fading.
+- (a) fails in every row, by 5 to 22 times the 0.1 points allowed. (a2) fails in every row, by 2
+  to 6 times the 0.3 allowed. (a3) passes at 25,000 and 50,000, fails at 12,500 and fails at
+  25,000 from 50,000. (c) passes only at 12,500. No cap passes, on either table, so by the rule
+  above the work stops here: fading by halving every count is not built.
+- The probe at 12,500 did what the design says. Before the first fade the box lists all 20
+  invented words and none is unknown; after the first fade the box lists none; after the third
+  all 20 are unknown again, in the dictionary and in what loading its file gives.
+- A fade leaves 47% of the weight but 20% to 25% of the lines: 16,213 lines to 3,163 at the
+  first fade at 12,500, 52,894 to 10,933 at 50,000, while the distinct words go from 1,363 to
+  897 and from 2,433 to 1,711. Most pairs and triples are learned once, and a count of one does
+  not survive a halving.
+
+Predictions: the fades held (13, 6 and 2, each leaving 47% of the cap), as did (a3), the probe
+and the times of a fade. The cost did not. Marks right was predicted to fall by 0.05 to 0.20
+points at 12,500 and under 0.05 at 50,000, and fell by 1.78 and 0.54; B by 0.3 to 0.7 and 0.05 to
+0.20, and fell by 1.45 and 0.66. So 50,000 does not pass, where it was predicted to pass all
+three. The `--from` rows were predicted within 0.1 points of the same cap and are up to 0.4 off,
+on other stretches. The large table was predicted within a quarter of the small one on time,
+which held, and no prediction was made for its accuracy.
+
+Conclusion: the dictionary is still gaining at 94,000 words learned, so a cap under that takes
+away what restoring and the box were using, and a cap over it cannot be measured on this set and
+would not fade a slip within the years a user types it in. Halving every count spends most of
+its loss on pairs and triples of words the table knows, which were never the problem; the words
+to lose are the few learned by mistake, all of them words the table lacks. `Run::learned_only`
+and the `order-counted` way stay, as does `--fade` for whatever is tried next. Not measured: any
+fade that touches only some lines; a dictionary heavy enough for the weight of a count to fall
+under 3000; more than one user's text. The typist of the learned text types every mark, as in
+the entry above. The chat set was deleted after the series.
