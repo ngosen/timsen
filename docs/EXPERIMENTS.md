@@ -5405,3 +5405,138 @@ word is wrong more often than right at SHARE 0.5 and right half the time at 0.7.
 `completion_eval --phrases` can be run again; nothing else reads it. Not measured: phrases from
 the learned counts, which would know this user's own pairs; the typist here never picks a wrong
 phrase, so a real one would do no better than these numbers. Limits as in the entries above.
+
+## 2026-12-01 · Does the learned box still pay when the dictionary learns as Ngó Sen does?
+
+The two entries on the learned box teach the dictionary every word of the learned text. Ngó Sen
+does not. It learns a word that is known to be right: one typed with a mark, or put back after an
+undo. A word without marks that nothing knows is learned once, the third time it is typed and
+left alone; from then on the dictionary knows it and it is not learned again. A word picked from
+the box is not learned. So a brand name typed every day stays at a learned count of 1, under the
+3 the box asks for, and is never offered: typing `gemini` 30 times in Ngó Sen does not put it in
+the box (ngosen/ngosen#1092). Most of the 104 words that only the learned counts offered in the
+entry above are words of that kind.
+
+Setup: the table, typist, codes and chat set of the entry above. The set was deleted after that
+series and is rebuilt from the same export with the same script. `completion_eval --learned`
+gets two more ways to learn, each for `folds` and `order`:
+
+- `folds-marked`, `order-marked`: a word of the learned text is learned when it has a mark, that
+  is when it differs from the plain form of its run. A word without marks that neither the table
+  nor the dictionary knows (`Run::may_fix`) is learned once, at its third occurrence. Every other
+  word is a gap, and no n-gram is learned across a gap. This is a typist who typed every mark of
+  the learned text and used neither guessing nor the box on it;
+- `folds-meant`, `order-meant`: the same, but a word without marks that the table lacks is
+  learned at its third occurrence and at every one after it. This is what Ngó Sen would learn if
+  it kept counting such a word.
+
+The typist scored is unchanged, and the boxes are A and B of the entry "Should the suggestion box
+use the learned words?": the table box and the learned box on the same restored context.
+
+Checks before a scored run:
+
+- the rebuilt set has 18,554 runs and 123,082 words; the table box gives 13.32% and 21.22%;
+  `--learned folds` gives 13.93% and 18.31% for Tab alone and `--learned order` 13.87% and
+  17.82%, as above, so the set is the same and the two old ways did not move;
+- each new way prints the words it learned of the words it read: `marked` must learn fewer than
+  all, and `meant` more than `marked`.
+
+Gate, the one of that entry: B saves at least 1.0 point more than A with Tab alone on chat,
+5-fold, with both learned the new way.
+
+Prediction:
+
+- `marked` learns 65 to 80% of the words read;
+- `folds-marked`: B saves 1.2 to 2.8 points more than A for Tab alone (4.38 when every word is
+  learned), so the gate passes; A is between 13.5% and 13.9%;
+- `order-marked`: within 0.5 points of the 5-fold gain;
+- words only the learned counts offer: under 60 words and under half of the 4,554 offers;
+- `meant`: 0.1 to 0.6 points above `marked` for B against A, and its words only the learned
+  counts offer are between `marked`'s and 104.
+
+The time of a call is not measured here.
+
+Commands, with TABLE, RUNS, TRUTH and CODES as in the entry above, MODE one of `folds-marked`,
+`order-marked`, `folds-meant` and `order-meant`:
+
+```sh
+cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --learned MODE
+```
+
+Checks: the rebuilt set has 18,554 sentences in 24,020 runs and 123,082 words. The table box
+gives 13.32% and 21.22%; `--learned folds` gives 13.93% and 18.31% with 4,554 offers of 104 words
+only the learned counts offer, and `--learned order` 13.87% and 17.82%, all as above. Of the
+492,328 words the four learning passes of `folds` read, `folds-marked` learns 374,487 and
+`folds-meant` 377,008; of the 123,082 that `order` reads, `order-marked` learns 93,618 and
+`order-meant` 94,289.
+
+Result, keys saved on chat with Tab alone, and the words only the learned counts offer:
+
+| Learns | A | B | B against A | only learned |
+| --- | --- | --- | --- | --- |
+| every word, 5-fold | 13.93% | 18.31% | +4.38 | 4,554 offers of 104 words |
+| `folds-marked` | 13.65% | 16.23% | +2.58 | 804 offers of 4 words |
+| `folds-meant` | 13.65% | 16.33% | +2.68 | 3,377 offers of 51 words |
+| every word, in order | 13.87% | 17.82% | +3.95 | 3,765 offers of 99 words |
+| `order-marked` | 13.62% | 15.86% | +2.24 | 817 offers of 4 words |
+| `order-meant` | 13.63% | 15.97% | +2.34 | 2,853 offers of 53 words |
+
+For Tab or digit, B against A is +3.48 (`folds-marked`), +3.64 (`folds-meant`), +2.89
+(`order-marked`) and +3.06 (`order-meant`), against +5.39 and +4.68 when every word is learned.
+
+Against the gate: it passes, +2.58 points for Tab alone against the 1.0 asked.
+
+Against the prediction, all held:
+
+- `marked` learns 76.1% of the words read;
+- `folds-marked`: +2.58 points, A at 13.65%;
+- `order-marked`: 0.34 points under the 5-fold gain;
+- 4 words and 804 offers that only the learned counts give;
+- `meant`: 0.10 points above `marked`, 5-fold and in order, at the low end of the range, with 51
+  and 53 words.
+
+Conclusion: the learned box pays with the dictionary Ngó Sen builds, by about three fifths of what
+the entries above reported: +2.58 points, not +4.38. Those entries measure a dictionary that was
+taught every word, which no input method has. Nearly all the words that only the learned counts
+offered there were words without marks: learning as Ngó Sen does offers 4 such words where there
+were 104. Counting
+such a word every time it is meant brings back about half of them for 0.10 points, so it matters
+for whether a name the user types is offered, not for the keys saved. The rest of the gap is the
+24% of words typed without a mark, which are gaps in what is learned.
+
+Limits, besides those above: the typist of the learned text types every mark, which is the most
+this learning can get; one who lets guessing mark the words, or picks them from the box, teaches
+the dictionary less, down to nothing, and that was not measured. Putting a word back after an
+undo is not modelled. A word without marks is counted wherever it is typed, while Ngó Sen counts
+it only in fields that ask for it and only if it could be meant. The chat set was deleted after
+the run.
+
+Correction after review, before a second run. The code of the run above differs from Ngó Sen in
+two ways the entry did not state. Ngó Sen's counter starts again once a word is learned, so a
+word nothing knows that is typed five times in one run is learned once, not three times; and it
+counts only words of 2 to 10 ASCII letters. Both ways now follow Ngó Sen: `marked` learns such a
+word at every third occurrence for as long as nothing knows it, and neither way counts other
+words. The set has 18,554 sentences in 24,020 runs, not 18,554 runs as the setup says.
+
+Prediction for the second run: every gain of the table above moves by under 0.03 points;
+`folds-marked` offers 3 or 4 words only the learned counts give, and `folds-meant` 48 to 51.
+
+Second run, same commands. `--learned folds` and `--learned order` give the numbers above
+again. `empty-marked` and a RUNS file that does not match TRUTH are now refused.
+
+| Learns | A | B | B against A | only learned |
+| --- | --- | --- | --- | --- |
+| `folds-marked` | 13.65% | 16.23% | +2.58 | 803 offers of 3 words |
+| `folds-meant` | 13.65% | 16.33% | +2.68 | 3,367 offers of 50 words |
+| `order-marked` | 13.62% | 15.86% | +2.24 | 816 offers of 3 words |
+| `order-meant` | 13.63% | 15.97% | +2.34 | 2,840 offers of 52 words |
+
+`folds-marked` learns 374,474 of the 492,328 words read and `folds-meant` 376,994;
+`order-marked` 93,615 of 123,082 and `order-meant` 94,285. The prediction held: no gain moved at
+the second decimal, with 3 and 50 words. The conclusion stands, with 3 words where it says 4 and
+50 where it says 51.
+
+Still not as Ngó Sen: it counts a word without marks only in fields that ask for it and where
+fixing is on; it does not learn a word it changed, held back or expanded from a macro; its counts
+are lost when learning is turned off or the session ends. Each of these teaches Ngó Sen less than
+`marked` learns here.

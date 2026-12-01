@@ -14,7 +14,9 @@
 //! With `--learned`, the context is restored with a personal dictionary and two boxes are scored on
 //! it: the box from the table, and the box from the table with the learned counts. `folds` learns
 //! the other four contiguous fifths of the runs, `order` learns each run after scoring it, `empty`
-//! learns nothing and must give the table box's numbers twice.
+//! learns nothing and must give the table box's numbers twice. `folds` and `order` learn every word;
+//! with `-marked` after either, only what an input method learns from a typist who types the
+//! marks, and with `-meant` also every later occurrence of a word without marks the table lacks.
 //!
 //! With `--phrases`, the table box may also offer its first word together with the word that most
 //! often follows it, when that word's share after the two words before it is at least SHARE. Three
@@ -25,13 +27,15 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use timsen::{Completer, Personal, Table, ToneStyle, Typing};
+use timsen::{Completer, FIX_MARGIN, Personal, RAW_CONFIDENCE, Run, Table, ToneStyle, Typing};
 
 const GLANCES: usize = 3;
 const BOX: usize = 3;
 const FOLDS: usize = 5;
 /// Enough to list every word the table box can offer for a start.
 const EVERY: usize = 100_000;
+/// Times a word without marks that nothing knows is typed before it is learned.
+const MEANT_AFTER: usize = 3;
 /// Keys a wrong digit pick costs: one to undo it, one to type the digit again.
 const WRONG_PICK_KEYS: usize = 2;
 
@@ -419,9 +423,71 @@ fn phrases_main(text: &Text, share: f64, runs: &[Vec<String>], truth: &[Vec<Stri
     );
 }
 
-fn learn(personal: &mut Personal, run: &[String]) {
-    let written: Vec<Option<&str>> = run.iter().map(|w| Some(w.as_str())).collect();
-    personal.learn(&written);
+/// Which words of a run teach the dictionary.
+#[derive(Clone, Copy, PartialEq)]
+enum Learns {
+    Every,
+    /// A word with a mark, and a word without one that nothing knows, once.
+    Marked,
+    /// As `Marked`, and a word without marks the table lacks every time it is meant.
+    Meant,
+}
+
+struct Learner<'t> {
+    table: &'t Table,
+    learns: Learns,
+    left_alone: HashMap<String, usize>,
+    learned: usize,
+    read: usize,
+}
+
+impl<'t> Learner<'t> {
+    fn new(table: &'t Table, learns: Learns) -> Learner<'t> {
+        Learner {
+            table,
+            learns,
+            left_alone: HashMap::new(),
+            learned: 0,
+            read: 0,
+        }
+    }
+
+    fn learn(&mut self, personal: &mut Personal, plain: &[String], truth: &[String]) {
+        let unknown = |typing: Typing, word: &str| {
+            Run::new(typing, RAW_CONFIDENCE)
+                .fixing(Some(FIX_MARGIN))
+                .may_fix(word)
+        };
+        let mut written = Vec::with_capacity(truth.len());
+        for (p, w) in plain.iter().zip(truth) {
+            let right = match self.learns {
+                Learns::Every => true,
+                _ if p != w => true,
+                Learns::Marked => unknown(Typing::with_personal(personal), w) && self.meant(w),
+                Learns::Meant => unknown(Typing::new(self.table), w) && self.meant(w),
+            };
+            written.push(right.then_some(w.as_str()));
+        }
+        self.read += written.len();
+        self.learned += written.iter().flatten().count();
+        personal.learn(&written);
+    }
+
+    /// Counts a word that could be meant as typed; true once it was typed often enough. With
+    /// `Marked` the count starts again, as the word is then learned and known.
+    fn meant(&mut self, word: &str) -> bool {
+        if !(2..=10).contains(&word.len()) || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return false;
+        }
+        let word = word.to_lowercase();
+        let count = self.left_alone.entry(word.clone()).or_default();
+        *count += 1;
+        let meant = *count >= MEANT_AFTER;
+        if meant && self.learns == Learns::Marked {
+            self.left_alone.remove(&word);
+        }
+        meant
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -443,6 +509,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let table = Table::open(table)?;
     let (runs, truth, codes) = (read_runs(runs)?, read_runs(truth)?, read_codes(codes)?);
+    if runs.len() != truth.len() || runs.iter().zip(&truth).any(|(r, t)| r.len() != t.len()) {
+        return Err("RUNS and TRUTH must hold the same runs, word for word".into());
+    }
     let start = Instant::now();
     let completer = Completer::new(&table);
     let built = start.elapsed();
@@ -458,6 +527,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut seen = Seen::default();
     let mut keys = vec![Keys::default()];
+    let (learned, learns) = match learned.and_then(|mode| mode.split_once('-')) {
+        Some((mode @ ("folds" | "order"), "marked")) => (Some(mode), Learns::Marked),
+        Some((mode @ ("folds" | "order"), "meant")) => (Some(mode), Learns::Meant),
+        Some(_) => {
+            return Err("--learned takes empty, or folds or order with -marked or -meant".into());
+        }
+        None => (learned, Learns::Every),
+    };
+    let (mut words_learned, mut words_read) = (0, 0);
     match learned {
         None => {
             for (plain, truth) in runs.iter().zip(&truth) {
@@ -477,9 +555,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for f in 0..FOLDS {
                 let (lo, hi) = ((f * size).min(runs.len()), ((f + 1) * size).min(runs.len()));
                 let mut personal = Personal::new(&table);
-                for run in truth[..lo].iter().chain(&truth[hi..]) {
-                    learn(&mut personal, run);
+                let mut learner = Learner::new(&table, learns);
+                for k in (0..lo).chain(hi..runs.len()) {
+                    learner.learn(&mut personal, &runs[k], &truth[k]);
                 }
+                words_learned += learner.learned;
+                words_read += learner.read;
                 for (plain, truth) in runs[lo..hi].iter().zip(&truth[lo..hi]) {
                     text.type_run(Some(&personal), plain, truth, &mut keys, &mut seen);
                 }
@@ -488,10 +569,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("order") => {
             keys.push(Keys::default());
             let mut personal = Personal::new(&table);
+            let mut learner = Learner::new(&table, learns);
             for (plain, truth) in runs.iter().zip(&truth) {
                 text.type_run(Some(&personal), plain, truth, &mut keys, &mut seen);
-                learn(&mut personal, truth);
+                learner.learn(&mut personal, plain, truth);
             }
+            words_learned = learner.learned;
+            words_read = learner.read;
         }
         Some(_) => return Err("--learned takes empty, folds or order".into()),
     }
@@ -524,6 +608,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             seen.new_offers,
             seen.new_words.len()
         );
+        println!("learned {words_learned} of {words_read} words read");
     }
     let times = &mut seen.times;
     if let Some(raw) = raw {
