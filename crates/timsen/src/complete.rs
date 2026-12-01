@@ -1,5 +1,7 @@
 //! Word completion: the words a typist most likely means from the first letters of a word.
 
+use std::cmp::Ordering;
+
 use crate::table::{BOS, EOS, UNK};
 use crate::typing::needed;
 use crate::{Counts, Personal, RAW_CONFIDENCE, Table, ToneStyle, tone};
@@ -139,7 +141,9 @@ impl Completer {
             let known = self.starting_with(prefix).iter().copied();
             for id in known.chain(source.new_starting(prefix)) {
                 let count = source.uni(id);
-                let rank = others.partition_point(|&(c, o)| c > count || (c == count && o < id));
+                let rank = others.partition_point(|&(c, o)| {
+                    c > count || (c == count && source.order(o, id).is_lt())
+                });
                 if rank >= n
                     || others.iter().any(|&(_, o)| o == id)
                     || followers.binary_search(&id).is_ok()
@@ -157,7 +161,7 @@ impl Completer {
             .chain(others.into_iter().map(|(_, id)| id))
             .map(|id| (source.logp(u, v, id), id))
             .collect();
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| source.order(a.1, b.1)));
         scored
             .into_iter()
             .take(n)
@@ -268,7 +272,20 @@ impl<'a> Source<'a> {
     fn logp(self, u: u32, v: u32, w: u32) -> f64 {
         match self {
             Source::Table(t) => t.logp(u, v, w),
-            Source::Learned(p) => p.logp(u, v, w),
+            // A learned word the table lacks competes here with words spelled otherwise, so it
+            // scores by its own counts and not as `<unk>`.
+            Source::Learned(p) => p.logp_of(p.context(u), p.context(v), w, p.context_left(u, v)),
+        }
+    }
+
+    /// The order of two words that score alike. Ids of learned words the table lacks follow the
+    /// order they were learned or loaded in, so those go by spelling, after the table's words.
+    fn order(self, a: u32, b: u32) -> Ordering {
+        let len = self.table().len();
+        let new = |id: u32| id as usize >= len;
+        match (new(a), new(b)) {
+            (true, true) => self.word(a).cmp(self.word(b)),
+            (a_new, b_new) => a_new.cmp(&b_new).then(a.cmp(&b)),
         }
     }
 

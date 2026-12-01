@@ -243,6 +243,45 @@ fn a_saved_dictionary_offers_the_same_after_loading() {
 }
 
 #[test]
+fn learned_words_the_table_lacks_rank_by_their_own_counts() {
+    let t = table();
+    let c = Completer::new(&t);
+    let after = |p: &Personal| c.complete_learned(p, &["bàn"], "z", "z", 3, ToneStyle::New);
+
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["bàn", "zalo"], MIN_LEARNED_COUNT);
+    learn(&mut p, &["bàn", "zara"], 100);
+    assert_eq!(after(&p), ["zara", "zalo"]);
+
+    // A word learned somewhere else does not pass for one learned after this context.
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["phím", "zalo"], MIN_LEARNED_COUNT);
+    learn(&mut p, &["bàn", "zara"], MIN_LEARNED_COUNT);
+    assert_eq!(after(&p), ["zara", "zalo"]);
+}
+
+#[test]
+fn learned_words_with_equal_counts_keep_their_order_after_loading() {
+    let t = table();
+    let c = Completer::new(&t);
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["bàn", "zara"], MIN_LEARNED_COUNT);
+    learn(&mut p, &["bàn", "zalo"], MIN_LEARNED_COUNT);
+    let mut file = Vec::new();
+    p.save(&mut file).unwrap();
+    let loaded = Personal::load(&t, file.as_slice()).unwrap();
+    for context in [vec!["bàn"], vec![]] {
+        let offered = c.complete_learned(&p, &context, "z", "z", 3, ToneStyle::New);
+        assert_eq!(offered.len(), 2, "{context:?}");
+        assert_eq!(
+            c.complete_learned(&loaded, &context, "z", "z", 3, ToneStyle::New),
+            offered,
+            "{context:?}"
+        );
+    }
+}
+
+#[test]
 fn learned_words_shaped_unlike_a_word_are_not_offered() {
     let t = table();
     let c = Completer::new(&t);

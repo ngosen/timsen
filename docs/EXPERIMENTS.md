@@ -5200,3 +5200,46 @@ read the snapshot restoring already reads. `Personal` now also keeps, per word, 
 after it: one id per distinct learned pair. Limits: one user's messages; the typist counts keys,
 not time; the wrong-pick cost of digits is not in A or B; and a slip typed three times is offered
 like any learned word, since learned counts do not fade. The chat set was deleted after the run.
+
+## 2026-12-01 · Learned words the table lacks scored as `<unk>` in the box
+
+A review of `Completer::complete_learned` found that the box scored every learned word the table
+lacks as `<unk>`, the way restoring does. Restoring compares spellings of one unmarked form, where
+that is right. The box compares different words, so all such words got one score after a context:
+the pooled count of every unknown word learned there, on top of the table's own `<unk>` counts. A
+word learned three times anywhere ranked like one typed a hundred times after this context, and
+ties went by id, which follows the order words were learned in and changes when the file is
+loaded.
+
+Change: in the box, a learned word the table lacks scores by its own counts, and words that score
+alike go by spelling. Two tests fail without it, one for each half.
+
+Check that the rest did not move: the forum sets, which use no learned counts, give 22.91% and
+24.96% as before, and A (the table box with the learned context) is unchanged below.
+
+Prediction, made before the run: Tab alone on chat moves by less than 0.3 points either way from
+17.16%, since few calls have two learned-only words to choose between.
+
+Result, same chat rebuild and typist as the entry above (123,082 words), keys saved:
+
+| | Tab | Tab or digit | p99 |
+| --- | --- | --- | --- |
+| A, table box, 5-fold | 13.93% | 21.82% | |
+| B before, 5-fold | 17.16% | 25.76% | 1.40 ms |
+| B now, 5-fold | 18.29% | 27.20% | 1.45 ms |
+| A, in order | 13.87% | 21.75% | |
+| B before, in order | 17.08% | 25.57% | 1.37 ms |
+| B now, in order | 17.80% | 26.41% | 1.39 ms |
+
+Offers of words only the learned counts give, 5-fold: 75,502 of 116 words before, 4,518 of 103
+words now.
+
+Against the prediction: missed. Tab alone gains 1.13 points 5-fold and 0.72 in order. The pooled
+score did more than misorder two learned words: it lifted every learned-only word that fit the
+letters above table words, about seventeen times as many offers as their own counts earn, and
+those offers took slots from the right word.
+
+Conclusion: the box with the learned counts is now +4.36 points over the table box for Tab alone
+5-fold, +3.93 in order. The gate of the entry above was passed with this fault in; a gate on keys
+saved does not show that the ranking is right. Limits as above. The chat set stays in memory only
+and is deleted when these measurements end.
