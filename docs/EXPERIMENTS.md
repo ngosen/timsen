@@ -5520,3 +5520,23 @@ words. The set has 18,554 sentences in 24,020 runs, not 18,554 runs as the setup
 
 Prediction for the second run: every gain of the table above moves by under 0.03 points;
 `folds-marked` offers 3 or 4 words only the learned counts give, and `folds-meant` 48 to 51.
+
+Second run, same commands. `--learned folds` and `--learned order` give the numbers above
+again. `empty-marked` and a RUNS file that does not match TRUTH are now refused.
+
+| Learns | A | B | B against A | only learned |
+| --- | --- | --- | --- | --- |
+| `folds-marked` | 13.65% | 16.23% | +2.58 | 803 offers of 3 words |
+| `folds-meant` | 13.65% | 16.33% | +2.68 | 3,367 offers of 50 words |
+| `order-marked` | 13.62% | 15.86% | +2.24 | 816 offers of 3 words |
+| `order-meant` | 13.63% | 15.97% | +2.34 | 2,840 offers of 52 words |
+
+`folds-marked` learns 374,474 of the 492,328 words read and `folds-meant` 376,994;
+`order-marked` 93,615 of 123,082 and `order-meant` 94,285. The prediction held: no gain moved at
+the second decimal, with 3 and 50 words. The conclusion stands, with 3 words where it says 4 and
+50 where it says 51.
+
+Still not as Ngó Sen: it counts a word without marks only in fields that ask for it and where
+fixing is on; it does not learn a word it changed, held back or expanded from a macro; its counts
+are lost when learning is turned off or the session ends. Each of these teaches Ngó Sen less than
+`marked` learns here.

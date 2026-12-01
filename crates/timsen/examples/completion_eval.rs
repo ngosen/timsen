@@ -473,10 +473,20 @@ impl<'t> Learner<'t> {
         personal.learn(&written);
     }
 
+    /// Counts a word that could be meant as typed; true once it was typed often enough. With
+    /// `Marked` the count starts again, as the word is then learned and known.
     fn meant(&mut self, word: &str) -> bool {
-        let count = self.left_alone.entry(word.to_string()).or_default();
+        if !(2..=10).contains(&word.len()) || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return false;
+        }
+        let word = word.to_lowercase();
+        let count = self.left_alone.entry(word.clone()).or_default();
         *count += 1;
-        *count >= MEANT_AFTER
+        let meant = *count >= MEANT_AFTER;
+        if meant && self.learns == Learns::Marked {
+            self.left_alone.remove(&word);
+        }
+        meant
     }
 }
 
@@ -499,6 +509,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let table = Table::open(table)?;
     let (runs, truth, codes) = (read_runs(runs)?, read_runs(truth)?, read_codes(codes)?);
+    if runs.len() != truth.len() || runs.iter().zip(&truth).any(|(r, t)| r.len() != t.len()) {
+        return Err("RUNS and TRUTH must hold the same runs, word for word".into());
+    }
     let start = Instant::now();
     let completer = Completer::new(&table);
     let built = start.elapsed();
@@ -515,10 +528,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut seen = Seen::default();
     let mut keys = vec![Keys::default()];
     let (learned, learns) = match learned.and_then(|mode| mode.split_once('-')) {
-        Some((mode, "marked")) => (Some(mode), Learns::Marked),
-        Some((mode, "meant")) => (Some(mode), Learns::Meant),
+        Some((mode @ ("folds" | "order"), "marked")) => (Some(mode), Learns::Marked),
+        Some((mode @ ("folds" | "order"), "meant")) => (Some(mode), Learns::Meant),
         Some(_) => {
-            return Err("--learned takes empty, folds or order, then -marked or -meant".into());
+            return Err("--learned takes empty, or folds or order with -marked or -meant".into());
         }
         None => (learned, Learns::Every),
     };
