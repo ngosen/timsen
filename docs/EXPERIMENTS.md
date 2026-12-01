@@ -5855,3 +5855,33 @@ must measure. The chat set is deleted after the series.
 After review: lines a table cannot take, kept from a loaded file, never fade, since their word
 has no id to be found new by; the dictionaries of these runs start empty and hold none. A
 `--samples` of 0 is now refused, as is one over 1,000.
+
+## 2026-12-01 · Does the library's fade give the same counts, fast enough?
+
+The entry above takes a cap of 260 on the weight of the words the table lacks. Its fade saves the
+dictionary, halves the text and loads it again, which took 172 to 432 ms. This adds the fade to
+the crate: `Personal::faded(cap)` builds the faded dictionary from the counts it holds, with no
+text in between, and `Dictionary` fades in `learn` once a cap is set (none by default).
+
+Setup: the same chat set, rebuilt in RAM with the same sha256 prefixes, and `completion_eval
+--learned order-counted --fade CAP --only-new --library`. At each fade the tool runs both fades
+and stops with an error unless the library's dictionary saves exactly the text of the tool's;
+then it times `Personal::faded` alone.
+
+Checks:
+
+1. Same counts: every fade of the runs at 260 and 130 on the small table and 260 on the large one
+   saves the same text by both ways, and each log matches the log of the entry above except for
+   the time lines.
+2. The library faded: `--library` without `--only-new` is refused, and a run where the library
+   does not fade when the tool does stops with an error.
+
+Predictions:
+
+- Every fade gives the same text (0 errors) and the three logs match line for line apart from
+  the times.
+- `Personal::faded` takes 15 to 60 ms at the largest dictionary (81,377 lines), against 394 ms for
+  the tool's way, since it skips writing, sorting and reading 81,000 lines of text but still adds
+  every n-gram again. The machine is loaded (load average 13 to 18 while writing this), so the
+  figures are a ceiling.
+- If it is over 20 ms, the next step is a fade that changes only the lines of new words in place.

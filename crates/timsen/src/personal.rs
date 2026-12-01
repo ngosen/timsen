@@ -162,6 +162,87 @@ impl<'t> Personal<'t> {
         }
     }
 
+    /// How many times the learned words the table lacks were learned, all together: what a cap on
+    /// them is set against.
+    pub fn new_weight(&self) -> u64 {
+        self.unk_uni
+    }
+
+    /// These counts with every n-gram that holds a word the table lacks halved, as many times as it
+    /// takes for those words to weigh `cap` at most; `None` when they already do. Counts that reach
+    /// 0 are dropped, so a word with none left is forgotten, and a slip left alone fades while the
+    /// table's words, and the n-grams made only of them, keep every count. Lines kept for another
+    /// table stay as they are.
+    pub fn faded(&self, cap: u64) -> Option<Personal<'t>> {
+        if self.unk_uni <= cap {
+            return None;
+        }
+        let weight = |by: u32| -> u64 {
+            let new = self.uni.iter().filter(|&(&w, _)| !self.own(w));
+            new.map(|(_, &c)| c.checked_shr(by).unwrap_or(0)).sum()
+        };
+        let by = (1..u64::BITS)
+            .find(|&by| weight(by) <= cap)
+            .unwrap_or(u64::BITS);
+        Some(self.halved(by))
+    }
+
+    /// A copy with each n-gram that holds a word the table lacks divided by `2^by`, rounded down,
+    /// built by learning the counts that are left as loading a file does.
+    fn halved(&self, by: u32) -> Personal<'t> {
+        let mut p = Personal::empty(self.table.clone());
+        p.kept.clone_from(&self.kept);
+        let mut renamed: HashMap<u32, u32> = HashMap::new();
+        'ngrams: for (ids, n, c) in self.ngrams() {
+            let ids = &ids[..n];
+            let fades = ids.iter().any(|&id| !self.own(id));
+            let c = if fades {
+                c.checked_shr(by).unwrap_or(0)
+            } else {
+                c
+            };
+            if c == 0 {
+                continue;
+            }
+            let mut to = [0; 3];
+            for (to, &id) in to.iter_mut().zip(ids) {
+                *to = if self.own(id) {
+                    id
+                } else if let Some(&new) = renamed.get(&id) {
+                    new
+                } else {
+                    // `p` holds some of these words and no others, so each is taken again.
+                    let Some(new) = p.intern(self.word(id)) else {
+                        continue 'ngrams;
+                    };
+                    renamed.insert(id, new);
+                    new
+                };
+            }
+            p.add(&to[..n], c);
+        }
+        p
+    }
+
+    /// Every n-gram learned, as its ids, how many of them there are, and its count.
+    fn ngrams(&self) -> impl Iterator<Item = ([u32; 3], usize, u64)> + '_ {
+        let mask = u64::from(MAX_ID);
+        let uni = self.uni.iter().map(|(&w, &c)| ([w, 0, 0], 1, c));
+        let bi = self
+            .bi
+            .iter()
+            .map(move |(&k, &c)| ([(k >> SHIFT) as u32, (k & mask) as u32, 0], 2, c));
+        let tri = self.tri.iter().map(move |(&k, &c)| {
+            let ids = [
+                (k >> (2 * SHIFT)) as u32,
+                ((k >> SHIFT) & mask) as u32,
+                (k & mask) as u32,
+            ];
+            (ids, 3, c)
+        });
+        uni.chain(bi).chain(tri)
+    }
+
     /// Counts an n-gram `c` times, and again with words the table lacks read as `<unk>`: in context
     /// position always, and as the last word for the n-grams that serve as a longer one's context.
     fn add(&mut self, ids: &[u32], c: u64) {
