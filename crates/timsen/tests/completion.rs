@@ -306,6 +306,16 @@ fn asking_for_fewer_words_gives_the_first_of_more() {
     learn(&mut p, &["zalo"], MIN_LEARNED_COUNT);
     learn(&mut p, &["zara"], MIN_LEARNED_COUNT + 1);
     assert_eq!(first(&p, &["phím"], 1), first(&p, &["phím"], 2));
+
+    // Counts that differ and still give one score.
+    let first = |p: &Personal, n| {
+        c.complete_learned(p, &["qwerty"], "g", "g", n, ToneStyle::New)[0].clone()
+    };
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["gõ"], 24);
+    learn(&mut p, &["gaza"], 47);
+    learn(&mut p, &["nhà"], 125);
+    assert_eq!(first(&p, 1), first(&p, 2));
 }
 
 #[test]

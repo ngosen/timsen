@@ -67,8 +67,9 @@ impl Completer {
 
     /// [`Completer::complete`] with the learned counts on top of the table's: words learned after
     /// the context are candidates too, as are learned words the table lacks once learned
-    /// [`MIN_LEARNED_COUNT`] times, and every word is scored as restoring scores it. `self` must
-    /// be built for `personal`'s table.
+    /// [`MIN_LEARNED_COUNT`] times. Words are scored as restoring scores them, except that a
+    /// learned word the table lacks scores by its own counts and not as `<unk>`. `self` must be
+    /// built for `personal`'s table.
     pub fn complete_learned(
         &self,
         personal: &Personal,
@@ -157,16 +158,21 @@ impl Completer {
             }
         }
 
-        let mut scored: Vec<(f64, u32)> = followers
+        // Two counts can round to one score, so equal scores go by count, as the cut above did.
+        let mut scored: Vec<(f64, f64, u32)> = followers
             .into_iter()
             .chain(others.into_iter().map(|(_, id)| id))
-            .map(|id| (source.logp(u, v, id), id))
+            .map(|id| (source.logp(u, v, id), source.uni(id).max(MIN_COUNT), id))
             .collect();
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| source.order(a.1, b.1)));
+        scored.sort_by(|a, b| {
+            (b.0.total_cmp(&a.0))
+                .then(b.1.total_cmp(&a.1))
+                .then_with(|| source.order(a.2, b.2))
+        });
         scored
             .into_iter()
             .take(n)
-            .map(|(_, id)| with_case(typed, &tone::with_style(source.word(id), style)))
+            .map(|(_, _, id)| with_case(typed, &tone::with_style(source.word(id), style)))
             .collect()
     }
 
