@@ -5154,3 +5154,49 @@ Prediction, before scoring:
 - B against A, 5-fold: +1 to +3 points for Tab alone, +1 to +3 for Tab or digit;
 - B against A, in order: half of the 5-fold gain or less, since the dictionary starts empty;
 - B's p99 between 1.3 ms and 2.5 ms, as each prefix word costs one more lookup.
+
+Checks: the table box gives the same numbers after the change on all three sets. B with an empty
+dictionary gives the table box's keys to the key (430,548 and 391,351), and the two boxes differ
+in 0 of 262,311 calls.
+
+Result, `completion_eval ... --learned folds` and `--learned order`, keys saved on chat:
+
+| Box | Tab alone | Tab or digit |
+| --- | --- | --- |
+| table, context from the table | 13.32% | 21.22% |
+| A, 5-fold | 13.93% | 21.82% |
+| B, 5-fold | 17.16% | 25.76% |
+| A, in order | 13.87% | 21.75% |
+| B, in order | 17.08% | 25.57% |
+
+B against A: +3.23 points for Tab alone and +3.94 for Tab or digit, 5-fold; +3.21 and +3.82 in
+order. The boxes differ in 178,957 of the 262,311 calls 5-fold (148,514 in order); B makes 75,502
+offers of 116 words the table box never offers for the same start (52,253 offers of 112 words in
+order). B's p99 is 1.40 ms 5-fold and 1.37 ms in order (1.15 ms for the table box in the same
+run); the slowest call of a run was between 2.1 ms and 4.1 ms.
+
+In order, on the start of the set only: the first 300 runs (1,568 words) give +0.43 points for Tab
+alone, the first 1,000 (5,389 words) +1.11, the first fifth (4,804 runs, 25,367 words) +2.12, the
+whole set +3.21. Written before that run: a dictionary that learns as it goes gives under 2 points
+on the first 1,000 runs and more later; it did.
+
+The 116 words were read on the machine and are not listed here. Most are names of brands, products
+and services and English words; about a tenth look like slips typed three times or more.
+
+Against the prediction:
+
+- A against the table box: missed, +0.61 and +0.55 points for Tab alone, above the +0.1 to +0.4
+  predicted;
+- B against A, 5-fold: missed, just above the range for Tab alone (+3.23 against +1 to +3) and
+  above it for Tab or digit (+3.94);
+- B against A in order: missed. It is not half the 5-fold gain but all of it. A likely reason, not
+  checked beyond the starts above: most of the gain is there after 25,000 words, and a message
+  scored in order has the messages just before it learned, which a held-out fifth has not;
+- B's p99: as predicted.
+
+Conclusion: the box with the learned counts passes: +3.23 points for Tab alone against the 1.0
+asked, and a p99 under 3 ms. The crate gets `Completer::complete_learned`, and Ngó Sen's box can
+read the snapshot restoring already reads. `Personal` now also keeps, per word, the words learned
+after it: one id per distinct learned pair. Limits: one user's messages; the typist counts keys,
+not time; the wrong-pick cost of digits is not in A or B; and a slip typed three times is offered
+like any learned word, since learned counts do not fade. The chat set was deleted after the run.
