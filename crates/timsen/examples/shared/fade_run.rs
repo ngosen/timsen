@@ -83,8 +83,8 @@ impl Score {
 
     /// Keys picking the first word of box `b` saves, in percent.
     fn tab(&self, b: usize) -> f64 {
-        let base = self.keys[0].base.max(1);
-        100.0 * (base - self.keys[b].tab) as f64 / base as f64
+        let base = self.keys[0].base;
+        100.0 * (base - self.keys[b].tab) as f64 / base.max(1) as f64
     }
 
     fn line(&self) -> String {

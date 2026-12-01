@@ -5634,3 +5634,17 @@ Predictions, written before the tool was run on any text:
   50,000 on the small table, and within a quarter of that on the large one. So (c) is expected to
   fail at 50,000, and the cap the accuracy gates would take is expected to be one that a fade
   done this way is too slow for.
+
+Checks 1 to 5, run before any faded run. `order-marked` gives 13.62%, 15.86% and 93,615 words;
+`order-meant` 13.63%, 15.97% and 94,285; `order-counted` 13.63%, 15.97% and 94,283, two words
+fewer, offering 51 words only the learned counts give where `order-meant` offers 52. With a cap
+of 1,000,000,000 nothing fades, both dictionaries give marks right 86.621%, unknown plain 0.978%
+(1,204 words), A 13.627% and B 15.971%, the unfaded file weighs 94,283 for 94,283 words learned,
+and the weight of a learned count is 3000 from first to last. The set has 18,554 sentences in
+24,020 runs and 123,082 words; its messages span 775 days, so the dictionary learns about 3,700
+words a month from them, which is a floor: the set leaves out repeated messages and those with
+links, and holds one chat app only.
+
+For check 6, written before any faded run: a cap of 1,000 must lower marks right by at least 0.2
+points and raise unknown plain by at least 0.2 points after the first fade, besides the 0.5
+points of B.
