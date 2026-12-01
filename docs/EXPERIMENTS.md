@@ -5540,3 +5540,185 @@ Still not as Ngó Sen: it counts a word without marks only in fields that ask fo
 fixing is on; it does not learn a word it changed, held back or expanded from a macro; its counts
 are lost when learning is turned off or the session ends. Each of these teaches Ngó Sen less than
 `marked` learns here.
+
+## 2026-12-01 · What does fading the learned counts cost?
+
+The entry above ends on a word without marks that Ngó Sen learns once and never counts again.
+Ngó Sen is to go on counting such a word (`Run::learned_only`), which also means a slip typed
+five times is then offered by the box, and nothing ever takes a learned word away short of
+forgetting everything. The proposal is to fade: once the dictionary weighs more than a cap, every
+count of every n-gram is halved, rounding down, lines that come to nothing are dropped, and this
+is repeated until the cap holds. The weight is the count of learned words still counted: the
+counts of the one-word lines of the saved file added up, run ends left out, so each word learned
+adds one. A word learned 5 times goes 5, 2, 1, 0 in three fades and is no longer offered after
+the first, the box asking for 3. What this entry measures is what the fading costs the words
+that should stay.
+
+Setup: the table (`small-v3-nosubs`), typist, codes and chat set of the entry above, the set
+rebuilt in RAM from the same export with the same script and kept unchanged for the whole series.
+`completion_eval` gets:
+
+- `--learned order-counted`, what Ngó Sen will learn: a word with a mark is learned; a word
+  without marks that neither the table nor the dictionary knows at that moment is learned at its
+  third occurrence, and the count starts again (`order-marked` so far); a word without marks that
+  the dictionary alone knows (`Run::learned_only`) is learned every time. `order-meant` is not
+  used for the gates: it learns a word again at its first occurrence after it was forgotten,
+  where Ngó Sen needs three, so it would hide the harm looked for;
+- `--fade CAP` after an `order` way: the text is read once with two dictionaries, each scored on
+  a run and then taught it, one never faded and one faded after any run that leaves it over CAP.
+  A fade uses the public API only: `Personal::save`, the text halved (`examples/shared/fade.rs`),
+  `Personal::load`. Scores are kept per stretch between two fades, so both dictionaries are
+  compared on the same words. Before the first fade the two are the same dictionary, so the
+  gates are read on the text after the first fade, and the whole text is reported beside it;
+- `--from WEIGHT`: the second dictionary grows to WEIGHT before fading starts, as a dictionary
+  that existed before fading did. Its first fade then halves more than once;
+- `--probe`: twenty invented words (ten shaped like a syllable with marks, ten in ASCII with a
+  vowel, none in the table or the set, which the tool checks) are learned 5 times each before the
+  text and followed through the fades.
+
+Scored, per dictionary: the words `Personal::restore` gives the right marks ("marks right"); the
+words typed right without marks that `Run::may_fix` holds unknown, as a share of the words read
+("unknown plain"), which is where a forgotten name shows; and boxes A and B of the entries
+above, keys saved with Tab alone. `fade_count FILE` prints what fading would take from a saved
+dictionary, in numbers only, for a user to run on their own file.
+
+Caps tried: 12,500, 25,000 and 50,000. The set teaches about 94,000 words, so a cap from there up
+never fades and proves nothing.
+
+Gates, on the text after the first fade, faded against not faded:
+
+- (a) marks right falls by at most 0.1 points;
+- (a2) B falls by at most 0.3 points;
+- (a3) unknown plain rises by at most 0.1 points;
+- the same three with `--from` at 2 and 4 times the cap for 12,500 and at 2 times for 25,000,
+  which is all the set is long enough for;
+- (c) one fade (saved, halved and loaded) of a dictionary just over its cap takes at most 20 ms
+  at the worst of at least 30 samples, release build, on the small and the large table. With
+  `--from` at 4 times the cap the time is reported and not gated.
+
+The smallest cap that passes (a), (a2) and (a3) is taken. If none passes, or (c) fails, the work
+stops there.
+
+Checks of the instrument, before any gate is read:
+
+1. without `--fade`, `order-marked` gives A 13.62%, B 15.86% and learns 93,615 words, and
+   `order-meant` gives 13.63%, 15.97% and 94,285, as recorded above, on a set of 24,020 runs and
+   123,082 words;
+2. without `--fade`, `order-counted` is within 0.01 points of `order-meant` on A and B and learns
+   at most 60 words fewer: the two differ only where a word without marks shares its plain form
+   with a learned word that has marks;
+3. `--fade` with a cap of 1,000,000,000 never fades, gives the same numbers for both
+   dictionaries, and A, B and words learned as in check 2;
+4. the weight of the unfaded dictionary's file at the end equals the words the tool learned;
+5. the weight of a learned count against the table's is 3000 throughout for both dictionaries
+   (the dictionary stays far under the 192,000 tokens where it starts to fall);
+6. control: a cap of 1,000 lowers B by at least 0.5 points after the first fade. How far it must
+   move marks right and unknown plain is written below once check 3 gave the unfaded numbers,
+   and before any other faded run. A gate the cap of 1,000 does not move is not a gate.
+
+Predictions, written before the tool was run on any text:
+
+- fades: 11 to 13 at a cap of 12,500, 5 or 6 at 25,000, 2 at 50,000; a fade leaves 35% to 50% of
+  the cap;
+- (a) marks right falls by 0.05 to 0.20 points at 12,500, 0.02 to 0.10 at 25,000, under 0.05 at
+  50,000;
+- (a2) B falls by 0.3 to 0.7 points at 12,500, 0.15 to 0.40 at 25,000, 0.05 to 0.20 at 50,000;
+- (a3) unknown plain rises by 0.05 to 0.20 points at 12,500, 0.02 to 0.10 at 25,000, under 0.05
+  at 50,000;
+- so 12,500 fails (a2), 25,000 is within 0.1 points of the (a2) gate on either side, and 50,000
+  passes all three and is the cap taken;
+- with `--from`, each number is within 0.1 points of the same cap without it;
+- the probe at 12,500: all 20 listed by the box and known before the first fade, none listed
+  after it, all 20 unknown after the third, the same after saving and loading;
+- (c): the worst of 30 is 10 to 30 ms at 12,500, 20 to 60 ms at 25,000 and 40 to 120 ms at
+  50,000 on the small table, and within a quarter of that on the large one. So (c) is expected to
+  fail at 50,000, and the cap the accuracy gates would take is expected to be one that a fade
+  done this way is too slow for.
+
+Checks 1 to 5, run before any faded run. `order-marked` gives 13.62%, 15.86% and 93,615 words;
+`order-meant` 13.63%, 15.97% and 94,285; `order-counted` 13.63%, 15.97% and 94,283, two words
+fewer, offering 51 words only the learned counts give where `order-meant` offers 52. With a cap
+of 1,000,000,000 nothing fades, both dictionaries give marks right 86.621%, unknown plain 0.978%
+(1,204 words), A 13.627% and B 15.971%, the unfaded file weighs 94,283 for 94,283 words learned,
+and the weight of a learned count is 3000 from first to last. The set has 18,554 sentences in
+24,020 runs and 123,082 words; its messages span 775 days, so the dictionary learns about 3,700
+words a month from them, which is a floor: the set leaves out repeated messages and those with
+links, and holds one chat app only.
+
+For check 6, written before any faded run: a cap of 1,000 must lower marks right by at least 0.2
+points and raise unknown plain by at least 0.2 points after the first fade, besides the 0.5
+points of B.
+
+Results. Machine: two Xeon E5-2696 v4, release build, load average 6 to 8 during the runs (the
+eight runs on the small table ran together, then the three on the large one), so the times are
+ceilings. All numbers but the last column are on the text after the first fade, faded against
+not faded, in points.
+
+| Run | Fades | Marks right (a) | B (a2) | Unknown plain (a3) | Worst fade |
+| --- | --- | --- | --- | --- | --- |
+| cap 1,000 (control) | 149 | -2.895 | -2.310 | +0.367 | 2.4 ms |
+| cap 12,500 | 13 | -1.782 | -1.447 | +0.177 | 18.6 ms |
+| cap 25,000 | 6 | -1.157 | -1.070 | +0.098 | 33.0 ms |
+| cap 50,000 | 2 | -0.538 | -0.657 | +0.031 | 66.8 ms |
+| cap 12,500 from 25,000 | 12 | -1.879 | -1.582 | +0.191 | 33.7 ms |
+| cap 12,500 from 50,000 | 8 | -2.182 | -1.850 | +0.192 | 52.3 ms |
+| cap 25,000 from 50,000 | 5 | -1.393 | -1.360 | +0.125 | 66.7 ms |
+| large table, cap 12,500 | 13 | -1.293 | -1.196 | +0.177 | 16.8 ms |
+| large table, cap 25,000 | 6 | -0.926 | -0.897 | +0.098 | 33.0 ms |
+| large table, cap 50,000 | 2 | -0.585 | -0.554 | +0.031 | 60.3 ms |
+
+The stretches differ from row to row: 106,572 words after the first fade at 12,500, 89,977 at
+25,000, 57,778 at 50,000, and the `--from` rows are read on the stretch of the weight they start
+from. On the whole text the three caps on the small table lose 1.543, 0.846 and 0.253 points of
+marks right and 1.256, 0.787 and 0.310 of B. Times are over 30 samples a fade: p50 12.0, 21.9
+and 61.8 ms and p99 18.5, 31.1 and 66.8 ms at the three caps on the small table. The weight of a
+learned count was 3000 in every run.
+
+- Check 6 held: the cap of 1,000 moves all three gates past the least asked of it, so each gate
+  sees fading.
+- (a) fails in every row, by 5 to 22 times the 0.1 points allowed. (a2) fails in every row, by 2
+  to 6 times the 0.3 allowed. (a3) passes at 25,000 and 50,000, fails at 12,500 and fails at
+  25,000 from 50,000. (c) passes only at 12,500. No cap passes, on either table, so by the rule
+  above the work stops here: fading by halving every count is not built.
+- The probe at 12,500 did what the design says. Before the first fade the box lists all 20
+  invented words and none is unknown; after the first fade the box lists none; after the third
+  all 20 are unknown again, in the dictionary and in what loading its file gives.
+- A fade leaves 47% of the weight but 20% to 25% of the lines: 16,213 lines to 3,163 at the
+  first fade at 12,500, 52,894 to 10,933 at 50,000, while the distinct words go from 1,363 to
+  897 and from 2,433 to 1,711. Most pairs and triples are learned once, and a count of one does
+  not survive a halving.
+
+Predictions: the fades held (13, 6 and 2, each leaving 47% of the cap), as did (a3), the probe
+and the times of a fade. The cost did not. Marks right was predicted to fall by 0.05 to 0.20
+points at 12,500 and under 0.05 at 50,000, and fell by 1.78 and 0.54; B by 0.3 to 0.7 and 0.05 to
+0.20, and fell by 1.45 and 0.66. So 50,000 does not pass, where it was predicted to pass all
+three. The `--from` rows were predicted within 0.1 points of the same cap and are up to 0.4 off,
+on other stretches. The large table was predicted within a quarter of the small one on time,
+which held, and no prediction was made for its accuracy.
+
+Conclusion: no cap tried passes, so fading by halving every count at a cap is not built. On the
+same words, the dictionary that kept everything beats the one halved at 50,000 by half a point
+of marks right, and by more at each lower cap; no cap under the 94,000 words this set teaches
+was found that costs little. The invented words were forgotten at the third fade, 34,051 words
+read after they were learned at a cap of 12,500, which is about two caps of learning, so a cap
+that costs less also keeps a slip longer. `Run::learned_only` and the `order-counted` way stay,
+as does `--fade` for whatever is tried next.
+
+Two readings of these numbers are not measured. One is that the loss comes mostly from pairs
+and triples learned once, which a halving drops: the line counts above fit it, but no run kept
+those lines and faded the rest. The other is that a fade touching only words the table lacks
+would cost less, those being the words a slip adds; a slip that is itself a word of the table is
+not one of them. Also not measured: a dictionary heavy enough for the weight of a count to fall
+under 3000, and more than one user's text. The typist of the learned text types every mark, as
+in the entry above. The chat set was deleted after the series.
+
+Corrections after review, with no run repeated. The setup says `order-counted` needs three
+occurrences to learn a word again after it was forgotten. It can need fewer: a word typed more
+than three times in the run that taught it leaves a count of one or two behind, which is kept
+while the dictionary knows the word and counts again once it is forgotten. Ngó Sen keeps such a
+count for a session too, so the way of learning was left as it is; where it happens, unknown
+plain is understated for the faded dictionary. The setup also says the first fade with `--from`
+halves more than once: at twice the cap one halving can be enough, and was at 25,000 from
+50,000, where a second fade followed 976 words later. `fade.rs` now leaves a one-word line for
+the start of a run out of the weight, as it does the end, and refuses counts that overflow;
+neither occurs in a dictionary the tool taught, so the numbers above stand.

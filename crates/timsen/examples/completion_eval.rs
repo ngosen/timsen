@@ -17,6 +17,15 @@
 //! learns nothing and must give the table box's numbers twice. `folds` and `order` learn every word;
 //! with `-marked` after either, only what an input method learns from a typist who types the
 //! marks, and with `-meant` also every later occurrence of a word without marks the table lacks.
+//! With `-counted`, what Ngó Sen learns once it goes on counting a word without marks it has
+//! learned: as `-marked`, and such a word every time for as long as the dictionary holds it.
+//!
+//! With `--fade CAP` after an `order` way, the text is also scored with a second dictionary that
+//! is faded whenever it weighs more than CAP: every count halved until it does not. The weight is
+//! the count of learned words still counted. `--from WEIGHT` lets that dictionary grow to WEIGHT
+//! before fading starts, and `--probe` follows twenty invented words through the fades. Besides
+//! the boxes, both dictionaries are scored on the marks restoring gets right and on the words
+//! typed right without marks that nothing knows.
 //!
 //! With `--phrases`, the table box may also offer its first word together with the word that most
 //! often follows it, when that word's share after the two words before it is at least SHARE. Three
@@ -28,6 +37,11 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use timsen::{Completer, FIX_MARGIN, Personal, RAW_CONFIDENCE, Run, Table, ToneStyle, Typing};
+
+#[path = "shared/fade.rs"]
+mod fade;
+#[path = "shared/fade_run.rs"]
+mod fade_run;
 
 const GLANCES: usize = 3;
 const BOX: usize = 3;
@@ -431,6 +445,8 @@ enum Learns {
     Marked,
     /// As `Marked`, and a word without marks the table lacks every time it is meant.
     Meant,
+    /// As `Marked`, and a word without marks every time while the dictionary alone knows it.
+    Counted,
 }
 
 struct Learner<'t> {
@@ -465,6 +481,10 @@ impl<'t> Learner<'t> {
                 _ if p != w => true,
                 Learns::Marked => unknown(Typing::with_personal(personal), w) && self.meant(w),
                 Learns::Meant => unknown(Typing::new(self.table), w) && self.meant(w),
+                Learns::Counted => {
+                    Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).learned_only(w)
+                        || (unknown(Typing::with_personal(personal), w) && self.meant(w))
+                }
             };
             written.push(right.then_some(w.as_str()));
         }
@@ -473,8 +493,8 @@ impl<'t> Learner<'t> {
         personal.learn(&written);
     }
 
-    /// Counts a word that could be meant as typed; true once it was typed often enough. With
-    /// `Marked` the count starts again, as the word is then learned and known.
+    /// Counts a word that could be meant as typed; true once it was typed often enough. Unless
+    /// with `Meant`, the count starts again, as the word is then learned and known.
     fn meant(&mut self, word: &str) -> bool {
         if !(2..=10).contains(&word.len()) || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
             return false;
@@ -483,11 +503,38 @@ impl<'t> Learner<'t> {
         let count = self.left_alone.entry(word.clone()).or_default();
         *count += 1;
         let meant = *count >= MEANT_AFTER;
-        if meant && self.learns == Learns::Marked {
+        if meant && self.learns != Learns::Meant {
             self.left_alone.remove(&word);
         }
         meant
     }
+}
+
+/// What follows `--learned MODE`: nothing, or `--fade CAP` with `--from WEIGHT` and `--probe`.
+fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn std::error::Error>> {
+    let mut options = fade_run::Options {
+        cap: 0,
+        from: 0,
+        probe: false,
+    };
+    let mut fade = false;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        let mut number = || rest.next().ok_or(format!("{arg} takes a number"));
+        match arg.as_str() {
+            "--fade" => {
+                options.cap = number()?.parse()?;
+                fade = true;
+            }
+            "--from" => options.from = number()?.parse()?,
+            "--probe" => options.probe = true,
+            _ => return Err(format!("{arg} is not an option of --learned").into()),
+        }
+    }
+    if !fade && !args.is_empty() {
+        return Err("--from and --probe go with --fade".into());
+    }
+    Ok(fade.then_some(options))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -499,11 +546,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             share = Some(s.parse::<f64>()?);
             (t, r, u, c, None, None)
         }
-        [t, r, u, c, flag, mode] if flag == "--learned" => (t, r, u, c, None, Some(mode.as_str())),
+        [t, r, u, c, flag, mode, ..] if flag == "--learned" => {
+            (t, r, u, c, None, Some(mode.as_str()))
+        }
         [t, r, u, c, raw] => (t, r, u, c, Some(raw), None),
         _ => {
             return Err("usage: completion_eval TABLE RUNS TRUTH CODES \
-                        [RAWTEST | --learned empty|folds|order | --phrases SHARE]"
+                        [RAWTEST | --learned empty|folds|order [--fade CAP [--from WEIGHT] \
+                        [--probe]] | --phrases SHARE]"
                 .into());
         }
     };
@@ -530,11 +580,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (learned, learns) = match learned.and_then(|mode| mode.split_once('-')) {
         Some((mode @ ("folds" | "order"), "marked")) => (Some(mode), Learns::Marked),
         Some((mode @ ("folds" | "order"), "meant")) => (Some(mode), Learns::Meant),
+        Some((mode @ ("folds" | "order"), "counted")) => (Some(mode), Learns::Counted),
         Some(_) => {
-            return Err("--learned takes empty, or folds or order with -marked or -meant".into());
+            return Err(
+                "--learned takes empty, or folds or order with -marked, -meant or -counted".into(),
+            );
         }
         None => (learned, Learns::Every),
     };
+    if let Some(options) = fade_options(args.get(6..).unwrap_or_default())? {
+        if learned != Some("order") {
+            return Err("--fade goes with --learned order".into());
+        }
+        return fade_run::run(&text, &runs, &truth, learns, &options);
+    }
     let (mut words_learned, mut words_read) = (0, 0);
     match learned {
         None => {
