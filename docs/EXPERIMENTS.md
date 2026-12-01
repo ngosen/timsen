@@ -5270,7 +5270,7 @@ Offers of words only the learned counts give, 5-fold: 75,502 of 116 words before
 after change 1, 4,530 of 104 after change 2, 4,554 of 104 after change 3. Change 2 moves 6 keys
 of 405,871 for Tab alone, change 3 another 99.
 
-Time per call, as `measure-latency` asks. The p99 column above is from single runs; these are the
+Time per call on a warm table, reported as `measure-latency` asks. The p99 column above is from single runs; these are the
 figures to quote. `--learned folds` on chat, 262,311 calls per run, every letter of every word, a
 warm table; before is `main` at 2fbbc06, after is change 3; the two run alternately, twice, in a
 release build on a Xeon E5-2696 v4 with other jobs running (load average 3.7 to 4.9), so these
@@ -5287,7 +5287,9 @@ are ceilings. Building the completer takes 25 to 30 ms once and is not in the fi
 | large | before, run 2 | 0.142 ms | 1.313 ms | 1.824 ms | 3.598 ms |
 | large | after, run 2 | 0.145 ms | 1.343 ms | 1.885 ms | 3.412 ms |
 
-The first call of a run takes 0.62 to 0.92 ms. The fixes cost about 0.05 ms at p99 on either
+The first timed call of a run takes 0.62 to 0.92 ms, but it comes right after the table box
+answered the same letters, so it is not a cold call. Opening the table and a first call on a cold
+table are not measured here; nothing in these changes touches either. The fixes cost about 0.05 ms at p99 on either
 table, more than the 0.004 to 0.018 ms between two runs of one version; the maximum moves more
 between runs than between versions. Predicted before these runs, with the single-run 1.40 and
 1.51 ms already seen: p50 within 0.005 ms, p99 up by 0.05 to 0.15 ms, p99 on the large table
