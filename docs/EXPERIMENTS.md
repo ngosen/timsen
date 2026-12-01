@@ -5890,3 +5890,26 @@ Added before the copy is timed: `Dictionary::learn` copies the dictionary first 
 holds the snapshot, so at a fade it takes a copy and a fade. A run at 260 on the small table with
 `--library` now also times `Personal::clone` at each fade. Prediction: a copy takes 2 to 8 ms at
 the largest dictionary, and a copy and a fade together stay under 20 ms at the worst sample.
+
+Results (load average 11 to 16 throughout, so the times are a ceiling):
+
+- Check 1 held: no run stopped, so every fade (5 at 260, 10 at 130, 5 at 260 on the large table,
+  and 5 in the run that also times a copy) saved the same text both ways, and each log matches
+  the log of the entry above line for line apart from the times. The comparison does see a
+  difference: run on the logs of 130 and 260 it reports 82 lines.
+- Check 2 held: `--library` without `--only-new` is refused before the run.
+- `Personal::faded` took 4.60 to 9.14 ms at the median and 11.89 ms at the worst of all samples,
+  over dictionaries of 38,163 to 81,377 lines, against 172 to 432 ms for the save, halve and load
+  of the tool. On the large table: 7.17 ms at the median, 11.54 ms at the worst.
+- A copy of the dictionary at a fade took 0.27 ms at the median and 0.47 ms at the worst, so a
+  fade while a run holds the snapshot stays under 12.4 ms.
+
+Predictions: same counts at every fade, held. The fade was predicted at 15 to 60 ms and took 4.60
+to 11.89 ms; the copy was predicted at 2 to 8 ms and took 0.27 to 0.47 ms. Both missed low: most
+of the old time was writing, sorting and reading text, and a count map of fixed-size keys copies
+as one block.
+
+Conclusion: the library's fade gives the same dictionary as the measured one and stays under the
+20 ms of gate (c) at the largest dictionary of this chat set, also with a run holding the
+snapshot, on a loaded machine. No fade that changes lines in place is needed. The chat set is
+deleted after the series.
