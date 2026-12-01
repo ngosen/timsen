@@ -1,0 +1,397 @@
+//! `completion_eval --learned order-… --fade CAP`: the text scored with two dictionaries that
+//! learn it run by run, one of them faded whenever it weighs more than CAP.
+//!
+//! A fade is done with the public API: the dictionary is saved, its text halved (`fade.rs`) and
+//! loaded again. Each run is scored with both dictionaries before either learns it, and the scores
+//! are kept per stretch of text between two fades, so a stretch is compared on the same words.
+
+use std::error::Error;
+use std::time::{Duration, Instant};
+
+use timsen::{FIX_MARGIN, Personal, RAW_CONFIDENCE, Run, Table, ToneStyle, Typing};
+
+use super::fade::{self, Size};
+use super::{EVERY, Keys, Learner, Learns, Seen, Text, percentile};
+
+/// Times one fade is repeated to time it.
+const SAMPLES: usize = 30;
+/// Times each invented word is learned: over the count the box asks for.
+const PROBE_TIMES: usize = 5;
+/// Invented words and their plain forms: ten shaped like a syllable, ten in ASCII with a vowel.
+const PROBES: [(&str, &str); 20] = [
+    ("ghoẹp", "ghoep"),
+    ("khuỵc", "khuyc"),
+    ("ngoẻm", "ngoem"),
+    ("phoẵng", "phoang"),
+    ("xoỉm", "xoim"),
+    ("nghuệp", "nghuep"),
+    ("thoẫm", "thoam"),
+    ("gioẻng", "gioeng"),
+    ("truỗm", "truom"),
+    ("choạnh", "choanh"),
+    ("zorvek", "zorvek"),
+    ("blixtam", "blixtam"),
+    ("quazzle", "quazzle"),
+    ("tirnok", "tirnok"),
+    ("vexlum", "vexlum"),
+    ("drupiq", "drupiq"),
+    ("mobrix", "mobrix"),
+    ("fyzeta", "fyzeta"),
+    ("jolkup", "jolkup"),
+    ("wembru", "wembru"),
+];
+
+pub struct Options {
+    pub cap: u64,
+    /// The weight the dictionary grows to before fading starts: a dictionary that was there
+    /// before fading was.
+    pub from: u64,
+    /// Learn the invented words first and follow them through the fades.
+    pub probe: bool,
+}
+
+/// What a stretch of the text scored with one dictionary.
+#[derive(Default)]
+struct Score {
+    /// The table box and the box with the learned counts.
+    keys: [Keys; 2],
+    /// Words restoring gives the right marks.
+    restored: usize,
+    /// Words right as typed, without marks, that nothing knows.
+    unknown: usize,
+}
+
+impl Score {
+    fn add(&mut self, other: &Score) {
+        for (k, o) in self.keys.iter_mut().zip(&other.keys) {
+            k.words += o.words;
+            k.base += o.base;
+            k.tab += o.tab;
+            k.digits += o.digits;
+        }
+        self.restored += other.restored;
+        self.unknown += other.unknown;
+    }
+
+    fn words(&self) -> usize {
+        self.keys[0].words
+    }
+
+    fn share(&self, n: usize) -> f64 {
+        100.0 * n as f64 / self.words().max(1) as f64
+    }
+
+    /// Keys picking the first word of box `b` saves, in percent.
+    fn tab(&self, b: usize) -> f64 {
+        let base = self.keys[0].base.max(1);
+        100.0 * (base - self.keys[b].tab) as f64 / base as f64
+    }
+
+    fn line(&self) -> String {
+        format!(
+            "marks right {:.3}%, unknown plain {:.3}%, A {:.3}%, B {:.3}%",
+            self.share(self.restored),
+            self.share(self.unknown),
+            self.tab(0),
+            self.tab(1)
+        )
+    }
+}
+
+/// A dictionary learning the text, and what the text scored with it.
+struct Side<'t> {
+    personal: Personal<'t>,
+    learner: Learner<'t>,
+    seen: Seen,
+    /// One score per stretch of the text between two fades.
+    scores: Vec<Score>,
+    /// The least and the most the learned counts weighed against the table's.
+    weights: (f64, f64),
+}
+
+impl<'t> Side<'t> {
+    fn new(table: &'t Table, learns: Learns) -> Side<'t> {
+        Side {
+            personal: Personal::new(table),
+            learner: Learner::new(table, learns),
+            seen: Seen::default(),
+            scores: vec![Score::default()],
+            weights: (f64::INFINITY, 0.0),
+        }
+    }
+
+    /// Scores a run, then learns it. Gives the words learned.
+    fn read(&mut self, text: &Text, plain: &[String], truth: &[String]) -> usize {
+        let score = self.scores.last_mut().expect("a stretch is open");
+        let personal = &self.personal;
+        text.type_run(
+            Some(personal),
+            plain,
+            truth,
+            &mut score.keys,
+            &mut self.seen,
+        );
+        let words: Vec<&str> = plain.iter().map(String::as_str).collect();
+        let restored = personal.restore(&words, ToneStyle::New);
+        score.restored += truth.iter().zip(&restored).filter(|(w, g)| w == g).count();
+        let run =
+            Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).fixing(Some(FIX_MARGIN));
+        let right = plain.iter().zip(truth).filter(|(p, w)| p == w);
+        score.unknown += right.filter(|(_, w)| run.may_fix(w)).count();
+        drop(run);
+        let before = self.learner.learned;
+        self.learner.learn(&mut self.personal, plain, truth);
+        let weight = self.personal.weight();
+        self.weights = (self.weights.0.min(weight), self.weights.1.max(weight));
+        self.learner.learned - before
+    }
+
+    fn total(&self, from: usize) -> Score {
+        let mut total = Score::default();
+        for score in &self.scores[from.min(self.scores.len())..] {
+            total.add(score);
+        }
+        total
+    }
+}
+
+struct Event {
+    run: usize,
+    read: usize,
+    before: Size,
+    after: Size,
+    halvings: usize,
+    times: Vec<Duration>,
+}
+
+struct Fader {
+    cap: u64,
+    from: u64,
+    armed: bool,
+    /// At least what the dictionary weighs: every word learned is counted, taken or not.
+    weight: u64,
+    events: Vec<Event>,
+}
+
+fn saved(personal: &Personal) -> Result<String, Box<dyn Error>> {
+    let mut text = Vec::new();
+    personal.save(&mut text)?;
+    Ok(String::from_utf8(text)?)
+}
+
+impl Fader {
+    fn due(&self) -> bool {
+        self.weight > self.cap && (self.armed || self.weight >= self.from)
+    }
+
+    /// Fades `personal` if it weighs more than the cap. `at` is the run and the words read.
+    fn step<'t>(
+        &mut self,
+        table: &'t Table,
+        personal: &mut Personal<'t>,
+        at: (usize, usize),
+    ) -> Result<bool, Box<dyn Error>> {
+        if !self.due() {
+            return Ok(false);
+        }
+        let before = fade::size(&saved(personal)?)?;
+        self.weight = before.weight;
+        if !self.due() {
+            return Ok(false);
+        }
+        self.armed = true;
+        let mut times = Vec::with_capacity(SAMPLES);
+        let mut last = None;
+        for _ in 0..SAMPLES {
+            let t = Instant::now();
+            let (text, halvings) = fade::fade(saved(personal)?, self.cap)?;
+            let faded = Personal::load(table, text.as_bytes())?;
+            times.push(t.elapsed());
+            last = Some((text, halvings, faded));
+        }
+        let (text, halvings, faded) = last.expect("a fade is timed at least once");
+        let after = fade::size(&text)?;
+        *personal = faded;
+        self.weight = after.weight;
+        self.events.push(Event {
+            run: at.0,
+            read: at.1,
+            before,
+            after,
+            halvings,
+            times,
+        });
+        Ok(true)
+    }
+}
+
+/// Of the invented words: those the box lists, those nothing knows, those known only by learning.
+fn probes(text: &Text, personal: &Personal) -> [usize; 3] {
+    let run = Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).fixing(Some(FIX_MARGIN));
+    let mut counts = [0; 3];
+    for (word, plain) in PROBES {
+        let start = &plain[..plain.len() - 1];
+        let listed =
+            text.completer
+                .complete_learned(personal, &[], start, start, EVERY, ToneStyle::New);
+        counts[0] += usize::from(listed.iter().any(|w| w == word));
+        counts[1] += usize::from(run.may_fix(word));
+        counts[2] += usize::from(run.learned_only(word));
+    }
+    counts
+}
+
+/// Prints where the invented words stand, in `personal` and in what loading its file gives.
+fn print_probes(text: &Text, personal: &Personal, when: &str) -> Result<(), Box<dyn Error>> {
+    let loaded = Personal::load(text.table, saved(personal)?.as_bytes())?;
+    let (now, again) = (probes(text, personal), probes(text, &loaded));
+    println!(
+        "invented words {when}: the box lists {}, nothing knows {}, known only by learning {} of \
+         {}; after saving and loading {}, {}, {}",
+        now[0],
+        now[1],
+        now[2],
+        PROBES.len(),
+        again[0],
+        again[1],
+        again[2]
+    );
+    Ok(())
+}
+
+/// Teaches both dictionaries the invented words, which must be new to the table and the text.
+fn teach_probes(
+    text: &Text,
+    truth: &[Vec<String>],
+    sides: [&mut Personal; 2],
+) -> Result<u64, Box<dyn Error>> {
+    let known = PROBES.len() - probes(text, &*sides[0])[1];
+    let in_text = PROBES
+        .iter()
+        .filter(|(word, _)| truth.iter().flatten().any(|w| w.to_lowercase() == *word))
+        .count();
+    if known > 0 || in_text > 0 {
+        return Err(format!(
+            "{known} invented words are known to the table and {in_text} are in the text"
+        )
+        .into());
+    }
+    for personal in sides {
+        for (word, _) in PROBES {
+            for _ in 0..PROBE_TIMES {
+                personal.learn(&[Some(word)]);
+            }
+        }
+    }
+    Ok((PROBES.len() * PROBE_TIMES) as u64)
+}
+
+pub fn run(
+    text: &Text,
+    runs: &[Vec<String>],
+    truth: &[Vec<String>],
+    learns: Learns,
+    options: &Options,
+) -> Result<(), Box<dyn Error>> {
+    let table = text.table;
+    let (mut whole, mut faded) = (Side::new(table, learns), Side::new(table, learns));
+    let mut fader = Fader {
+        cap: options.cap,
+        from: options.from,
+        armed: false,
+        weight: 0,
+        events: Vec::new(),
+    };
+    if options.probe {
+        fader.weight += teach_probes(text, truth, [&mut whole.personal, &mut faded.personal])?;
+        print_probes(text, &faded.personal, "once learned")?;
+    }
+    let mut read = 0;
+    for (k, (plain, truth)) in runs.iter().zip(truth).enumerate() {
+        whole.read(text, plain, truth);
+        fader.weight += faded.read(text, plain, truth) as u64;
+        read += plain.len();
+        if fader.step(table, &mut faded.personal, (k, read))? {
+            whole.scores.push(Score::default());
+            faded.scores.push(Score::default());
+            if options.probe {
+                let when = format!("after fade {}", fader.events.len());
+                print_probes(text, &faded.personal, &when)?;
+            }
+        }
+    }
+    report(&whole, &faded, &fader)
+}
+
+fn report(whole: &Side, faded: &Side, fader: &Fader) -> Result<(), Box<dyn Error>> {
+    println!(
+        "cap {}, fading from weight {}: faded {} times",
+        fader.cap,
+        fader.from,
+        fader.events.len()
+    );
+    let mut times = Vec::new();
+    for (i, e) in fader.events.iter().enumerate() {
+        let mut sorted = e.times.clone();
+        sorted.sort();
+        println!(
+            "fade {} after run {} ({} words read): weight {} to {}, lines {} to {}, words {} to \
+             {}, halved {} times; p50 {:.2} ms, max {:.2} ms",
+            i + 1,
+            e.run + 1,
+            e.read,
+            e.before.weight,
+            e.after.weight,
+            e.before.lines,
+            e.after.lines,
+            e.before.words,
+            e.after.words,
+            e.halvings,
+            percentile(&sorted, 0.5),
+            percentile(&sorted, 1.0)
+        );
+        times.extend(sorted);
+    }
+    for (i, (w, f)) in whole.scores.iter().zip(&faded.scores).enumerate() {
+        println!("stretch {i}, {} words", w.words());
+        println!("  not faded: {}", w.line());
+        println!("  faded:     {}", f.line());
+    }
+    compare("the whole text", &whole.total(0), &faded.total(0));
+    compare("after the first fade", &whole.total(1), &faded.total(1));
+    let kept = fade::size(&saved(&whole.personal)?)?;
+    println!(
+        "learned {} words not faded and {} faded, of {} read; the dictionary not faded weighs {} \
+         in its file",
+        whole.learner.learned, faded.learner.learned, whole.learner.read, kept.weight
+    );
+    println!(
+        "weight of a learned count against the table's: {} to {} not faded, {} to {} faded",
+        whole.weights.0, whole.weights.1, faded.weights.0, faded.weights.1
+    );
+    if !times.is_empty() {
+        times.sort();
+        println!(
+            "one fade, saved, halved and loaded ({} samples): p50 {:.2} ms, p95 {:.2} ms, p99 \
+             {:.2} ms, max {:.2} ms",
+            times.len(),
+            percentile(&times, 0.5),
+            percentile(&times, 0.95),
+            percentile(&times, 0.99),
+            percentile(&times, 1.0)
+        );
+    }
+    Ok(())
+}
+
+fn compare(name: &str, whole: &Score, faded: &Score) {
+    println!("{name}, {} words", whole.words());
+    println!("  not faded: {}", whole.line());
+    println!("  faded:     {}", faded.line());
+    println!(
+        "  faded against not faded, in points: marks right {:+.3}, unknown plain {:+.3}, B {:+.3}",
+        faded.share(faded.restored) - whole.share(whole.restored),
+        faded.share(faded.unknown) - whole.share(whole.unknown),
+        faded.tab(1) - whole.tab(1)
+    );
+}
