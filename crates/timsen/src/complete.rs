@@ -99,7 +99,7 @@ impl Completer {
         }
         let (count, x) = table
             .trigram_next(v, w)
-            .filter(|&x| !self.plain[x as usize].is_empty())
+            .filter(|&x| self.plain.get(x as usize).is_some_and(|p| !p.is_empty()))
             .map(|x| (table.trigram(v, w, x), x))
             .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?;
         Some((table.word(x).to_string(), (count / seen).min(1.0)))

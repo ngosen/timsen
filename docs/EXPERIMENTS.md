@@ -5376,13 +5376,16 @@ shows and its first word is the word wanted:
 | chat | 0.9 | 0.00 | +0.10 | 0.00 | 74.9% of 785 | 328 |
 
 B's Tab alone is today's on every row. The slot the phrase takes, read from B with no phrase
-ever picked, costs 0.54, 0.43 and 0.39 points at SHARE 0.5 and 0.16, 0.14 and 0.12 at 0.9. Looking
-the second word up takes 0.006 ms at p50 and 0.16 ms at p99, one run per set, not compared with
-anything.
+ever picked, costs 0.54, 0.43 and 0.39 points at SHARE 0.5 and 0.16, 0.14 and 0.12 at 0.9. The
+table gives A at 0.5 and 0.7 too, which the setup did not ask for. The time the lookup takes was
+not predicted, so it is not reported.
 
-Against the gate: no placement passes on any set. The most a phrase gains is 1.08 points, on
-`forum-5` at 0.5, where the second word is right 76.7% of the time; where it is right 85% of the
-time or more the gain is under 0.9 points. On chat a phrase gains nothing at any SHARE.
+Against the gate: no placement passes on any set. B gains at most 1.08 points, on `forum-5` at
+0.5, where the second word is right 76.7% of the time; where it is right 85% of the time or more
+B gains under 0.9 points. A at 0.9, the SHARE it was to be judged at, gains 0.46, 0.55 and 0.10
+points for Tab alone; its most at any SHARE is 1.27, on `forum-5` at 0.5, and 1.15 at 0.7 where
+the second word is right 86.3% of the time. On chat B gains nothing at any SHARE and A at most
+0.10.
 
 Against the prediction:
 

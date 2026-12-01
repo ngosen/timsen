@@ -247,7 +247,6 @@ struct Phrases {
     /// Keys of the typist using Tab and digits in box B when no phrase is ever picked: what the
     /// slot the phrase takes costs.
     second_alone: usize,
-    times: Vec<Duration>,
 }
 
 impl Text<'_> {
@@ -309,12 +308,10 @@ impl Text<'_> {
                 if offered.contains(want) {
                     today.1 = today.1.min(cost);
                 }
-                let t = Instant::now();
                 let next = offered
                     .first()
                     .and_then(|w| self.completer.follower(self.table, &context, w))
                     .filter(|&(_, s)| s >= share);
-                phrases.times.push(t.elapsed());
                 phrases.glances += 1;
                 let Some((next, _)) = next else {
                     for b in [SECOND, FIRST] {
@@ -419,12 +416,6 @@ fn phrases_main(text: &Text, share: f64, runs: &[Vec<String>], truth: &[Vec<Stri
     println!(
         "B with no phrase picked: Tab or digit saves {:.2}%",
         saved(phrases.second_alone)
-    );
-    phrases.times.sort();
-    println!(
-        "looking up the second word: p50 {:.3} ms, p99 {:.3} ms",
-        percentile(&phrases.times, 0.50),
-        percentile(&phrases.times, 0.99)
     );
 }
 
