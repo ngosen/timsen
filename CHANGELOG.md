@@ -24,6 +24,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   `khỏe`). On the small table, picking the first with one key saves 22.91% to 24.96% of keys on
   forum text and 13.36% on chat, against typing without marks plus Ngó Sen's chat codes; p99
   1.3 ms per call (`completion_eval`).
+- `Run::learned_only` says whether the personal dictionary learned a word the table lacks, by
+  the counts the run started with, so an input method can go on counting a word typed without
+  marks once it has learned it.
 - `Completer::complete_learned` offers words from the table and a personal dictionary together:
   learned word pairs reorder the box, and a learned word the table lacks is offered once learned
   `MIN_LEARNED_COUNT` (3) times, by its own counts. On one user's chat, picking the first with one
