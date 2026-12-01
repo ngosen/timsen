@@ -5722,3 +5722,62 @@ halves more than once: at twice the cap one halving can be enough, and was at 25
 50,000, where a second fade followed 976 words later. `fade.rs` now leaves a one-word line for
 the start of a run out of the weight, as it does the end, and refuses counts that overflow;
 neither occurs in a dictionary the tool taught, so the numbers above stand.
+
+## 2026-12-01 · Does fading only the words the table lacks cost less?
+
+The entry above halved every count and lost 0.5 to 1.8 points of marks right. A slip that a
+user leaves alone is a word the table lacks (`gemibi` for `gemini`); so are the names, English
+words and teen code a user means. The words the table knows, and the pairs and triples made
+only of them, are what restoring uses most. This entry fades only the first kind and keeps the
+rest whole.
+
+Setup: as the entry above, with the same chat set rebuilt again (same counts and the same
+`chat.runs` and `chat.truth` bytes), and `completion_eval ... --fade CAP --only-new`:
+
+- a word is new when the table lacks it in that spelling, which is what `Run::learned_only`
+  answers for a learned word. Lines that fade are those holding a new word, pairs and triples
+  too, so a new word whose own count comes to nothing is forgotten with every line it is in;
+  learning never writes a pair counting more than either of its words, so the halving that takes
+  the word takes those lines. Every other line is written back unchanged;
+- the weight is the sum of the counts of the one-word lines of new words, and CAP applies to it;
+- the tool prints, at each fade, the lines left alone before and after, which must be equal, and
+  at the end the weight of the unfaded dictionary in new words.
+
+The gates are those of the entry above, on the text after the first fade: (a) marks right falls
+by at most 0.1 points, (a2) B by at most 0.3, (a3) unknown plain rises by at most 0.1. A fade
+here rebuilds the whole dictionary from its saved text, so its time follows the size of the
+dictionary, not CAP, and says nothing about a fade that changes only the lines of new words: it
+is reported, and the time gate is left to the library change, which cannot rebuild the whole
+dictionary this way.
+
+Caps: one eighth, one quarter and one half of the new-word weight of the unfaded dictionary at
+the end of the set, rounded to two significant digits, read from a run with a cap that never
+fades and written below before any faded run. The `--from` cases start at twice and four times
+the smallest of them, and the probe runs at the smallest.
+
+Checks, before any gate is read:
+
+1. a cap of 1,000,000,000 with `--only-new` gives the unfaded numbers of the entry above for
+   both dictionaries: marks right 86.621%, unknown plain 0.978%, A 13.627%, B 15.971%, 94,283
+   words learned;
+2. at every fade the lines left alone are the same number before and after;
+3. control: a cap of 10 raises unknown plain by at least 0.1 points after the first fade, so
+   (a3) sees the fading. Marks right and B were shown to see fading in the entry above; if a cap
+   of 10 does not move them here, forgetting the new words does not touch them, which is an
+   answer and not a broken gate;
+4. the probe: all 20 invented words listed by the box before the first fade, none after it, all
+   unknown again after the third, the same after saving and loading.
+
+Predictions, written before any run with `--only-new`:
+
+- (a) marks right falls by 0.02 to 0.15 points at an eighth, 0.01 to 0.08 at a quarter, under
+  0.05 at a half;
+- (a2) B falls by 0.02 to 0.15 points at an eighth, under 0.10 at a quarter and a half: B gained
+  0.11 points from counting words without marks the table lacks (`order-meant` against
+  `order-marked`), which bounds what forgetting them can take, besides new words with marks;
+- (a3) unknown plain rises by 0.05 to 0.20 points at an eighth, 0.02 to 0.10 at a quarter,
+  under 0.05 at a half;
+- so a quarter and a half pass all three, and an eighth fails (a3);
+- the cap of 10 raises unknown plain by 0.2 to 0.5 points and moves marks right by under 0.2;
+- the new-word weight at the end is 2,000 to 6,000 of the 94,283;
+- a fade takes 30 to 130 ms at the worst of 30, growing with the dictionary.
