@@ -1,7 +1,8 @@
 //! Word completion: the words a typist most likely means from the first letters of a word.
 
 use crate::table::{BOS, EOS, UNK};
-use crate::{Counts, Table, ToneStyle, tone};
+use crate::typing::needed;
+use crate::{Counts, RAW_CONFIDENCE, Table, ToneStyle, tone};
 
 /// A word that is not a syllable is offered only if the table saw it this often.
 pub const MIN_FOREIGN_COUNT: f64 = 500.0;
@@ -171,12 +172,41 @@ impl Completer {
         (all > 0.0).then(|| raw / all)
     }
 
+    /// Whether the keys pressed so far for a word should show after this key instead of what the
+    /// input method composed of them, given whether they show now: [`shows_keys_at`] with
+    /// [`Completer::raw_share`]. Where the two are the same, what shows stays.
+    pub fn shows_keys(
+        &self,
+        table: &Table,
+        context: &[&str],
+        typed: &str,
+        keys: &str,
+        showing: bool,
+    ) -> bool {
+        if typed == keys {
+            return showing;
+        }
+        shows_keys_at(self.raw_share(table, context, typed, keys), keys, showing)
+    }
+
     /// Offered ids whose unmarked form starts with `prefix`.
     fn starting_with(&self, prefix: &str) -> &[u32] {
         let plain = |id: &u32| &*self.plain[*id as usize];
         let lo = self.by_plain.partition_point(|id| plain(id) < prefix);
         let len = self.by_plain[lo..].partition_point(|id| plain(id).starts_with(prefix));
         &self.by_plain[lo..lo + len]
+    }
+}
+
+/// Whether the keys should show, from the share [`Completer::raw_share`] gives them. They show once
+/// the share reaches [`RAW_CONFIDENCE`] ([`crate::SENSITIVE_CONFIDENCE`] for a crude word), and
+/// stay until the composed side has that confidence. Holding them keeps a word from switching
+/// back and forth while its share hovers near the threshold. With no share, what shows stays.
+pub fn shows_keys_at(share: Option<f64>, keys: &str, showing: bool) -> bool {
+    match share {
+        None => showing,
+        Some(share) if showing => share > 1.0 - RAW_CONFIDENCE,
+        Some(share) => share >= needed(keys, RAW_CONFIDENCE),
     }
 }
 

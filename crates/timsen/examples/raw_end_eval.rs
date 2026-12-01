@@ -13,8 +13,10 @@
 //!   composed side wins with 0.99 (a share of 0.01 or less);
 //! - hold (H2): as sticky, but once the keys show at a key they stay until the word ends.
 //!
-//! A crude word needs `SENSITIVE_CONFIDENCE` to be shown, either way and under each policy. "today"
-//! is checked against `Run` itself, word for word after every push.
+//! A crude word needs `SENSITIVE_CONFIDENCE` to be shown, either way and under each policy. Every
+//! policy but share is checked against `Run` itself, word for word after every push: sticky,
+//! hysteresis and hold with `Run::keeping_shown`, and a word whose last key showed the keys pushed
+//! with `Run::push_either_keys`. Hysteresis calls `Completer::shows_keys` at each key.
 
 use std::collections::HashMap;
 
@@ -154,7 +156,9 @@ fn key_steps(
                     Policy::Today => false,
                     Policy::Hold if keeping => true,
                     // Composed wins with the same confidence: the share is 1 - 0.99 or less.
-                    Policy::Hysteresis if keeping => share().is_none_or(|s| s > 1.0 - THRESHOLD),
+                    Policy::Hysteresis => {
+                        completer.shows_keys(table, context, shown, &pressed, keeping)
+                    }
                     _ => share().is_some_and(|s| s >= needed(&pressed)),
                 };
             if differ {
@@ -199,7 +203,8 @@ fn simulate(
 ) {
     let mut typing = Typing::new(table);
     let mut words: Vec<Word> = Vec::new();
-    let mut real = check.then(|| Run::new(Typing::new(table), THRESHOLD));
+    let keeping = matches!(policy, Policy::Sticky | Policy::Hysteresis | Policy::Hold);
+    let mut real = check.then(|| Run::new(Typing::new(table), THRESHOLD).keeping_shown(keeping));
     let display = |words: &[Word], k: usize| {
         let r: &Reading = &run[k];
         if words[k].raw {
@@ -265,12 +270,20 @@ fn simulate(
         }
         words.push(w);
         if let Some(real) = real.as_mut() {
-            real.push_either(&r.interpreted, &r.raw);
+            if policy != Policy::Today && last_raw {
+                real.push_either_keys(&r.interpreted, &r.raw);
+            } else {
+                real.push_either(&r.interpreted, &r.raw);
+            }
             if let Some(c) = real.change(false, Reach::Run, ToneStyle::New) {
                 assert!(real.apply(&c));
             }
             let mine: Vec<String> = (0..=n).map(|k| display(&words, k)).collect();
-            assert_eq!(real.shown(), mine.as_slice(), "today against Run, word {n}");
+            assert_eq!(
+                real.shown(),
+                mine.as_slice(),
+                "{policy:?} against Run, word {n}"
+            );
         }
     }
     // The run ends: the words still in the window are decided once more.
@@ -285,7 +298,11 @@ fn simulate(
             assert!(real.apply(&c));
         }
         let mine: Vec<String> = (0..n).map(|k| display(&words, k)).collect();
-        assert_eq!(real.shown(), mine.as_slice(), "today against Run, run end");
+        assert_eq!(
+            real.shown(),
+            mine.as_slice(),
+            "{policy:?} against Run, run end"
+        );
     }
     for (r, w) in run.iter().zip(&words) {
         let keys: Vec<char> = r.raw.chars().collect();
@@ -363,7 +380,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 run,
                 &table,
                 &completer,
-                policy == Policy::Today,
+                policy != Policy::Share,
                 &mut t,
             );
         }
@@ -404,7 +421,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  Vietnamese wrong at the end: {top}");
     }
     println!(
-        "today matched Run after every push in all {} runs",
+        "all but share matched Run after every push in all {} runs",
         runs.len()
     );
     Ok(())

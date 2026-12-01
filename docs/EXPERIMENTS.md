@@ -5039,3 +5039,49 @@ Against the prediction:
 Conclusion: H keeps all the English shown early and brings the words switching more than once to
 today's level (5, 13, 4 against today's 5, 110, 1), with no Vietnamese word added. H2 removes the
 last 15 words switching while typed but gains nothing else.
+
+## 2026-12-01 · Hysteresis in the crate, checked against the simulation
+
+Question: does the crate's version of H ("Keeping the keys shown once they show") give the
+simulation's results, and what does the `Completer` cost an input method that builds it for the
+per-key decision?
+
+The crate now has `Completer::shows_keys` and `shows_keys_at` for the per-key step (with
+`RAW_CONFIDENCE`, 0.99, and the crude-word floor inside), `Run::push_either_keys` for a word that
+ends with its keys shown, and `Run::keeping_shown` for the later decisions. One rule differs from
+the simulation: a word on its keys goes back to the composed reading when that ranks first with
+0.99, also as the only spelling (the table does not know the keys as a word); the simulation used
+`Choices::takes_raw`, which needs a second spelling. `examples/raw_end_eval.rs` now calls the crate
+for H and checks A, H and H2 (and today and the per-key rule) against `Run`, the crate's code, after
+every push.
+
+Checks: every policy but B matches `Run` after every push on all three texts.
+
+Prediction, before running:
+
+- H on each text within 3 words of "Keeping the keys shown once they show" on every row, and
+  changes per 1,000 words within 0.2; A and H2 the same.
+- `Completer::new` on the small v3 table: 50 to 300 ms and 5 to 30 MB held; on the large v3 table
+  four times that.
+
+Result of that first run: every policy but B matched `Run` after every push on all three texts,
+but the prediction missed. H switched more than once 6, 24 and 8 words (5, 13, 4 before), A 43, 107
+and 13 (42, 98, 13). The cause is the one rule that differed: an English word the table does not
+know, such as `nassau`, `missouri` or `hassan`, goes back to its composed reading (`nasau`), the
+only spelling there is, and then to the keys again. The old rule keeps the keys there, which is
+right. It did take `chíp` on `wiki` back to its composed reading (0 Vietnamese words wrong at the
+end instead of 1), but that one word does not pay for the rest.
+
+The crate now uses `Choices::takes_raw` for that rule too, as the simulation did. Prediction for
+the second run, before running: every row of A, H and H2 equal to "Keeping the keys shown once they
+show", and every policy but B matching `Run` after every push.
+
+Result of the second run: every row of A, H and H2 on all three texts equals "Keeping the keys
+shown once they show" (H: switching more than once 5, 13 and 4; English right at the end 1,439,
+6,319 and 924; 318, 1,495 and 311 shown early), and every policy but B matched `Run` after every
+push. As predicted.
+
+`Completer::new` (counted with a global allocator that saw a 20 MB test allocation as 20.0 MB):
+0.87 MB held and 31 to 40 ms on both the small and the large v3 table, which share one vocabulary.
+Missed: far less memory than the 5 to 30 MB predicted, and no growth with the larger table, since
+the index holds the vocabulary only.

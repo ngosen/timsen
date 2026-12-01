@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- Showing an English word's keys while it is typed: `Completer::shows_keys` (and `shows_keys_at`)
+  decide after each key, holding the keys once shown until the composed word wins with
+  `RAW_CONFIDENCE`. `Run::push_either_keys` ends a word on its keys, and `Run::keeping_shown`
+  keeps the reading the field shows in later decisions. Without them nothing changes.
 - `Table::load_extras` reads an extras file beside the table (`research.extras`): a capital typed
   mid-sentence counts as evidence for a name, and a run takes the marks of a listed saying or verse
   line once four of its words match. `Typing::mid_sentence` says a run goes on a sentence already
