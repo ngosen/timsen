@@ -1,7 +1,7 @@
 //! Word completion on the fixture table.
 
 use proptest::prelude::*;
-use timsen::{Completer, Table, ToneStyle};
+use timsen::{Completer, RAW_CONFIDENCE, SENSITIVE_CONFIDENCE, Table, ToneStyle, shows_keys_at};
 
 fn table() -> Table {
     Table::open(concat!(
@@ -81,6 +81,40 @@ fn the_raw_share_counts_words_on_each_side() {
     assert_eq!(c.raw_share(&t, &["bàn", "phím"], "gõ", "gox"), Some(0.0));
     assert_eq!(c.raw_share(&t, &[], "", "gox"), None);
     assert_eq!(c.raw_share(&t, &[], "xyzq", "xyzq"), None);
+}
+
+#[test]
+fn the_keys_show_at_the_raw_confidence_and_stay_until_the_composed_side_wins() {
+    assert!(!shows_keys_at(Some(0.98), "tes", false));
+    assert!(shows_keys_at(Some(RAW_CONFIDENCE), "tes", false));
+    assert!(!shows_keys_at(None, "tes", false));
+    // Once shown, the keys stay until the composed side has the same confidence.
+    assert!(shows_keys_at(Some(0.5), "tes", true));
+    assert!(shows_keys_at(Some(0.02), "tes", true));
+    assert!(!shows_keys_at(Some(0.005), "tes", true));
+    assert!(shows_keys_at(None, "tes", true));
+}
+
+#[test]
+fn crude_keys_need_the_sensitive_confidence_to_show() {
+    assert!(!shows_keys_at(Some(0.999), "sex", false));
+    assert!(!shows_keys_at(Some(0.999), "Sex", false));
+    assert!(shows_keys_at(Some(SENSITIVE_CONFIDENCE), "sex", false));
+    assert!(shows_keys_at(Some(0.5), "sex", true));
+}
+
+#[test]
+fn the_shown_keys_follow_the_share_where_the_two_differ() {
+    let t = table();
+    let c = Completer::new(&t);
+    // Where the core shows the keys themselves, nothing is decided.
+    assert!(c.shows_keys(&t, &[], "ta", "ta", true));
+    assert!(!c.shows_keys(&t, &[], "ta", "ta", false));
+    // gõ wins the whole share after "bàn phím", so the keys go.
+    assert!(!c.shows_keys(&t, &["bàn", "phím"], "gõ", "gox", true));
+    // Neither side has a word: what shows stays.
+    assert!(c.shows_keys(&t, &[], "tét", "test", true));
+    assert!(!c.shows_keys(&t, &[], "tét", "test", false));
 }
 
 #[test]
