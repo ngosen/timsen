@@ -179,6 +179,9 @@ struct Fader {
     only_new: bool,
     samples: usize,
     library: bool,
+    /// With `library`, how long copying the dictionary took at each fade: `Dictionary::learn`
+    /// copies it first while a run holds the snapshot.
+    copies: Vec<Duration>,
     /// What the dictionary weighs: every word learned that counts adds one.
     weight: u64,
     events: Vec<Event>,
@@ -225,6 +228,12 @@ impl Fader {
                 let t = Instant::now();
                 faded = personal.faded(self.cap);
                 times.push(t.elapsed());
+            }
+            for _ in 0..self.samples {
+                let t = Instant::now();
+                let copy = personal.clone();
+                self.copies.push(t.elapsed());
+                drop(copy);
             }
             let faded = faded.ok_or("the library did not fade")?;
             if saved(&faded)? != saved(&loaded)? {
@@ -332,6 +341,7 @@ pub fn run(
         only_new: options.only_new,
         samples: options.samples,
         library: options.library,
+        copies: Vec::new(),
         weight: 0,
         events: Vec::new(),
     };
@@ -410,6 +420,19 @@ fn report(whole: &Side, faded: &Side, fader: &Fader) -> Result<(), Box<dyn Error
             percentile(&times, 0.95),
             percentile(&times, 0.99),
             percentile(&times, 1.0)
+        );
+    }
+    let mut copies = fader.copies.clone();
+    if !copies.is_empty() {
+        copies.sort();
+        println!(
+            "one copy of the dictionary at a fade, as learning makes while a run holds the snapshot \
+             ({} samples): p50 {:.2} ms, p95 {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+            copies.len(),
+            percentile(&copies, 0.5),
+            percentile(&copies, 0.95),
+            percentile(&copies, 0.99),
+            percentile(&copies, 1.0)
         );
     }
     Ok(())

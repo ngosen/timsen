@@ -5885,3 +5885,8 @@ Predictions:
   every n-gram again. The machine is loaded (load average 13 to 18 while writing this), so the
   figures are a ceiling.
 - If it is over 20 ms, the next step is a fade that changes only the lines of new words in place.
+
+Added before the copy is timed: `Dictionary::learn` copies the dictionary first while a run still
+holds the snapshot, so at a fade it takes a copy and a fade. A run at 260 on the small table with
+`--library` now also times `Personal::clone` at each fade. Prediction: a copy takes 2 to 8 ms at
+the largest dictionary, and a copy and a fade together stay under 20 ms at the worst sample.
