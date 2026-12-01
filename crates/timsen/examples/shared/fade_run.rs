@@ -330,28 +330,7 @@ fn report(whole: &Side, faded: &Side, fader: &Fader) -> Result<(), Box<dyn Error
         fader.from,
         fader.events.len()
     );
-    let mut times = Vec::new();
-    for (i, e) in fader.events.iter().enumerate() {
-        let mut sorted = e.times.clone();
-        sorted.sort();
-        println!(
-            "fade {} after run {} ({} words read): weight {} to {}, lines {} to {}, words {} to \
-             {}, halved {} times; p50 {:.2} ms, max {:.2} ms",
-            i + 1,
-            e.run + 1,
-            e.read,
-            e.before.weight,
-            e.after.weight,
-            e.before.lines,
-            e.after.lines,
-            e.before.words,
-            e.after.words,
-            e.halvings,
-            percentile(&sorted, 0.5),
-            percentile(&sorted, 1.0)
-        );
-        times.extend(sorted);
-    }
+    let mut times = print_fades(&fader.events);
     for (i, (w, f)) in whole.scores.iter().zip(&faded.scores).enumerate() {
         println!("stretch {i}, {} words", w.words());
         println!("  not faded: {}", w.line());
@@ -382,6 +361,33 @@ fn report(whole: &Side, faded: &Side, fader: &Fader) -> Result<(), Box<dyn Error
         );
     }
     Ok(())
+}
+
+/// Prints each fade. Gives the times of them all.
+fn print_fades(events: &[Event]) -> Vec<Duration> {
+    let mut times = Vec::new();
+    for (i, e) in events.iter().enumerate() {
+        let mut sorted = e.times.clone();
+        sorted.sort();
+        println!(
+            "fade {} after run {} ({} words read): weight {} to {}, lines {} to {}, words {} to \
+             {}, halved {} times; p50 {:.2} ms, max {:.2} ms",
+            i + 1,
+            e.run + 1,
+            e.read,
+            e.before.weight,
+            e.after.weight,
+            e.before.lines,
+            e.after.lines,
+            e.before.words,
+            e.after.words,
+            e.halvings,
+            percentile(&sorted, 0.5),
+            percentile(&sorted, 1.0)
+        );
+        times.extend(sorted);
+    }
+    times
 }
 
 fn compare(name: &str, whole: &Score, faded: &Score) {

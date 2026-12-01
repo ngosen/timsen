@@ -2,10 +2,10 @@
 //!
 //! usage: cargo run --release --example fade_count FILE [CAP ...]
 //! FILE is a file `Personal::save` wrote; it is read and never written. The weight is the count of
-//! learned words still counted: the counts of the one-word lines added up, run ends left out. For
-//! each CAP (12500, 25000 and 50000 when none is given) the counts are halved until the weight is
-//! CAP at most, and what is left is printed. Lines the table cannot take are not told apart here:
-//! fading leaves them alone, so a file that holds some loses a little less than printed.
+//! learned words still counted: the counts of the one-word lines added up, run boundaries left
+//! out. For each CAP (12500, 25000 and 50000 when none is given) the counts are halved until the
+//! weight is CAP at most, and what is left is printed. No table is read, so lines a table could
+//! not take are counted and halved like the rest.
 
 #[path = "shared/fade.rs"]
 mod fade;

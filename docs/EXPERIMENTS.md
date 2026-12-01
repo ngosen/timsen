@@ -5696,12 +5696,29 @@ three. The `--from` rows were predicted within 0.1 points of the same cap and ar
 on other stretches. The large table was predicted within a quarter of the small one on time,
 which held, and no prediction was made for its accuracy.
 
-Conclusion: the dictionary is still gaining at 94,000 words learned, so a cap under that takes
-away what restoring and the box were using, and a cap over it cannot be measured on this set and
-would not fade a slip within the years a user types it in. Halving every count spends most of
-its loss on pairs and triples of words the table knows, which were never the problem; the words
-to lose are the few learned by mistake, all of them words the table lacks. `Run::learned_only`
-and the `order-counted` way stay, as does `--fade` for whatever is tried next. Not measured: any
-fade that touches only some lines; a dictionary heavy enough for the weight of a count to fall
-under 3000; more than one user's text. The typist of the learned text types every mark, as in
-the entry above. The chat set was deleted after the series.
+Conclusion: no cap tried passes, so fading by halving every count at a cap is not built. On the
+same words, the dictionary that kept everything beats the one halved at 50,000 by half a point
+of marks right, and by more at each lower cap; no cap under the 94,000 words this set teaches
+was found that costs little. The invented words were forgotten at the third fade, 34,051 words
+read after they were learned at a cap of 12,500, which is about two caps of learning, so a cap
+that costs less also keeps a slip longer. `Run::learned_only` and the `order-counted` way stay,
+as does `--fade` for whatever is tried next.
+
+Two readings of these numbers are not measured. One is that the loss comes mostly from pairs
+and triples learned once, which a halving drops: the line counts above fit it, but no run kept
+those lines and faded the rest. The other is that a fade touching only words the table lacks
+would cost less, those being the words a slip adds; a slip that is itself a word of the table is
+not one of them. Also not measured: a dictionary heavy enough for the weight of a count to fall
+under 3000, and more than one user's text. The typist of the learned text types every mark, as
+in the entry above. The chat set was deleted after the series.
+
+Corrections after review, with no run repeated. The setup says `order-counted` needs three
+occurrences to learn a word again after it was forgotten. It can need fewer: a word typed more
+than three times in the run that taught it leaves a count of one or two behind, which is kept
+while the dictionary knows the word and counts again once it is forgotten. Ngó Sen keeps such a
+count for a session too, so the way of learning was left as it is; where it happens, unknown
+plain is understated for the faded dictionary. The setup also says the first fade with `--from`
+halves more than once: at twice the cap one halving can be enough, and was at 25,000 from
+50,000, where a second fade followed 976 words later. `fade.rs` now leaves a one-word line for
+the start of a run out of the weight, as it does the end, and refuses counts that overflow;
+neither occurs in a dictionary the tool taught, so the numbers above stand.

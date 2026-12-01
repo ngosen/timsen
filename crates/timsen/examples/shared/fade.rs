@@ -6,7 +6,7 @@
 pub struct Size {
     /// N-gram lines.
     pub lines: usize,
-    /// Lines of one word, run ends left out: the distinct words learned.
+    /// Lines of one word, run boundaries left out: the distinct words learned.
     pub words: usize,
     /// The counts of those lines added up: the learned words still counted.
     pub weight: u64,
@@ -28,9 +28,12 @@ pub fn size(text: &str) -> Result<Size, String> {
     for line in text.lines().skip(1) {
         let (n, count, words) = fields(line)?;
         size.lines += 1;
-        if n == "1" && words != "</s>" {
+        if n == "1" && words != "<s>" && words != "</s>" {
             size.words += 1;
-            size.weight += count;
+            size.weight = size
+                .weight
+                .checked_add(count)
+                .ok_or("the counts overflow")?;
         }
     }
     Ok(size)
@@ -70,8 +73,10 @@ mod tests {
 
     #[test]
     fn the_weight_counts_learned_words_and_not_run_ends() {
-        let size = size(TEXT).unwrap();
-        assert_eq!((size.lines, size.words, size.weight), (7, 3, 9));
+        let all = size(TEXT).unwrap();
+        assert_eq!((all.lines, all.words, all.weight), (7, 3, 9));
+        let start = size("timsen-personal 1\n1\t8\t<s>\n1\t4\ta\n").unwrap();
+        assert_eq!((start.words, start.weight), (1, 4));
     }
 
     #[test]
@@ -99,5 +104,7 @@ mod tests {
     fn a_line_that_is_no_n_gram_is_an_error() {
         assert!(size("timsen-personal 1\n1\tmany\ta\n").is_err());
         assert!(halve("timsen-personal 1\nnothing\n").is_err());
+        let huge = format!("timsen-personal 1\n1\t{}\ta\n1\t1\tb\n", u64::MAX);
+        assert!(size(&huge).is_err());
     }
 }
