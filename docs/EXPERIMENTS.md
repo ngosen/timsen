@@ -5104,3 +5104,99 @@ Prediction, before running: those words are rare in these texts, typed with thei
 Result: the narrower rule touches 0, 1 and 0 words (chat, synthetic, `wiki`), and every number of
 A, H and H2 is the same as before; every policy but B still matches `Run` after every push. As
 predicted. The count saw the one word on synthetic, so it can see them.
+
+## 2026-12-01 · Should the suggestion box use the learned words?
+
+Question: the word-suggestion box ("A word-suggestion box: does it save enough keys?") reads the
+table alone, while restoring also reads the personal dictionary. Chat is where the box saves the
+least and where the personal dictionary helps restoring the most. How many more keys does the box
+save on chat when its candidates and scores come from the table and the learned counts together?
+
+Setup: `completion_eval` as in that entry, same typist, codes and small version 2 table
+(`small-v3-nosubs`), on a chat set rebuilt in RAM from the same Messenger export (own messages,
+messages with links and repeated messages dropped, the latest 20,000 kept, oldest first) and
+deleted after the run. The script that built the set on 2026-11-30 is gone; this rebuild has
+18,554 sentences against 17,453 then, so its baseline is measured again and nothing here is
+compared with a number of that entry across sets.
+
+Three boxes, each with the same typist:
+
+- table: as the earlier entry, context restored by the table alone;
+- A: the context restored with the personal dictionary (what Ngó Sen shows today when Đoán dấu
+  learns), the box still from the table;
+- B: the same context, the box from the table and the learned counts: candidates are the words
+  seen after the context in the table or in the learned text, plus the most frequent other words
+  by the combined counts, scored as restoring scores a word after the two before it. A learned
+  word the table lacks is offered only once learned 3 times, and only if shaped like a syllable or
+  made of ASCII letters with a vowel, so one slip is not offered back.
+
+The dictionary learns in two ways: 5-fold over contiguous fifths of the runs (the other four
+fifths learned, as `personal_eval` does over lines), which is the box after long use; and in
+order, each run scored first and learned after, which is the first weeks. The wrong-pick cost of
+digits is left out of A and B (it needs one dictionary for the whole text).
+
+Checks that the instrument sees what it measures, before any scored run of A or B:
+
+- on `forum-3` and `forum-5` the table box gives 69,701 words and 22.91%, 47,913 words and
+  24.96%, as the earlier entry (done: both to the digit); on this chat rebuild it gives 13.32% for
+  Tab alone and 21.22% for Tab or digit (123,082 words, 496,734 keys);
+- B with an empty dictionary gives the table box's numbers to the key;
+- with a learned dictionary, the number of calls where B offers something else than A is counted
+  and must be above zero, as must the learned words B offered that the table lacks.
+
+Decision, fixed before the run: Ngó Sen's box reads the learned counts if B saves at least 1.0
+point more than A with Tab alone on chat, 5-fold, and B's p99 stays under 3 ms per call. Otherwise
+the crate keeps the table-only box and this entry is the record.
+
+Prediction, before scoring:
+
+- A against the table box: +0.1 to +0.4 points (a better context);
+- B against A, 5-fold: +1 to +3 points for Tab alone, +1 to +3 for Tab or digit;
+- B against A, in order: half of the 5-fold gain or less, since the dictionary starts empty;
+- B's p99 between 1.3 ms and 2.5 ms, as each prefix word costs one more lookup.
+
+Checks: the table box gives the same numbers after the change on all three sets. B with an empty
+dictionary gives the table box's keys to the key (430,548 and 391,351), and the two boxes differ
+in 0 of 262,311 calls.
+
+Result, `completion_eval ... --learned folds` and `--learned order`, keys saved on chat:
+
+| Box | Tab alone | Tab or digit |
+| --- | --- | --- |
+| table, context from the table | 13.32% | 21.22% |
+| A, 5-fold | 13.93% | 21.82% |
+| B, 5-fold | 17.16% | 25.76% |
+| A, in order | 13.87% | 21.75% |
+| B, in order | 17.08% | 25.57% |
+
+B against A: +3.23 points for Tab alone and +3.94 for Tab or digit, 5-fold; +3.21 and +3.82 in
+order. The boxes differ in 178,957 of the 262,311 calls 5-fold (148,514 in order); B makes 75,502
+offers of 116 words the table box never offers for the same start (52,253 offers of 112 words in
+order). B's p99 is 1.40 ms 5-fold and 1.37 ms in order (1.15 ms for the table box in the same
+run); the slowest call of a run was between 2.1 ms and 4.1 ms.
+
+In order, on the start of the set only: the first 300 runs (1,568 words) give +0.43 points for Tab
+alone, the first 1,000 (5,389 words) +1.11, the first fifth (4,804 runs, 25,367 words) +2.12, the
+whole set +3.21. Written before that run: a dictionary that learns as it goes gives under 2 points
+on the first 1,000 runs and more later; it did.
+
+The 116 words were read on the machine and are not listed here. Most are names of brands, products
+and services and English words; about a tenth look like slips typed three times or more.
+
+Against the prediction:
+
+- A against the table box: missed, +0.61 and +0.55 points for Tab alone, above the +0.1 to +0.4
+  predicted;
+- B against A, 5-fold: missed, just above the range for Tab alone (+3.23 against +1 to +3) and
+  above it for Tab or digit (+3.94);
+- B against A in order: missed. It is not half the 5-fold gain but all of it. A likely reason, not
+  checked beyond the starts above: most of the gain is there after 25,000 words, and a message
+  scored in order has the messages just before it learned, which a held-out fifth has not;
+- B's p99: as predicted.
+
+Conclusion: the box with the learned counts passes: +3.23 points for Tab alone against the 1.0
+asked, and a p99 under 3 ms. The crate gets `Completer::complete_learned`, and Ngó Sen's box can
+read the snapshot restoring already reads. `Personal` now also keeps, per word, the words learned
+after it: one id per distinct learned pair. Limits: one user's messages; the typist counts keys,
+not time; the wrong-pick cost of digits is not in A or B; and a slip typed three times is offered
+like any learned word, since learned counts do not fade. The chat set was deleted after the run.
