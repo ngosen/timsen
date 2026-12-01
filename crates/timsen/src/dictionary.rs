@@ -77,7 +77,7 @@ impl Dictionary {
     pub fn learn(&mut self, run: &[Option<&str>]) {
         Arc::make_mut(&mut self.current).learn_fading(run, self.fade);
         if let Some(disk) = &mut self.disk {
-            disk.learned(run);
+            disk.learned(run, self.fade);
         }
     }
 
@@ -175,6 +175,18 @@ mod tests {
         assert_eq!(d.snapshot().new_weight(), 1);
         drop(held);
         assert_eq!(guess(&mut d.typing(), &["ngo"]), ["ngó"]);
+    }
+
+    #[test]
+    fn a_run_holding_the_snapshot_still_knows_a_word_a_fade_forgot() {
+        let mut d = dictionary();
+        d.learn(&[Some("ngó"), Some("sen")]);
+        let held = d.typing();
+        d.set_fade(Some(0));
+        d.learn(&[Some("nhà")]);
+        assert_eq!(guess(&mut d.typing(), &["ngo", "sen"]), ["ngo", "sen"]);
+        let mut held = held;
+        assert_eq!(guess(&mut held, &["ngo", "sen"]), ["ngó", "sen"]);
     }
 
     #[test]

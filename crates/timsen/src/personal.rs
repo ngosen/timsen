@@ -181,14 +181,18 @@ impl<'t> Personal<'t> {
     /// takes for those words to weigh `cap` at most; `None` when they already do. Counts that reach
     /// 0 are dropped, so a word with none left is forgotten, and a slip left alone fades while the
     /// table's words, and the n-grams made only of them, keep every count. Lines kept for another
-    /// table stay as they are.
+    /// table are not halved; as on reloading the file, one comes back once forgotten spellings
+    /// leave room for its word, and may take the weight over `cap` until the next fade.
     pub fn faded(&self, cap: u64) -> Option<Personal<'t>> {
         if self.unk_uni <= cap {
             return None;
         }
         let weight = |by: u32| -> u64 {
             let new = self.uni.iter().filter(|&(&w, _)| !self.own(w));
-            new.map(|(_, &c)| c.checked_shr(by).unwrap_or(0)).sum()
+            // Saturating, as the counts are: a file may hold counts near the largest.
+            new.fold(0u64, |sum, (_, &c)| {
+                sum.saturating_add(c.checked_shr(by).unwrap_or(0))
+            })
         };
         let by = (1..u64::BITS)
             .find(|&by| weight(by) <= cap)
@@ -200,7 +204,6 @@ impl<'t> Personal<'t> {
     /// built by learning the counts that are left as loading a file does.
     fn halved(&self, by: u32) -> Personal<'t> {
         let mut p = Personal::empty(self.table.clone());
-        p.kept.clone_from(&self.kept);
         let mut renamed: HashMap<u32, u32> = HashMap::new();
         'ngrams: for (ids, n, c) in self.ngrams() {
             let ids = &ids[..n];
@@ -210,7 +213,8 @@ impl<'t> Personal<'t> {
             } else {
                 c
             };
-            if c == 0 {
+            // Only what faded to 0 goes: a line loaded at 0 stays, as a reload keeps it.
+            if fades && c == 0 {
                 continue;
             }
             let mut to = [0; 3];
@@ -229,6 +233,12 @@ impl<'t> Personal<'t> {
                 };
             }
             p.add(&to[..n], c);
+        }
+        // Forgotten spellings may leave room for a kept line, as reloading the file would.
+        for line in &self.kept {
+            if p.read_line(line.clone()).is_err() {
+                p.kept.push(line.clone());
+            }
         }
         p
     }
@@ -545,40 +555,45 @@ impl<'t> Personal<'t> {
         if lines.next().transpose()?.as_deref() != Some(HEADER) {
             return Err(Error::Format("not a personal dictionary"));
         }
-        'lines: for line in lines {
-            let line = line?;
-            let fields: Vec<&str> = line.split('\t').collect();
-            let (Some(n), Some(c)) = (fields.first(), fields.get(1)) else {
-                return Err(Error::Format("bad personal dictionary line"));
-            };
-            let c: u64 = c
-                .parse()
-                .ok()
-                .filter(|&c| c <= MAX_COUNT)
-                .ok_or(Error::Format("bad count in personal dictionary"))?;
-            let words = &fields[2..];
-            if n.parse::<usize>().ok() != Some(words.len()) || !(1..=3).contains(&words.len()) {
-                return Err(Error::Format("bad personal dictionary line"));
-            }
-            let mut ids = Vec::with_capacity(words.len());
-            for w in words {
-                ids.push(match *w {
-                    "<s>" => BOS,
-                    "</s>" => EOS,
-                    // A word this table cannot take any more, as `learn` would have dropped it;
-                    // the line is kept so a table that can take it finds it again.
-                    w => match p.intern(w) {
-                        Some(id) => id,
-                        None => {
-                            p.kept.push(line);
-                            continue 'lines;
-                        }
-                    },
-                });
-            }
-            p.add(&ids, c);
+        for line in lines {
+            p.read_line(line?)?;
         }
         Ok(p)
+    }
+
+    /// Learns one line of a saved file, or keeps it when this table cannot take one of its words.
+    fn read_line(&mut self, line: String) -> Result<(), Error> {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let (Some(n), Some(c)) = (fields.first(), fields.get(1)) else {
+            return Err(Error::Format("bad personal dictionary line"));
+        };
+        let c: u64 = c
+            .parse()
+            .ok()
+            .filter(|&c| c <= MAX_COUNT)
+            .ok_or(Error::Format("bad count in personal dictionary"))?;
+        let words = &fields[2..];
+        if n.parse::<usize>().ok() != Some(words.len()) || !(1..=3).contains(&words.len()) {
+            return Err(Error::Format("bad personal dictionary line"));
+        }
+        let mut ids = Vec::with_capacity(words.len());
+        for w in words {
+            ids.push(match *w {
+                "<s>" => BOS,
+                "</s>" => EOS,
+                // A word this table cannot take any more, as `learn` would have dropped it;
+                // the line is kept so a table that can take it finds it again.
+                w => match self.intern(w) {
+                    Some(id) => id,
+                    None => {
+                        self.kept.push(line);
+                        return Ok(());
+                    }
+                },
+            });
+        }
+        self.add(&ids, c);
+        Ok(())
     }
 }
 
@@ -896,7 +911,51 @@ mod tests {
     }
 
     #[test]
-    fn lines_kept_for_another_table_do_not_fade() {
+    fn the_largest_counts_of_many_words_fade_without_overflow() {
+        let t = table();
+        let mut p = Personal::new(&t);
+        for w in ["zorvek", "blixtam", "quazzle", "tirnok", "vexlum"] {
+            let id = p.intern(w).unwrap();
+            p.add(&[id], u64::MAX / 2);
+        }
+        assert_eq!(p.new_weight(), u64::MAX);
+        assert_eq!(p.faded(0).unwrap().new_weight(), 0);
+        assert!(p.faded(u64::MAX).is_none());
+    }
+
+    #[test]
+    fn a_line_loaded_at_zero_stays_through_a_fade() {
+        let t = table();
+        let text = format!("{HEADER}\n1\t1\tzorvek\n2\t0\tnhà\tgõ\n");
+        let p = Personal::load(&t, text.as_bytes()).unwrap();
+        assert_eq!(
+            saved(&p.faded(0).unwrap()),
+            format!("{HEADER}\n2\t0\tnhà\tgõ\n")
+        );
+    }
+
+    #[test]
+    fn a_fade_takes_a_kept_line_as_reloading_its_file_would() {
+        let t = table();
+        let a: Vec<char> = "aàáảãạăằắẳẵặâầấẩẫậ".chars().collect();
+        let mut text = format!("{HEADER}\n");
+        let mut lines: Vec<String> = (a.iter())
+            .flat_map(|x| a.iter().map(move |y| format!("1\t1\t{x}{y}")))
+            .collect();
+        lines.sort();
+        for line in &lines {
+            text.push_str(&format!("{line}\n"));
+        }
+        let p = Personal::load(&t, text.as_bytes()).unwrap();
+        let f = p.faded(0).unwrap();
+        let again = Personal::load(&t, saved(&f).as_bytes()).unwrap();
+        assert!(f.new_weight() > 0, "a kept line must come back");
+        assert_eq!(f.new_weight(), again.new_weight());
+        assert_eq!(saved(&f), saved(&again));
+    }
+
+    #[test]
+    fn lines_kept_for_another_table_are_not_halved() {
         let t = table();
         let a: Vec<char> = "aàáảãạăằắẳẵặâầấẩẫậ".chars().collect();
         let mut text = format!("{HEADER}\n");
@@ -910,7 +969,7 @@ mod tests {
         }
         let p = Personal::load(&t, text.as_bytes()).unwrap();
         let f = p.faded(0).unwrap();
-        assert_eq!(f.new_weight(), 0);
+        assert!(!saved(&f).contains("zorvek"));
         let text = saved(&f);
         let kept: Vec<String> = text.lines().skip(1).map(str::to_string).collect();
         assert!(!kept.is_empty(), "some lines must be kept");

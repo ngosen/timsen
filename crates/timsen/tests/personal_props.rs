@@ -24,19 +24,16 @@ fn runs() -> impl Strategy<Value = Vec<Vec<Option<String>>>> {
 }
 
 /// A personal file's text with every line that holds one of `new` divided by `2^by`, as the
-/// measuring tool halves it, and lines that reach 0 dropped.
+/// measuring tool halves it, and those that reach 0 dropped.
 fn halve_text(text: &str, new: &dyn Fn(&str) -> bool, by: u32) -> String {
     let mut lines = text.lines();
     let mut out = format!("{}\n", lines.next().unwrap());
     for line in lines {
         let fields: Vec<&str> = line.split('\t').collect();
         let c: u64 = fields[1].parse().unwrap();
-        let c = if fields[2..].iter().any(|w| new(w)) {
-            c >> by
-        } else {
-            c
-        };
-        if c > 0 {
+        let fades = fields[2..].iter().any(|w| new(w));
+        let c = if fades { c >> by } else { c };
+        if !fades || c > 0 {
             out.push_str(&format!("{}\t{c}\t{}\n", fields[0], fields[2..].join("\t")));
         }
     }

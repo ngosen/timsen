@@ -9,7 +9,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 - Fading what is learned: `Dictionary::set_fade(Some(cap))` halves every learned n-gram that holds
   a word the table lacks whenever learning takes those words over `cap` (`Personal::new_weight`),
   so a slip left alone is forgotten while the table's words keep their counts. Off by default.
-  On one user's chat a cap of 260 lowers restoring by 0.04 points (`docs/EXPERIMENTS.md`).
+  On one user's chat a cap of 260 lowers restoring by 0.037 points on the text after the first
+  fade (`docs/EXPERIMENTS.md`).
   `Personal::faded` does it on its own.
 - Showing an English word's keys while it is typed: `Completer::shows_keys` (and `shows_keys_at`)
   decide after each key, holding the keys once shown until the composed word wins with
