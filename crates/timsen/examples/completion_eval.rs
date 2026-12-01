@@ -2,6 +2,7 @@
 //!
 //! usage: cargo run --release --example completion_eval TABLE RUNS TRUTH CODES [RAWTEST]
 //!        ... completion_eval TABLE RUNS TRUTH CODES --learned empty|folds|order
+//!        ... completion_eval TABLE RUNS TRUTH CODES --phrases SHARE
 //! RUNS and TRUTH come from `research.crosscheck`; CODES is Ngó Sen's `chat-shorthand.tsv` (key, tab,
 //! expansion). The typist types letters without marks and glances at the box after the first, second
 //! and third letter; the context is the words restoring has shown. Picking a word costs one key
@@ -14,6 +15,12 @@
 //! it: the box from the table, and the box from the table with the learned counts. `folds` learns
 //! the other four contiguous fifths of the runs, `order` learns each run after scoring it, `empty`
 //! learns nothing and must give the table box's numbers twice.
+//!
+//! With `--phrases`, the table box may also offer its first word together with the word that most
+//! often follows it, when that word's share after the two words before it is at least SHARE. Three
+//! boxes are scored: today's; B, with the phrase in the second slot; A, with the phrase in the
+//! first. A phrase is picked only when both words are the next two of the run, and then pays for
+//! both. Each run is typed with the fewest keys.
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -210,6 +217,217 @@ impl Text<'_> {
     }
 }
 
+/// The boxes `--phrases` scores.
+const TODAY: usize = 0;
+const SECOND: usize = 1;
+const FIRST: usize = 2;
+const PHRASE_BOXES: usize = 3;
+const NEVER: usize = usize::MAX / 2;
+
+/// The fewest keys for one word of a run in each box: alone, or as the first word of a phrase
+/// that also pays for the next word. A code of several words is `alone` at its first word.
+#[derive(Clone, Copy)]
+struct Ways {
+    words: usize,
+    base: usize,
+    alone: [(usize, usize); PHRASE_BOXES],
+    pair: [(usize, usize); PHRASE_BOXES],
+}
+
+#[derive(Default)]
+struct Phrases {
+    /// Glances where a phrase showed, where its first word was the word wanted, and where its
+    /// second word was the next word too.
+    shown: usize,
+    first_right: usize,
+    both_right: usize,
+    glances: usize,
+    /// Phrase picks of the typist using Tab and digits, per box.
+    picks: [usize; PHRASE_BOXES],
+    /// Keys of the typist using Tab and digits in box B when no phrase is ever picked: what the
+    /// slot the phrase takes costs.
+    second_alone: usize,
+    times: Vec<Duration>,
+}
+
+impl Text<'_> {
+    /// Types one run with phrases at `share`, adding the fewest keys per box to `keys`.
+    fn type_run_phrases(
+        &self,
+        share: f64,
+        plain: &[String],
+        truth: &[String],
+        keys: &mut [Keys],
+        phrases: &mut Phrases,
+    ) {
+        let style = ToneStyle::New;
+        let mut typing = Typing::new(self.table);
+        let mut ways: Vec<Ways> = Vec::with_capacity(plain.len());
+        let mut i = 0;
+        while i < plain.len() {
+            let group = (2..=self.longest_code.min(plain.len() - i))
+                .rev()
+                .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)));
+            if let Some((n, code_keys)) = group {
+                let cost = code_keys + 1;
+                ways.push(Ways {
+                    words: n,
+                    base: cost,
+                    alone: [(cost, cost); PHRASE_BOXES],
+                    pair: [(NEVER, NEVER); PHRASE_BOXES],
+                });
+                for p in &plain[i..i + n] {
+                    typing.push(p);
+                }
+                i += n;
+                continue;
+            }
+            let (word, want) = (&plain[i], &truth[i]);
+            let letters: Vec<char> = word.chars().collect();
+            let code = self.codes.get(std::slice::from_ref(want)).copied();
+            let base = code.map_or(letters.len(), |c| c.min(letters.len())) + 1;
+            let shown = typing.guess(style);
+            let context: Vec<&str> = shown.iter().map(String::as_str).collect();
+            let mut way = Ways {
+                words: 1,
+                base,
+                alone: [(base, base); PHRASE_BOXES],
+                pair: [(NEVER, NEVER); PHRASE_BOXES],
+            };
+            for typed in 1..letters.len().min(GLANCES + 1) {
+                let prefix: String = letters[..typed].iter().collect();
+                let offered = self
+                    .completer
+                    .complete(self.table, &context, &prefix, &prefix, BOX, style);
+                let cost = typed + 1;
+                let top = offered.first() == Some(want);
+                let second = offered.get(1) == Some(want);
+                let today = &mut way.alone[TODAY];
+                if top {
+                    today.0 = today.0.min(cost);
+                }
+                if offered.contains(want) {
+                    today.1 = today.1.min(cost);
+                }
+                let t = Instant::now();
+                let next = offered
+                    .first()
+                    .and_then(|w| self.completer.follower(self.table, &context, w))
+                    .filter(|&(_, s)| s >= share);
+                phrases.times.push(t.elapsed());
+                phrases.glances += 1;
+                let Some((next, _)) = next else {
+                    for b in [SECOND, FIRST] {
+                        if top {
+                            way.alone[b].0 = way.alone[b].0.min(cost);
+                        }
+                        if offered.contains(want) {
+                            way.alone[b].1 = way.alone[b].1.min(cost);
+                        }
+                    }
+                    continue;
+                };
+                let both = top && truth.get(i + 1) == Some(&next);
+                phrases.shown += 1;
+                phrases.first_right += usize::from(top);
+                phrases.both_right += usize::from(both);
+                // B: the word, the phrase, the second word. Tab still takes the word.
+                if top {
+                    way.alone[SECOND].0 = way.alone[SECOND].0.min(cost);
+                }
+                if top || second {
+                    way.alone[SECOND].1 = way.alone[SECOND].1.min(cost);
+                }
+                if both {
+                    way.pair[SECOND].1 = way.pair[SECOND].1.min(cost);
+                }
+                // A: the phrase, the word, the second word. Tab takes the phrase.
+                if top || second {
+                    way.alone[FIRST].1 = way.alone[FIRST].1.min(cost);
+                }
+                if both {
+                    way.pair[FIRST].0 = way.pair[FIRST].0.min(cost);
+                    way.pair[FIRST].1 = way.pair[FIRST].1.min(cost);
+                }
+            }
+            ways.push(way);
+            typing.push(word);
+            i += 1;
+        }
+        for (b, k) in keys.iter_mut().enumerate() {
+            let tab = fewest(&ways, |w| (w.alone[b].0, w.pair[b].0));
+            let digits = fewest(&ways, |w| (w.alone[b].1, w.pair[b].1));
+            k.words += ways.iter().map(|w| w.words).sum::<usize>();
+            k.base += ways.iter().map(|w| w.base).sum::<usize>();
+            k.tab += tab.0;
+            k.digits += digits.0;
+            phrases.picks[b] += digits.1;
+        }
+        phrases.second_alone += fewest(&ways, |w| (w.alone[SECOND].1, NEVER)).0;
+    }
+}
+
+/// The fewest keys for a run and the phrase picks that takes, with `cost` giving a word's keys
+/// alone and as the first word of a phrase. A phrase needs a single word after it.
+fn fewest(ways: &[Ways], cost: impl Fn(&Ways) -> (usize, usize)) -> (usize, usize) {
+    let mut best = vec![(0, 0); ways.len() + 2];
+    for i in (0..ways.len()).rev() {
+        let (alone, pair) = cost(&ways[i]);
+        let one = (alone + best[i + 1].0, best[i + 1].1);
+        let two = (pair + best[i + 2].0, best[i + 2].1 + 1);
+        let single_next = ways.get(i + 1).is_some_and(|w| w.words == 1);
+        best[i] = if single_next && ways[i].words == 1 && two.0 < one.0 {
+            two
+        } else {
+            one
+        };
+    }
+    best[0]
+}
+
+fn phrases_main(text: &Text, share: f64, runs: &[Vec<String>], truth: &[Vec<String>]) {
+    let mut keys: Vec<Keys> = (0..PHRASE_BOXES).map(|_| Keys::default()).collect();
+    let mut phrases = Phrases::default();
+    for (plain, truth) in runs.iter().zip(truth) {
+        text.type_run_phrases(share, plain, truth, &mut keys, &mut phrases);
+    }
+    let base = keys[TODAY].base;
+    let saved = |k: usize| 100.0 * (base - k) as f64 / base as f64;
+    for (name, b) in [
+        ("today", TODAY),
+        ("B, phrase second", SECOND),
+        ("A, phrase first", FIRST),
+    ] {
+        println!(
+            "{name}: words {}  keys {}  Tab saves {:.2}%  Tab or digit saves {:.2}%  phrase picks {}",
+            keys[b].words,
+            keys[b].base,
+            saved(keys[b].tab),
+            saved(keys[b].digits),
+            phrases.picks[b]
+        );
+    }
+    println!(
+        "share {share}: a phrase shows at {} of {} glances; its first word is the word wanted at \
+         {}, and then its second word is right at {} ({:.1}%)",
+        phrases.shown,
+        phrases.glances,
+        phrases.first_right,
+        phrases.both_right,
+        100.0 * phrases.both_right as f64 / phrases.first_right.max(1) as f64
+    );
+    println!(
+        "B with no phrase picked: Tab or digit saves {:.2}%",
+        saved(phrases.second_alone)
+    );
+    phrases.times.sort();
+    println!(
+        "looking up the second word: p50 {:.3} ms, p99 {:.3} ms",
+        percentile(&phrases.times, 0.50),
+        percentile(&phrases.times, 0.99)
+    );
+}
+
 fn learn(personal: &mut Personal, run: &[String]) {
     let written: Vec<Option<&str>> = run.iter().map(|w| Some(w.as_str())).collect();
     personal.learn(&written);
@@ -217,13 +435,18 @@ fn learn(personal: &mut Personal, run: &[String]) {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut share = None;
     let (table, runs, truth, codes, raw, learned) = match &args[..] {
         [t, r, u, c] => (t, r, u, c, None, None),
+        [t, r, u, c, flag, s] if flag == "--phrases" => {
+            share = Some(s.parse::<f64>()?);
+            (t, r, u, c, None, None)
+        }
         [t, r, u, c, flag, mode] if flag == "--learned" => (t, r, u, c, None, Some(mode.as_str())),
         [t, r, u, c, raw] => (t, r, u, c, Some(raw), None),
         _ => {
             return Err("usage: completion_eval TABLE RUNS TRUTH CODES \
-                        [RAWTEST | --learned empty|folds|order]"
+                        [RAWTEST | --learned empty|folds|order | --phrases SHARE]"
                 .into());
         }
     };
@@ -238,6 +461,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         codes: &codes,
         longest_code: codes.keys().map(Vec::len).max().unwrap_or(1),
     };
+    if let Some(share) = share {
+        phrases_main(&text, share, &runs, &truth);
+        return Ok(());
+    }
     let mut seen = Seen::default();
     let mut keys = vec![Keys::default()];
     match learned {
