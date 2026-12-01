@@ -5104,3 +5104,53 @@ Prediction, before running: those words are rare in these texts, typed with thei
 Result: the narrower rule touches 0, 1 and 0 words (chat, synthetic, `wiki`), and every number of
 A, H and H2 is the same as before; every policy but B still matches `Run` after every push. As
 predicted. The count saw the one word on synthetic, so it can see them.
+
+## 2026-12-01 · Should the suggestion box use the learned words?
+
+Question: the word-suggestion box ("A word-suggestion box: does it save enough keys?") reads the
+table alone, while restoring also reads the personal dictionary. Chat is where the box saves the
+least and where the personal dictionary helps restoring the most. How many more keys does the box
+save on chat when its candidates and scores come from the table and the learned counts together?
+
+Setup: `completion_eval` as in that entry, same typist, codes and small version 2 table
+(`small-v3-nosubs`), on a chat set rebuilt in RAM from the same Messenger export (own messages,
+messages with links and repeated messages dropped, the latest 20,000 kept, oldest first) and
+deleted after the run. The script that built the set on 2026-11-30 is gone; this rebuild has
+18,554 sentences against 17,453 then, so its baseline is measured again and nothing here is
+compared with a number of that entry across sets.
+
+Three boxes, each with the same typist:
+
+- table: as the earlier entry, context restored by the table alone;
+- A: the context restored with the personal dictionary (what Ngó Sen shows today when Đoán dấu
+  learns), the box still from the table;
+- B: the same context, the box from the table and the learned counts: candidates are the words
+  seen after the context in the table or in the learned text, plus the most frequent other words
+  by the combined counts, scored as restoring scores a word after the two before it. A learned
+  word the table lacks is offered only once learned 3 times, and only if shaped like a syllable or
+  made of ASCII letters with a vowel, so one slip is not offered back.
+
+The dictionary learns in two ways: 5-fold over contiguous fifths of the runs (the other four
+fifths learned, as `personal_eval` does over lines), which is the box after long use; and in
+order, each run scored first and learned after, which is the first weeks. The wrong-pick cost of
+digits is left out of A and B (it needs one dictionary for the whole text).
+
+Checks that the instrument sees what it measures, before any scored run of A or B:
+
+- on `forum-3` and `forum-5` the table box gives 69,701 words and 22.91%, 47,913 words and
+  24.96%, as the earlier entry (done: both to the digit); on this chat rebuild it gives 13.32% for
+  Tab alone and 21.22% for Tab or digit (123,082 words, 496,734 keys);
+- B with an empty dictionary gives the table box's numbers to the key;
+- with a learned dictionary, the number of calls where B offers something else than A is counted
+  and must be above zero, as must the learned words B offered that the table lacks.
+
+Decision, fixed before the run: Ngó Sen's box reads the learned counts if B saves at least 1.0
+point more than A with Tab alone on chat, 5-fold, and B's p99 stays under 3 ms per call. Otherwise
+the crate keeps the table-only box and this entry is the record.
+
+Prediction, before scoring:
+
+- A against the table box: +0.1 to +0.4 points (a better context);
+- B against A, 5-fold: +1 to +3 points for Tab alone, +1 to +3 for Tab or digit;
+- B against A, in order: half of the 5-fold gain or less, since the dictionary starts empty;
+- B's p99 between 1.3 ms and 2.5 ms, as each prefix word costs one more lookup.
