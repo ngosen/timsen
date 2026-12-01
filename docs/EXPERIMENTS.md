@@ -5085,3 +5085,22 @@ push. As predicted.
 0.87 MB held and 31 to 40 ms on both the small and the large v3 table, which share one vocabulary.
 Missed: far less memory than the 5 to 30 MB predicted, and no growth with the larger table, since
 the index holds the vocabulary only.
+
+## 2026-12-01 · Hysteresis as Ngó Sen wires it
+
+Question: Ngó Sen pushes a word with its keys shown (`Run::push_either_keys`) only when the keys
+show because `Completer::shows_keys` held them at the last key and the core's text differs from the
+keys there. "Hysteresis in the crate, checked against the simulation" also pushed so a word whose
+last key the core itself showed as the keys, which Ngó Sen cannot do: a word typed without marks
+(`toi`) composes to its keys too, and must stay open to marks. Does the narrower rule move a number?
+
+Setup: as that entry, with `push_either_keys` (and A's and H's sticky word end) only where the last
+key differs from the core's text and shows the keys. The program also counts the words this
+touches: read two ways, with the core showing the keys themselves at the last key.
+
+Prediction, before running: those words are rare in these texts, typed with their tones, fewer than
+20 on each; every number of A, H and H2 moves by at most 3 words and 0.2 changes per 1,000.
+
+Result: the narrower rule touches 0, 1 and 0 words (chat, synthetic, `wiki`), and every number of
+A, H and H2 is the same as before; every policy but B still matches `Run` after every push. As
+predicted. The count saw the one word on synthetic, so it can see them.
