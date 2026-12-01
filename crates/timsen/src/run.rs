@@ -1259,13 +1259,15 @@ mod tests {
     fn a_learned_word_the_table_lacks_is_known_only_by_learning() {
         let t = std::sync::Arc::new(table());
         let mut d = crate::Dictionary::new(std::sync::Arc::clone(&t));
-        d.learn(&[Some("gemini"), Some("phsím"), Some("nhanh")]);
+        d.learn(&[Some("gemini"), Some("phsím"), Some("nhanh"), Some("zhòa")]);
         let run = Run::new(d.typing(), 0.99);
+        // Either tone placement names the one learned word.
+        assert!(run.learned_only("zhòa") && run.learned_only("zhoà"));
         for learned in ["gemini", "Gemini", "phsím", "PHSÍM"] {
             assert!(run.learned_only(learned), "{learned}");
         }
-        // In the table, never learned, or learned with other marks.
-        for other in ["nhanh", "gõ", "xyzzy", "phsim"] {
+        // In the table, never learned, learned with other marks, or nothing at all.
+        for other in ["nhanh", "gõ", "xyzzy", "phsim", ""] {
             assert!(!run.learned_only(other), "{other}");
         }
         assert!(!Run::new(Typing::new(&t), 0.99).learned_only("gemini"));
@@ -1278,7 +1280,9 @@ mod tests {
         d.learn(&[Some("gemini")]);
         assert!(!before.learned_only("gemini"));
         assert!(Run::new(d.typing(), 0.99).learned_only("gemini"));
+        let after = Run::new(d.typing(), 0.99);
         d.clear();
+        assert!(after.learned_only("gemini"));
         assert!(!Run::new(d.typing(), 0.99).learned_only("gemini"));
     }
 
