@@ -27,8 +27,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 - `Completer::complete_learned` offers words from the table and a personal dictionary together:
   learned word pairs reorder the box, and a learned word the table lacks is offered once learned
   `MIN_LEARNED_COUNT` (3) times, by its own counts. On one user's chat, picking the first with one
-  key saves 18.29% of keys against 13.93% from the table alone, with the other four fifths of the
-  text learned; p99 1.5 ms per call (`completion_eval --learned folds`).
+  key saves 18.31% of keys against 13.93% from the table alone, with the other four fifths of the
+  text learned; p99 1.5 ms per call on the small table, 1.9 ms on the large
+  (`completion_eval --learned folds`).
 - `Completer::raw_share` gives the share of the table's weight, after the words shown, that goes
   to words spelled by the keys as pressed (`tes` → test) rather than by what the input method
   composed of them (`té` → tét), for showing the keys early when an English word is coming.

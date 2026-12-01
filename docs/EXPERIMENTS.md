@@ -5223,6 +5223,12 @@ Change 2: the words learned after any word the table lacks are tried after each 
 cut uses the count scoring uses. A test fails without each half, and over random learned text
 asking for fewer words gives the first of asking for more.
 
+A third review found one more such case: two counts one rounding step apart give one score, the
+cut kept the larger count and the final order put the table's word first.
+
+Change 3: equal scores go by count before spelling, as the cut does. This is the order of the
+table box too, where two words tie.
+
 Commands, with TABLE the small version 2 table without substitutions (`small-v3-nosubs`), RUNS
 and TRUTH from `research.crosscheck` on the set, CODES Ngó Sen's `chat-shorthand.tsv`, and the
 chat set the rebuild of the entry above (123,082 words):
@@ -5234,15 +5240,16 @@ cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --learne
 cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --learned order   # in order
 ```
 
-Checks that the rest did not move, after each change: the table box gives 22.91% on `forum-3`,
-24.96% on `forum-5` and 13.32% on chat as before; `--learned empty` gives the table box's keys
+Checks that the rest did not move, after each change, change 3 included: the table box gives
+22.91% on `forum-3`, 24.96% on `forum-5` and 13.32% on chat as before; `--learned empty` gives the table box's keys
 (430,548 and 391,351) with 0 of 262,311 calls differing; and A, the table box with the learned
 context, is unchanged below.
 
 Predictions, each made before its run: change 1 moves Tab alone on chat by less than 0.3 points
 either way from 17.16%, since few calls have two learned-only words to choose between; change 2
 moves it by less than 0.1 points from the result of change 1, since a word the table lacks is
-seldom the word before.
+seldom the word before. No prediction was written for change 3; its numbers were read off the
+timing runs below.
 
 Result, keys saved on chat:
 
@@ -5252,21 +5259,48 @@ Result, keys saved on chat:
 | B before, 5-fold | 17.16% | 25.76% | 1.40 ms |
 | B after change 1, 5-fold | 18.29% | 27.20% | 1.45 ms |
 | B after change 2, 5-fold | 18.29% | 27.19% | 1.51 ms |
+| B after change 3, 5-fold | 18.31% | 27.21% | 1.48 ms |
 | A, in order | 13.87% | 21.75% | |
 | B before, in order | 17.08% | 25.57% | 1.37 ms |
 | B after change 1, in order | 17.80% | 26.41% | 1.39 ms |
 | B after change 2, in order | 17.80% | 26.41% | 1.44 ms |
+| B after change 3, in order | 17.82% | 26.43% | 1.44 ms |
 
 Offers of words only the learned counts give, 5-fold: 75,502 of 116 words before, 4,518 of 103
-after change 1, 4,530 of 104 after change 2. Change 2 moves 6 keys of 405,871 for Tab alone.
+after change 1, 4,530 of 104 after change 2, 4,554 of 104 after change 3. Change 2 moves 6 keys
+of 405,871 for Tab alone, change 3 another 99.
+
+Time per call, as `measure-latency` asks. The p99 column above is from single runs; these are the
+figures to quote. `--learned folds` on chat, 262,311 calls per run, every letter of every word, a
+warm table; before is `main` at 2fbbc06, after is change 3; the two run alternately, twice, in a
+release build on a Xeon E5-2696 v4 with other jobs running (load average 3.7 to 4.9), so these
+are ceilings. Building the completer takes 25 to 30 ms once and is not in the figures.
+
+| table | version | p50 | p95 | p99 | max |
+| --- | --- | --- | --- | --- | --- |
+| small | before, run 1 | 0.083 ms | 1.015 ms | 1.422 ms | 2.726 ms |
+| small | after, run 1 | 0.085 ms | 1.044 ms | 1.475 ms | 3.149 ms |
+| small | before, run 2 | 0.083 ms | 1.016 ms | 1.428 ms | 3.003 ms |
+| small | after, run 2 | 0.085 ms | 1.050 ms | 1.479 ms | 2.914 ms |
+| large | before, run 1 | 0.144 ms | 1.320 ms | 1.842 ms | 3.961 ms |
+| large | after, run 1 | 0.145 ms | 1.347 ms | 1.893 ms | 3.052 ms |
+| large | before, run 2 | 0.142 ms | 1.313 ms | 1.824 ms | 3.598 ms |
+| large | after, run 2 | 0.145 ms | 1.343 ms | 1.885 ms | 3.412 ms |
+
+The first call of a run takes 0.62 to 0.92 ms. The fixes cost about 0.05 ms at p99 on either
+table, more than the 0.004 to 0.018 ms between two runs of one version; the maximum moves more
+between runs than between versions. Predicted before these runs, with the single-run 1.40 and
+1.51 ms already seen: p50 within 0.005 ms, p99 up by 0.05 to 0.15 ms, p99 on the large table
+between 1.5 and 2.5 ms. All three held. On the large table the box saves 18.14% for Tab alone
+after the fixes, from 16.92%.
 
 Against the predictions: the first missed. Tab alone gains 1.13 points 5-fold and 0.72 in order.
 The pooled score did more than misorder two learned words: it lifted every learned-only word that
 fit the letters above table words, about seventeen times as many offers as their own counts earn,
 and those offers took slots from the right word. The second held.
 
-Conclusion: the box with the learned counts is now +4.36 points over the table box for Tab alone
-5-fold, +3.93 in order. The gate of the entry above was passed with these faults in; a gate on
+Conclusion: the box with the learned counts is now +4.38 points over the table box for Tab alone
+5-fold, +3.95 in order. The gate of the entry above was passed with these faults in; a gate on
 keys saved does not show that the ranking is right. Limits as above. The chat set is kept in
 memory only and deleted when this series of measurements ends, not after the first run as the
 entry above says.
