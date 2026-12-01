@@ -5510,3 +5510,13 @@ the dictionary less, down to nothing, and that was not measured. Putting a word 
 undo is not modelled. A word without marks is counted wherever it is typed, while Ngó Sen counts
 it only in fields that ask for it and only if it could be meant. The chat set was deleted after
 the run.
+
+Correction after review, before a second run. The code of the run above differs from Ngó Sen in
+two ways the entry did not state. Ngó Sen's counter starts again once a word is learned, so a
+word nothing knows that is typed five times in one run is learned once, not three times; and it
+counts only words of 2 to 10 ASCII letters. Both ways now follow Ngó Sen: `marked` learns such a
+word at every third occurrence for as long as nothing knows it, and neither way counts other
+words. The set has 18,554 sentences in 24,020 runs, not 18,554 runs as the setup says.
+
+Prediction for the second run: every gain of the table above moves by under 0.03 points;
+`folds-marked` offers 3 or 4 words only the learned counts give, and `folds-meant` 48 to 51.
