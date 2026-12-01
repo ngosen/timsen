@@ -5781,3 +5781,10 @@ Predictions, written before any run with `--only-new`:
 - the cap of 10 raises unknown plain by 0.2 to 0.5 points and moves marks right by under 0.2;
 - the new-word weight at the end is 2,000 to 6,000 of the 94,283;
 - a fade takes 30 to 130 ms at the worst of 30, growing with the dictionary.
+
+Check 1 held: with a cap of 1,000,000,000 and `--only-new` nothing fades, and both dictionaries
+give 86.621%, 0.978%, 13.627%, 15.971% and 94,283 words learned. The unfaded dictionary ends
+with a new-word weight of 1,043 in 318 words, against 94,283 for all words: the prediction of
+2,000 to 6,000 missed low. So the caps are 130, 260 and 520, the `--from` cases are 130 from 260
+and 130 from 520, and the probe runs at 130, where its 100 learned counts are most of the cap.
+Written before any faded run but the control.
