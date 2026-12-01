@@ -5306,3 +5306,102 @@ Conclusion: the box with the learned counts is now +4.38 points over the table b
 keys saved does not show that the ranking is right. Limits as above. The chat set is kept in
 memory only and deleted when this series of measurements ends, not after the first run as the
 entry above says.
+
+## 2026-12-01 · Should one pick take two words?
+
+When the first word of the box, `w`, is nearly always followed by one word `x` after the word
+before it (`ngư` → `người`, then `ta`), the box could offer `w x` for one key. The table already
+holds what is needed: the trigrams. No list of phrases is added.
+
+Setup: `completion_eval --phrases SHARE`, the table box (no learned counts), same typist as the
+entries above. At each glance the box holds the three words of today. With `v` the last word
+shown and `w` the first word of the box, `x` is the word the table saw most often after `v w`,
+and its share is `count(v w x) / count(v w)`; `x` must be a word the box may offer. When the share
+is at least SHARE, the phrase `w x` takes a slot:
+
+- placement B: `w`, then `w x`, then the second word of today. Tab means what it means today;
+  the third word of today loses its slot. Scored at SHARE 0.5, 0.7 and 0.9.
+- placement A: `w x`, then `w`, then the second word of today. Scored at SHARE 0.9 only.
+
+A phrase is picked only when both its words are the next two words of the run; the pick costs
+the letters typed plus one key and pays for both words and their spaces. A run is typed with the
+fewest keys, found by dynamic programming over single picks, phrase picks and plain typing; chat
+codes are typed as before. The typist never picks a wrong phrase, so a wrong second word costs a
+slot and nothing else.
+
+Checks before the numbers count:
+
+- without `--phrases` the three sets give the keys of the entries above (22.91%, 24.96% and
+  13.32% for Tab alone);
+- with SHARE above 1 no phrase shows, and both placements give those same keys;
+- with SHARE 0 placement B shows a phrase at nearly every glance and Tab alone still does not
+  move, since Tab's slot is unchanged.
+
+Gate, set before the run, on forum-3, forum-5 and chat alike:
+
+- B: Tab or digit gains at least 2 points over today's box, net of the slot the phrase takes;
+- A: Tab alone gains at least 2 points and Tab or digit does not fall;
+- both: at the glances where a phrase shows and its first word is the word wanted, the second
+  word is right at least 85% of the time.
+
+Prediction: B gains 0.5 to 2 points on the forum sets and under 1 on chat at SHARE 0.5, less at
+0.9; the second word is right 60 to 75% of the time at 0.5 and 85 to 92% at 0.9 on the forum
+sets, 5 to 10 points lower on chat; the slot lost costs 0.2 to 0.8 points at 0.5. A at 0.9 gains
+under 1 point for Tab alone everywhere. So no placement passes the gate on chat.
+
+Commands, with TABLE, RUNS, TRUTH and CODES as in the entry above, per set and SHARE:
+
+```sh
+cargo run --release --example completion_eval -- TABLE RUNS TRUTH CODES --phrases SHARE
+```
+
+Checks, all before a scored run: without `--phrases` the sets give 22.91%, 24.96% and 13.32%.
+With SHARE 1.5 no phrase shows at any of 150,740, 102,814 and 245,427 glances, and today's box, B
+and A give those numbers and 31.35%, 33.21% and 21.22% for Tab or digit. With SHARE 0 on
+`forum-3` a phrase shows at 139,578 of 150,740 glances and B's Tab alone is still 22.91%.
+
+Result. Points gained over today's box, and how often the second word is right where a phrase
+shows and its first word is the word wanted:
+
+| set | SHARE | B, Tab or digit | A, Tab alone | A, Tab or digit | second word right | phrase picks |
+| --- | --- | --- | --- | --- | --- | --- |
+| forum-3 | 0.5 | +0.78 | +0.89 | +0.78 | 68.9% of 6,185 | 2,276 |
+| forum-3 | 0.7 | +0.63 | +0.85 | +0.63 | 76.2% of 4,271 | 1,747 |
+| forum-3 | 0.9 | +0.29 | +0.46 | +0.29 | 87.4% of 1,758 | 774 |
+| forum-5 | 0.5 | +1.08 | +1.27 | +1.08 | 76.7% of 4,160 | 1,731 |
+| forum-5 | 0.7 | +0.87 | +1.15 | +0.87 | 86.3% of 2,803 | 1,324 |
+| forum-5 | 0.9 | +0.37 | +0.55 | +0.37 | 94.2% of 1,199 | 580 |
+| chat | 0.5 | -0.05 | -0.06 | -0.05 | 44.6% of 3,780 | 945 |
+| chat | 0.7 | 0.00 | +0.05 | 0.00 | 53.4% of 2,470 | 723 |
+| chat | 0.9 | 0.00 | +0.10 | 0.00 | 74.9% of 785 | 328 |
+
+B's Tab alone is today's on every row. The slot the phrase takes, read from B with no phrase
+ever picked, costs 0.54, 0.43 and 0.39 points at SHARE 0.5 and 0.16, 0.14 and 0.12 at 0.9. The
+table gives A at 0.5 and 0.7 too, which the setup did not ask for. The time the lookup takes was
+not predicted, so it is not reported.
+
+Against the gate: no placement passes on any set. B gains at most 1.08 points, on `forum-5` at
+0.5, where the second word is right 76.7% of the time; where it is right 85% of the time or more
+B gains under 0.9 points. A at 0.9, the SHARE it was to be judged at, gains 0.46, 0.55 and 0.10
+points for Tab alone; its most at any SHARE is 1.27, on `forum-5` at 0.5, and 1.15 at 0.7 where
+the second word is right 86.3% of the time. On chat B gains nothing at any SHARE and A at most
+0.10.
+
+Against the prediction:
+
+- B on the forum sets at 0.5, 0.5 to 2 points: held (0.78 and 1.08); under 1 on chat: held; less
+  at 0.9: held;
+- second word right at 0.5 on the forum sets, 60 to 75%: held on `forum-3`, missed on `forum-5`
+  (76.7%); at 0.9, 85 to 92%: held on `forum-3`, missed on `forum-5` (94.2%);
+- chat 5 to 10 points lower: missed. It is 24 to 32 points lower at 0.5 and 12 to 19 lower at
+  0.9; what the table saw follow two words is a poor guide to what this user writes next;
+- the slot lost at 0.5, 0.2 to 0.8 points: held;
+- A at 0.9 under 1 point for Tab alone: held;
+- no placement passes on chat: held, and none passes on the forum sets either.
+
+Conclusion: the box keeps offering single words. A phrase built from the table's trigrams is
+right often enough only where it is rare, and on chat, where the box is used most, its second
+word is wrong more often than right at SHARE 0.5 and right half the time at 0.7. `Completer::follower` stays, hidden from the docs, so
+`completion_eval --phrases` can be run again; nothing else reads it. Not measured: phrases from
+the learned counts, which would know this user's own pairs; the typist here never picks a wrong
+phrase, so a real one would do no better than these numbers. Limits as in the entries above.
