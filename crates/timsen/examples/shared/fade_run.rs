@@ -13,8 +13,6 @@ use timsen::{FIX_MARGIN, Personal, RAW_CONFIDENCE, Run, Table, ToneStyle, Typing
 use super::fade::{self, Only, Size};
 use super::{EVERY, Keys, Learner, Learns, Seen, Text, percentile};
 
-/// Times one fade is repeated to time it.
-const SAMPLES: usize = 30;
 /// Times each invented word is learned: over the count the box asks for.
 const PROBE_TIMES: usize = 5;
 /// Invented words and their plain forms: ten shaped like a syllable, ten in ASCII with a vowel.
@@ -50,6 +48,8 @@ pub struct Options {
     pub probe: bool,
     /// Fade only the words the table lacks, and weigh only those.
     pub only_new: bool,
+    /// Times each fade is repeated to time it; a run with many fades needs fewer.
+    pub samples: usize,
 }
 
 /// What a stretch of the text scored with one dictionary.
@@ -174,6 +174,7 @@ struct Fader {
     from: u64,
     armed: bool,
     only_new: bool,
+    samples: usize,
     /// What the dictionary weighs: every word learned that counts adds one.
     weight: u64,
     events: Vec<Event>,
@@ -211,9 +212,9 @@ impl Fader {
             return Ok(false);
         }
         self.armed = true;
-        let mut times = Vec::with_capacity(SAMPLES);
+        let mut times = Vec::with_capacity(self.samples);
         let mut last = None;
-        for _ in 0..SAMPLES {
+        for _ in 0..self.samples.max(1) {
             let t = Instant::now();
             let (text, halvings) = fade::fade(saved(personal)?, self.cap, only)?;
             let faded = Personal::load(table, text.as_bytes())?;
@@ -311,6 +312,7 @@ pub fn run(
         from: options.from,
         armed: false,
         only_new: options.only_new,
+        samples: options.samples,
         weight: 0,
         events: Vec::new(),
     };

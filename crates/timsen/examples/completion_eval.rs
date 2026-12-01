@@ -25,9 +25,9 @@
 //! the count of learned words still counted. `--from WEIGHT` lets that dictionary grow to WEIGHT
 //! before fading starts, and `--probe` follows twenty invented words through the fades. With
 //! `--only-new`, only the words the table lacks are weighed and faded, with every line they are
-//! in; the rest of what was learned is kept whole. Besides
-//! the boxes, both dictionaries are scored on the marks restoring gets right and on the words
-//! typed right without marks that nothing knows.
+//! in; the rest of what was learned is kept whole. Each fade is timed 30 times, or `--samples N`.
+//! Besides the boxes, both dictionaries are scored on the marks restoring gets right and on the
+//! words typed right without marks that nothing knows.
 //!
 //! With `--phrases`, the table box may also offer its first word together with the word that most
 //! often follows it, when that word's share after the two words before it is at least SHARE. Three
@@ -514,14 +514,15 @@ impl<'t> Learner<'t> {
     }
 }
 
-/// What follows `--learned MODE`: nothing, or `--fade CAP` with `--from WEIGHT`, `--probe` and
-/// `--only-new`.
+/// What follows `--learned MODE`: nothing, or `--fade CAP` with `--from WEIGHT`, `--probe`,
+/// `--only-new` and `--samples N`.
 fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn std::error::Error>> {
     let mut options = fade_run::Options {
         cap: 0,
         from: 0,
         probe: false,
         only_new: false,
+        samples: 30,
     };
     let mut fade = false;
     let mut rest = args.iter();
@@ -533,13 +534,14 @@ fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn st
                 fade = true;
             }
             "--from" => options.from = number()?.parse()?,
+            "--samples" => options.samples = number()?.parse()?,
             "--probe" => options.probe = true,
             "--only-new" => options.only_new = true,
             _ => return Err(format!("{arg} is not an option of --learned").into()),
         }
     }
     if !fade && !args.is_empty() {
-        return Err("--from, --probe and --only-new go with --fade".into());
+        return Err("--from, --probe, --only-new and --samples go with --fade".into());
     }
     Ok(fade.then_some(options))
 }
@@ -560,7 +562,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err("usage: completion_eval TABLE RUNS TRUTH CODES \
                         [RAWTEST | --learned empty|folds|order [--fade CAP [--from WEIGHT] \
-                        [--probe] [--only-new]] | --phrases SHARE]"
+                        [--probe] [--only-new] [--samples N]] | --phrases SHARE]"
                 .into());
         }
     };

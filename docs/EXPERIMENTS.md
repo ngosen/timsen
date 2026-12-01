@@ -5788,3 +5788,9 @@ with a new-word weight of 1,043 in 318 words, against 94,283 for all words: the 
 2,000 to 6,000 missed low. So the caps are 130, 260 and 520, the `--from` cases are 130 from 260
 and 130 from 520, and the probe runs at 130, where its 100 learned counts are most of the cap.
 Written before any faded run but the control.
+
+The control with a cap of 10 was stopped unfinished: it fades every few runs and times each fade
+30 times, so it would have run for hours. `--samples N` now sets how many times a fade is timed,
+which changes nothing else; the control is run again with one. Two runs are added, written here
+before they start: a cap of 260 from 520, the upgrade case for the cap that the results below
+take, and a cap of 260 on the large table.
