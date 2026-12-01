@@ -227,7 +227,8 @@ impl Dictionary {
                 let mut p = loaded.unwrap_or_else(|| Personal::shared(Arc::clone(&self.table)));
                 for run in &disk.pending {
                     let run: Vec<Option<&str>> = run.iter().map(Option::as_deref).collect();
-                    p.learn(&run);
+                    // Faded as `learn` faded it, so the counts come out as they were.
+                    p.learn_fading(&run, self.fade);
                 }
                 self.current = Arc::new(p);
                 disk.broken = None;

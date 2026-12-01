@@ -162,6 +162,15 @@ impl<'t> Personal<'t> {
         }
     }
 
+    /// Learns a run as [`Personal::learn`] does, then fades as [`Personal::faded`] does when `fade`
+    /// holds a cap.
+    pub(crate) fn learn_fading(&mut self, run: &[Option<&str>], fade: Option<u64>) {
+        self.learn(run);
+        if let Some(faded) = fade.and_then(|cap| self.faded(cap)) {
+            *self = faded;
+        }
+    }
+
     /// How many times the learned words the table lacks were learned, all together: what a cap on
     /// them is set against.
     pub fn new_weight(&self) -> u64 {
@@ -798,6 +807,114 @@ mod tests {
         p.clear();
         assert!(p.is_empty());
         assert_eq!(p.restore(&["ngo"], ToneStyle::New), ["ngo"]);
+    }
+
+    fn saved(p: &Personal) -> String {
+        let mut file = Vec::new();
+        p.save(&mut file).unwrap();
+        String::from_utf8(file).unwrap()
+    }
+
+    fn learned_only(p: &Personal, word: &str) -> bool {
+        crate::Run::new(crate::Typing::with_personal(p), crate::RAW_CONFIDENCE).learned_only(word)
+    }
+
+    #[test]
+    fn a_fade_waits_until_the_new_words_weigh_more_than_the_cap() {
+        let t = table();
+        let mut p = Personal::new(&t);
+        for _ in 0..3 {
+            learn(&mut p, "zorvek");
+        }
+        assert_eq!(p.new_weight(), 3);
+        assert!(p.faded(3).is_none());
+        let f = p.faded(2).unwrap();
+        assert_eq!(f.new_weight(), 1);
+        assert!(saved(&f).contains("1\t1\tzorvek\n"));
+    }
+
+    #[test]
+    fn a_fade_halves_only_the_lines_of_new_words_as_often_as_it_takes() {
+        let t = table();
+        let mut p = Personal::new(&t);
+        for _ in 0..5 {
+            learn(&mut p, "nhà zorvek");
+        }
+        learn(&mut p, "nhà gõ");
+        assert!(!learned_only(&p, "nhà") && !learned_only(&p, "gõ"));
+        assert_eq!(p.new_weight(), 5);
+        // 5 halved once is 2, still over 1, and twice is 1.
+        let f = p.faded(1).unwrap();
+        let text = saved(&f);
+        for line in [
+            "1\t1\tzorvek",
+            "2\t1\tnhà\tzorvek",
+            "2\t1\tzorvek\t</s>",
+            "3\t1\t<s>\tnhà\tzorvek",
+            "3\t1\tnhà\tzorvek\t</s>",
+            "1\t6\tnhà",
+            "1\t1\tgõ",
+            "1\t6\t</s>",
+            "2\t6\t<s>\tnhà",
+            "2\t1\tnhà\tgõ",
+            "3\t1\tnhà\tgõ\t</s>",
+        ] {
+            assert!(
+                text.contains(&format!("{line}\n")),
+                "{line} missing from\n{text}"
+            );
+        }
+        assert_eq!(f.new_weight(), 1);
+    }
+
+    #[test]
+    fn a_word_whose_counts_all_fade_is_forgotten() {
+        let t = table();
+        let mut p = Personal::new(&t);
+        learn(&mut p, "nhà zorvek");
+        for _ in 0..4 {
+            learn(&mut p, "nhà");
+        }
+        assert!(learned_only(&p, "zorvek"));
+        let f = p.faded(0).unwrap();
+        assert!(!learned_only(&f, "zorvek"));
+        assert!(!saved(&f).contains("zorvek"));
+        assert_eq!(f.new_weight(), 0);
+        assert!(saved(&f).contains("1\t5\tnhà\n"));
+        let mut again = f.clone();
+        learn(&mut again, "zorvek");
+        assert!(learned_only(&again, "zorvek"));
+    }
+
+    #[test]
+    fn the_largest_counts_fade_without_overflow() {
+        let t = table();
+        let text = format!("{HEADER}\n1\t{MAX_COUNT}\tzorvek\n");
+        let p = Personal::load(&t, text.as_bytes()).unwrap();
+        assert_eq!(p.faded(1).unwrap().new_weight(), 1);
+        assert_eq!(p.faded(0).unwrap().new_weight(), 0);
+    }
+
+    #[test]
+    fn lines_kept_for_another_table_do_not_fade() {
+        let t = table();
+        let a: Vec<char> = "aàáảãạăằắẳẵặâầấẩẫậ".chars().collect();
+        let mut text = format!("{HEADER}\n");
+        let mut lines: Vec<String> = (a.iter())
+            .flat_map(|x| a.iter().map(move |y| format!("1\t4\t{x}{y}")))
+            .collect();
+        lines.push("1\t4\tzorvek".into());
+        lines.sort();
+        for line in &lines {
+            text.push_str(&format!("{line}\n"));
+        }
+        let p = Personal::load(&t, text.as_bytes()).unwrap();
+        let f = p.faded(0).unwrap();
+        assert_eq!(f.new_weight(), 0);
+        let text = saved(&f);
+        let kept: Vec<String> = text.lines().skip(1).map(str::to_string).collect();
+        assert!(!kept.is_empty(), "some lines must be kept");
+        assert!(kept.iter().all(|l| lines.contains(l)));
     }
 
     #[test]
