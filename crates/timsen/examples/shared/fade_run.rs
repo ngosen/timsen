@@ -50,6 +50,9 @@ pub struct Options {
     pub only_new: bool,
     /// Times each fade is repeated to time it; a run with many fades needs fewer.
     pub samples: usize,
+    /// Fade with `Personal::faded` and time that, once it is found to save the same text as the
+    /// save, halve and load of this tool.
+    pub library: bool,
 }
 
 /// What a stretch of the text scored with one dictionary.
@@ -175,6 +178,10 @@ struct Fader {
     armed: bool,
     only_new: bool,
     samples: usize,
+    library: bool,
+    /// With `library`, how long copying the dictionary took at each fade: `Dictionary::learn`
+    /// copies it first while a run holds the snapshot.
+    copies: Vec<Duration>,
     /// What the dictionary weighs: every word learned that counts adds one.
     weight: u64,
     events: Vec<Event>,
@@ -212,16 +219,36 @@ impl Fader {
             return Ok(false);
         }
         self.armed = true;
+        let (text, halvings) = fade::fade(saved(personal)?, self.cap, only)?;
+        let loaded = Personal::load(table, text.as_bytes())?;
         let mut times = Vec::with_capacity(self.samples);
-        let mut last = None;
-        for _ in 0..self.samples {
-            let t = Instant::now();
-            let (text, halvings) = fade::fade(saved(personal)?, self.cap, only)?;
-            let faded = Personal::load(table, text.as_bytes())?;
-            times.push(t.elapsed());
-            last = Some((text, halvings, faded));
-        }
-        let (text, halvings, faded) = last.expect("a fade is timed at least once");
+        let faded = if self.library {
+            let mut faded = None;
+            for _ in 0..self.samples {
+                let t = Instant::now();
+                faded = personal.faded(self.cap);
+                times.push(t.elapsed());
+            }
+            for _ in 0..self.samples {
+                let t = Instant::now();
+                let copy = personal.clone();
+                self.copies.push(t.elapsed());
+                drop(copy);
+            }
+            let faded = faded.ok_or("the library did not fade")?;
+            if saved(&faded)? != saved(&loaded)? {
+                return Err("the library faded to other counts".into());
+            }
+            faded
+        } else {
+            for _ in 0..self.samples {
+                let t = Instant::now();
+                let (text, _) = fade::fade(saved(personal)?, self.cap, only)?;
+                Personal::load(table, text.as_bytes())?;
+                times.push(t.elapsed());
+            }
+            loaded
+        };
         let after = fade::size(&text, only)?;
         *personal = faded;
         self.weight = after.weight;
@@ -313,6 +340,8 @@ pub fn run(
         armed: false,
         only_new: options.only_new,
         samples: options.samples,
+        library: options.library,
+        copies: Vec::new(),
         weight: 0,
         events: Vec::new(),
     };
@@ -378,14 +407,32 @@ fn report(whole: &Side, faded: &Side, fader: &Fader) -> Result<(), Box<dyn Error
     );
     if !times.is_empty() {
         times.sort();
+        let how = if fader.library {
+            "by the library"
+        } else {
+            "saved, halved and loaded"
+        };
         println!(
-            "one fade, saved, halved and loaded ({} samples): p50 {:.2} ms, p95 {:.2} ms, p99 \
+            "one fade, {how} ({} samples): p50 {:.2} ms, p95 {:.2} ms, p99 \
              {:.2} ms, max {:.2} ms",
             times.len(),
             percentile(&times, 0.5),
             percentile(&times, 0.95),
             percentile(&times, 0.99),
             percentile(&times, 1.0)
+        );
+    }
+    let mut copies = fader.copies.clone();
+    if !copies.is_empty() {
+        copies.sort();
+        println!(
+            "one copy of the dictionary at a fade, as learning makes while a run holds the snapshot \
+             ({} samples): p50 {:.2} ms, p95 {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+            copies.len(),
+            percentile(&copies, 0.5),
+            percentile(&copies, 0.95),
+            percentile(&copies, 0.99),
+            percentile(&copies, 1.0)
         );
     }
     Ok(())

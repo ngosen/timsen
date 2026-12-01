@@ -515,7 +515,7 @@ impl<'t> Learner<'t> {
 }
 
 /// What follows `--learned MODE`: nothing, or `--fade CAP` with `--from WEIGHT`, `--probe`,
-/// `--only-new` and `--samples N`.
+/// `--only-new`, `--library` and `--samples N`.
 fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn std::error::Error>> {
     let mut options = fade_run::Options {
         cap: 0,
@@ -523,6 +523,7 @@ fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn st
         probe: false,
         only_new: false,
         samples: 30,
+        library: false,
     };
     let mut fade = false;
     let mut rest = args.iter();
@@ -542,11 +543,17 @@ fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn st
             }
             "--probe" => options.probe = true,
             "--only-new" => options.only_new = true,
+            "--library" => options.library = true,
             _ => return Err(format!("{arg} is not an option of --learned").into()),
         }
     }
     if !fade && !args.is_empty() {
-        return Err("--from, --probe, --only-new and --samples go with --fade".into());
+        return Err("--from, --probe, --only-new, --library and --samples go with --fade".into());
+    }
+    if options.library && !options.only_new {
+        return Err(
+            "the library fades only the words the table lacks: --library needs --only-new".into(),
+        );
     }
     Ok(fade.then_some(options))
 }
@@ -567,7 +574,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err("usage: completion_eval TABLE RUNS TRUTH CODES \
                         [RAWTEST | --learned empty|folds|order [--fade CAP [--from WEIGHT] \
-                        [--probe] [--only-new] [--samples N]] | --phrases SHARE]"
+                        [--probe] [--only-new [--library]] [--samples N]] | --phrases SHARE]"
                 .into());
         }
     };
