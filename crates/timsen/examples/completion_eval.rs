@@ -225,6 +225,8 @@ impl Text<'_> {
             let letters: Vec<char> = word.chars().collect();
             let code = self.codes.get(std::slice::from_ref(want)).copied();
             let base = code.map_or(letters.len(), |c| c.min(letters.len())) + 1;
+            // Typed as its code, it is committed as the code's text.
+            let by_code = code.is_some_and(|c| c < letters.len());
             let mut best = vec![(base, base); keys.len()];
             if self.sure_picks {
                 for (b, best) in best.iter_mut().enumerate() {
@@ -238,6 +240,8 @@ impl Text<'_> {
                     let picked = if t % 2 == 0 { tab } else { digits } < base;
                     if picked {
                         typing.push_either(want, want);
+                    } else if by_code {
+                        self.push_code_word(typing, word, want);
                     } else {
                         typing.push(word);
                     }
@@ -259,7 +263,11 @@ impl Text<'_> {
                         }
                     }
                 }
-                typings[0].push(word);
+                if by_code {
+                    self.push_code_word(&mut typings[0], word, want);
+                } else {
+                    typings[0].push(word);
+                }
             }
             for (k, (tab, digits)) in keys.iter_mut().zip(best) {
                 k.words += 1;
