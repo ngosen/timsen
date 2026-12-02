@@ -8,7 +8,7 @@
 //! bamboo-core, shapes right after their letters and the tone last, and reads the context as written.
 //!
 //! For each typist it counts boxes, boxes of `Completer::new` with a hidden word, boxes with two
-//! spellings of one word and, for the first typist, the restored words the rule hides. Words of
+//! rows alike but for tone place or y and i and, for the first typist, the restored words the rule hides. Words of
 //! `--meant` are hidden on purpose and counted apart. It writes to OUT, per typist, every hidden
 //! word and every word the ruled box shows with its count, and 300 random hidden words, one unit
 //! for each time a box showed one, drawn with SEED.
@@ -183,8 +183,9 @@ impl Eval<'_> {
                             .iter()
                             .any(|o| o != *w && without_y(o) == without_y(w))
                     });
-                    let pair = twins.cloned().collect::<Vec<_>>().join(" ");
-                    *t.y_pairs.entry(pair).or_default() += 1;
+                    let mut pair: Vec<_> = twins.cloned().collect();
+                    pair.sort_unstable();
+                    *t.y_pairs.entry(pair.join(" ")).or_default() += 1;
                 }
             }
         }
@@ -235,7 +236,7 @@ impl Eval<'_> {
                 typed = engine.process(&key.to_string(), Mode::Vietnamese);
                 self.look(&words[..i], &typed, &keys[..at + key.len_utf8()], t);
             }
-            t.other_text += usize::from(without_place(&typed) != without_place(word));
+            t.other_text += usize::from(typed != *word);
         }
     }
 }

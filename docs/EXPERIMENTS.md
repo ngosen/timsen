@@ -6405,7 +6405,7 @@ the last words as the restored text. Its figures were 12.25% of Telex boxes, 3 c
 Telex units, and 49 restored words. The tool was corrected after review and run again with the same
 lists and seed. Predicted for the rerun: the plain typist's figures and sample unchanged, Telex boxes
 within 500, hidden share 12.0% to 12.5%, 0 to 6 correct and 30 to 60 foreign Telex units, 49 ± 15
-restored words, building 3 to 5 ms longer. All held.
+restored words, the median build 3 to 5 ms longer. All held.
 
 Result, `forum-5` with the frozen lists, corrected tool:
 
@@ -6424,12 +6424,21 @@ Result, `forum-5` with the frozen lists, corrected tool:
 | without the rule: p50, p95, p99, max | 0.054, 0.565, 1.238, 2.079 ms | 0.054, 0.547, 1.160, 1.998 ms |
 | with the rule: p50, p95, p99, max | 0.056, 0.572, 1.210, 1.898 ms | 0.056, 0.557, 1.139, 2.002 ms |
 
-The gate passes for both typists. 245 Telex words end as other text than the word, as `test` does.
+The gate passes for both typists. 254 Telex words end as other text than the word, as `test` does.
 `forum-3` gave 9.4% and 12.1% of boxes with a hidden word with the same lists (first tool). Restoring
 gave 52 hidden words of 47,913 on `forum-5`, 28 of them `ko`.
 
-300 shown words per typist from the first run's `.shown` files, drawn with their counts as weights by
-Python's `random.Random(20261202).choices`: 2 wrong (`điêng`, `ẳn`) and 1 (`nhửng`). All three are
+300 shown words per typist, drawn from the first run's `.shown` files with their counts as weights,
+each typist with a fresh generator:
+
+```
+python -c 'import random, sys
+rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1], encoding="utf-8")]
+weights = [int(n) for _, n in rows]
+print(*random.Random(20261202).choices([w for w, _ in rows], weights, k=300))' OUT/plain.shown
+```
+
+2 wrong (`điêng`, `ẳn`) and 1 (`nhửng`). All three are
 listed words. `điêng` is half of `điêng điếng`, so it stays.
 
 Against the predictions, over all runs with the frozen or earlier lists: hidden words in the plain
@@ -6444,7 +6453,7 @@ into a vector of letters; it now looks at the last letters only. Three runs afte
 3.8 ms longer. Those builds were timed with the drop and always in the same order; timed without the
 drop and with the order alternating, 100 builds have p50 31.9 and 36.1 ms, p95 33.0 and 37.8, p99 33.7
 and 42.3, max 34.8 and 43.5. The time to read the lists is not in these figures. Xeon E5-2696 v4, load
-average 9 to 24, so these are ceilings.
+average 9 to 24; an idle machine was not measured.
 
 Changes to the lists after the gate, not graded again. They were partly prompted by `forum-5`: `síp`,
 `muay`, `luang`, `coóng` and `lêô` came from its graded samples, `vali`, `gruzia` and `costa` from its
