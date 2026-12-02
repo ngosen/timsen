@@ -6353,3 +6353,94 @@ makes the learned box save 2.38 points of keys over the table box, where present
 with half the wrong guesses left, restoring as shown stays 0.09 points above present learning at
 a quarter. The gate passes, so Ngó Sen may learn such words. The chat set was deleted after the
 series.
+
+## 2026-12-02 · What a spelling rule takes out of the suggestion box
+
+The table counts typos as well as words, so the box offers `đâuo`, `đầuu` and `đâuu` once `đâu` is
+typed. `Completer::with_rule` lets an input method hide words. Ngó Sen's rule: a word of the table
+shows if it is in Ngó Sen's Vietnamese word list (`vietnamese.cm.dict`), in either tone placement,
+or in a keep list, and is not in a junk list. Does it hide words a typist wants?
+
+Setup: `examples/rule_eval`, the small table (`small-v3-nosubs`, sha256 `08210b6b9b1cc2df`),
+`forum-3` and `forum-5` through `research.crosscheck`, nothing learned, the box looked at after
+every key. One typist types no marks and reads the context as restored; the other types Telex and
+reads it as written. A unit is one hidden word in one box of `Completer::new`.
+
+```
+cargo run --release --example rule_eval -- TABLE RUNS TRUTH OUT 20261202 vietnamese.cm.dict \
+    suggest-keep.txt --junk suggest-junk.txt --meant meant.txt
+```
+
+How the lists were made: the English words of Ngó Sen's `english-common.txt` the table has, except
+unmarked forms of listed words (`that`, `my`); hand-picked brands, names and loanwords; correct
+Vietnamese words the list lacks, found by reading every off-list word of the table with marks and
+the words `forum-3` hides most. The junk list holds listed forms that are no words. `meant.txt` holds
+unmarked forms of listed words and chat spellings, which are hidden on purpose.
+
+| List | Lines | sha256 |
+| --- | --- | --- |
+| `vietnamese.cm.dict` | 7,896 | `1b7f9b8bcd12edba` |
+| keep, frozen before `forum-5` | 3,989 | `d38462bdf7415cee` |
+| junk, frozen before `forum-5` | 20 | `aa4dead4fab816a4` |
+| `meant.txt`, frozen before `forum-5` | 833 | `1d86707ef4c2b0c0` |
+| keep, final | 4,001 | `593b74daffa9412f` |
+| junk, final | 38 | `bab37f2627f04997` |
+
+Gate, fixed before the run: of 300 units drawn at random per typist on `forum-5`, at most 7 are
+correct words (upper end of the 95% Wilson interval at most 5%). Graded by hand by the agent that
+made the lists: correct is a correctly spelled Vietnamese word, or a loanword, brand, name or place
+common in Vietnamese text. A foreign name or word Vietnamese text seldom uses (`anhalt`, Latin
+species) or a site name written as one word is hidden on purpose and counted apart.
+
+Predictions, written before the first run: 10% to 25% of the plain typist's boxes have a hidden word
+and 25% to 45% of the Telex typist's; the same word at another tone place is under 1% of boxes without
+the rule and 0 with it; y for i 0.05% to 0.5%; 0.5% to 2% of restored words are hidden; the rule
+leaves a box shorter in under 10% (plain) and 20% to 40% (Telex); over half of the Telex typist's
+hidden units come once the word is complete; building takes up to 5 ms longer; p99 of a call under
+3 ms both ways and within 10%. Written after `forum-3` and before `forum-5`: 0 to 5 correct units
+per typist, 15 to 60 foreign ones (plain) and 5 to 35 (Telex).
+
+Result, `forum-5` with the frozen lists:
+
+| | Plain | Telex |
+| --- | --- | --- |
+| boxes with a word | 146,412 | 186,669 |
+| with a hidden word | 9.81% | 12.25% |
+| units hidden, meant | 19,466 and 2,036 | 31,402 and 1,349 |
+| boxes left shorter | 7.24% | 10.02% |
+| same word, other tone place: without, with the rule | 0.199%, 0 | 0.320%, 0 |
+| same word, y for i, with the rule | 0.059% | 0.051% |
+| correct units of 300 | 2 (`síp`, `luang`) | 3 (`muay`, `lêô`, `coóng`) |
+| upper end of the interval | 2.40% | 2.90% |
+| foreign and site names of 300 | 94 | 42 |
+| p99 of a call: without, with the rule | 1.247, 1.224 ms | 1.162, 1.142 ms |
+
+The gate passes for both typists. `forum-3` gave 9.4% and 12.1% of boxes with a hidden word with the
+same lists. Restoring gave 49 hidden words of 47,913 on `forum-5`, 28 of them `ko`.
+
+300 shown words per typist, drawn by their counts from the ruled box on `forum-5`: 2 wrong (`điêng`,
+`ẳn`) and 1 (`nhửng`). All three are listed words. `điêng` is half of `điêng điếng`, so it stays.
+
+Against the predictions, over all runs with the frozen or earlier lists: hidden words in the plain
+typist's boxes 9.4% to 10.4%, partly under; in the Telex typist's 12.1% to 12.9%, missed; tone place
+and y for i held; restored words 0.10% to 0.45%, missed low; shorter boxes, plain held, Telex about 10%, missed;
+p99 held; correct units held; foreign units missed high, as Latin species and foreign places fill
+rare prefixes. Whether most Telex units come at a complete word was not measured.
+
+Building: the first version of the rule took 5.9 and 6.1 ms longer at the median of 100 alternate
+builds (32.9 to 38.8 ms, 31.9 to 38.0 ms), over the 5 ms asked. `with_style` collected every word
+into a vector of letters; it now looks at the last letters only. Three runs after that: 4.3, 4.1 and
+3.8 ms longer. The time to read the lists is not in these figures. Xeon E5-2696 v4, load average 16
+to 24, so these are ceilings.
+
+Changes to the lists after the gate, not graded again. Keep: `síp`, `muay`, `luang`, `coóng`, `lêô`,
+`vali`, `gruzia`, `costa`, `silic`, `caro`, `dinamo`, `siberi`. Junk: 18 listed forms that are no words,
+taken from the marked words `forum-3` shows that none of the other test texts but `forum-5` writes:
+`tiềng`, `tiêng`, `nênh`, `nhửng`, `thiềng`, `ởi`, `ởn`, `miêng`, `bẳng`, `nhiêm`, `ngưởi`, `chắng`,
+`nhìu`, `ấng`, `dịnh`, `lơng`, `đên`, `ẩng`. They hide 347 (plain) and 1,792 (Telex) more units on
+`forum-5`. Ngó Sen ships the final lists.
+
+Conclusion: the rule changes about one box in ten. What it hides is nearly all typos, foreign names
+and site names; the upper end of the interval puts words a typist would miss at 2.9%. One reader
+graded the samples. Two rows with one word spelled with y and with i are 0.05% to 0.10% of boxes; a
+list of such pairs can remove them.
