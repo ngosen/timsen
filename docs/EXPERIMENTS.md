@@ -6363,8 +6363,8 @@ or in a keep list, and is not in a junk list. Does it hide words a typist wants?
 
 Setup: `examples/rule_eval`, the small table (`small-v3-nosubs`, sha256 `08210b6b9b1cc2df`),
 `forum-3` and `forum-5` through `research.crosscheck`, nothing learned, the box looked at after
-every key. One typist types no marks and reads the context as restored; the other types Telex and
-reads it as written. A unit is one hidden word in one box of `Completer::new`.
+every key. One typist types no marks and reads the context as restored; the other types Telex through
+bamboo-core and reads the context as written. A unit is one hidden word in one box of `Completer::new`.
 
 ```
 cargo run --release --example rule_eval -- TABLE RUNS TRUTH OUT 20261202 vietnamese.cm.dict \
@@ -6400,26 +6400,37 @@ hidden units come once the word is complete; building takes up to 5 ms longer; p
 3 ms both ways and within 10%. Written after `forum-3` and before `forum-5`: 0 to 5 correct units
 per typist, 15 to 60 foreign ones (plain) and 5 to 35 (Telex).
 
-Result, `forum-5` with the frozen lists:
+A first run typed Telex by a rule of its own, not through bamboo-core, and counted the live guess of
+the last words as the restored text. Its figures were 12.25% of Telex boxes, 3 correct and 42 foreign
+Telex units, and 49 restored words. The tool was corrected after review and run again with the same
+lists and seed. Predicted for the rerun: the plain typist's figures and sample unchanged, Telex boxes
+within 500, hidden share 12.0% to 12.5%, 0 to 6 correct and 30 to 60 foreign Telex units, 49 ± 15
+restored words, building 3 to 5 ms longer. All held.
+
+Result, `forum-5` with the frozen lists, corrected tool:
 
 | | Plain | Telex |
 | --- | --- | --- |
-| boxes with a word | 146,412 | 186,669 |
-| with a hidden word | 9.81% | 12.25% |
-| units hidden, meant | 19,466 and 2,036 | 31,402 and 1,349 |
+| boxes with a word | 146,412 | 186,695 |
+| with a hidden word | 9.81% | 12.36% |
+| units hidden, meant | 19,466 and 2,036 | 31,661 and 1,349 |
 | boxes left shorter | 7.24% | 10.02% |
-| same word, other tone place: without, with the rule | 0.199%, 0 | 0.320%, 0 |
-| same word, y for i, with the rule | 0.059% | 0.051% |
-| correct units of 300 | 2 (`síp`, `luang`) | 3 (`muay`, `lêô`, `coóng`) |
-| upper end of the interval | 2.40% | 2.90% |
-| foreign and site names of 300 | 94 | 42 |
-| p99 of a call: without, with the rule | 1.247, 1.224 ms | 1.162, 1.142 ms |
+| same word, other tone place: without, with the rule | 0.199%, 0 | 0.303%, 0 |
+| two rows alike but for y and i, with the rule | 0.059% | 0.051% |
+| correct units of 300 | 2 (`síp`, `luang`) | 2 (`satoshi`, `đãn`) |
+| upper end of the interval | 2.40% | 2.40% |
+| foreign and site names of 300 | 94 | 39 |
+| calls timed, each way | 159,783 | 222,113 |
+| without the rule: p50, p95, p99, max | 0.054, 0.565, 1.238, 2.079 ms | 0.054, 0.547, 1.160, 1.998 ms |
+| with the rule: p50, p95, p99, max | 0.056, 0.572, 1.210, 1.898 ms | 0.056, 0.557, 1.139, 2.002 ms |
 
-The gate passes for both typists. `forum-3` gave 9.4% and 12.1% of boxes with a hidden word with the
-same lists. Restoring gave 49 hidden words of 47,913 on `forum-5`, 28 of them `ko`.
+The gate passes for both typists. 245 Telex words end as other text than the word, as `test` does.
+`forum-3` gave 9.4% and 12.1% of boxes with a hidden word with the same lists (first tool). Restoring
+gave 52 hidden words of 47,913 on `forum-5`, 28 of them `ko`.
 
-300 shown words per typist, drawn by their counts from the ruled box on `forum-5`: 2 wrong (`điêng`,
-`ẳn`) and 1 (`nhửng`). All three are listed words. `điêng` is half of `điêng điếng`, so it stays.
+300 shown words per typist from the first run's `.shown` files, drawn with their counts as weights by
+Python's `random.Random(20261202).choices`: 2 wrong (`điêng`, `ẳn`) and 1 (`nhửng`). All three are
+listed words. `điêng` is half of `điêng điếng`, so it stays.
 
 Against the predictions, over all runs with the frozen or earlier lists: hidden words in the plain
 typist's boxes 9.4% to 10.4%, partly under; in the Telex typist's 12.1% to 12.9%, missed; tone place
@@ -6430,17 +6441,24 @@ rare prefixes. Whether most Telex units come at a complete word was not measured
 Building: the first version of the rule took 5.9 and 6.1 ms longer at the median of 100 alternate
 builds (32.9 to 38.8 ms, 31.9 to 38.0 ms), over the 5 ms asked. `with_style` collected every word
 into a vector of letters; it now looks at the last letters only. Three runs after that: 4.3, 4.1 and
-3.8 ms longer. The time to read the lists is not in these figures. Xeon E5-2696 v4, load average 16
-to 24, so these are ceilings.
+3.8 ms longer. Those builds were timed with the drop and always in the same order; timed without the
+drop and with the order alternating, 100 builds have p50 31.9 and 36.1 ms, p95 33.0 and 37.8, p99 33.7
+and 42.3, max 34.8 and 43.5. The time to read the lists is not in these figures. Xeon E5-2696 v4, load
+average 9 to 24, so these are ceilings.
 
-Changes to the lists after the gate, not graded again. Keep: `síp`, `muay`, `luang`, `coóng`, `lêô`,
-`vali`, `gruzia`, `costa`, `silic`, `caro`, `dinamo`, `siberi`. Junk: 18 listed forms that are no words,
-taken from the marked words `forum-3` shows that none of the other test texts but `forum-5` writes:
-`tiềng`, `tiêng`, `nênh`, `nhửng`, `thiềng`, `ởi`, `ởn`, `miêng`, `bẳng`, `nhiêm`, `ngưởi`, `chắng`,
-`nhìu`, `ấng`, `dịnh`, `lơng`, `đên`, `ẩng`. They hide 347 (plain) and 1,792 (Telex) more units on
-`forum-5`. Ngó Sen ships the final lists.
+Changes to the lists after the gate, not graded again. They were partly prompted by `forum-5`: `síp`,
+`muay`, `luang`, `coóng` and `lêô` came from its graded samples, `vali`, `gruzia` and `costa` from its
+restored words, `nhửng` from its shown words. So `forum-5` cannot judge the final lists. Keep: those
+eight, `silic`, `caro`, `dinamo`, `siberi`. Junk: 18 listed forms that are no words: `tiềng`, `tiêng`,
+`nênh`, `nhửng`, `thiềng`, `ởi`, `ởn`, `miêng`, `bẳng`, `nhiêm`, `ngưởi`, `chắng`, `nhìu`, `ấng`, `dịnh`,
+`lơng`, `đên`, `ẩng`, picked from the marked words the box showed on `forum-3` that `forum-1` to
+`forum-4`, `wiki`, `subs` and `dialogue-1` to `-8` never write. They are the only words the final lists
+hide and the frozen ones did not. With the final lists 19,750 (plain) and 33,389 (Telex) units are
+hidden on `forum-5`. Ngó Sen ships the final lists.
 
-Conclusion: the rule changes about one box in ten. What it hides is nearly all typos, foreign names
-and site names; the upper end of the interval puts words a typist would miss at 2.9%. One reader
-graded the samples. Two rows with one word spelled with y and with i are 0.05% to 0.10% of boxes; a
-list of such pairs can remove them.
+Conclusion: on `forum-5` the rule hides a word in 10% to 12% of boxes, mostly typos and foreign names.
+Of the hidden units outside `meant.txt`, at most 2.4% are words this grading calls correct, by the
+interval; counting foreign and site names as losses too it is 96 and 41 of 300. This holds for the
+frozen lists, one reader and these two typists. It says how often a hidden row is a right word, not how
+often it is the word being typed. Two rows alike but for y and i are 0.05% to 0.10% of boxes; a checked
+pair list can remove those that are one word, which `hy` and `hi` are not.

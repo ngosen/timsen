@@ -4,19 +4,20 @@
 //!        [--meant FILE]
 //! RUNS and TRUTH come from `research.crosscheck`. A word of the table shows if it is in a LIST, in
 //! either tone placement, and not in `--junk`. Nothing is learned. Two typists look at the box after
-//! every key. One types no marks and reads the context as restored. The other types Telex, shapes
-//! right after their letters and the tone last, and reads the context as written.
+//! every key. One types no marks and reads the context as restored. The other types Telex through
+//! bamboo-core, shapes right after their letters and the tone last, and reads the context as written.
 //!
-//! For each typist it counts boxes, boxes of `Completer::new` with a hidden word, boxes with the same
-//! word twice and, for the first typist, the restored words the rule hides. Words of `--meant` are
-//! hidden on purpose and counted apart. It writes to OUT, per typist, every hidden word and every
-//! word the ruled box shows with its count, and 300 random hidden words, one unit for each time a
-//! box showed one, drawn with SEED.
+//! For each typist it counts boxes, boxes of `Completer::new` with a hidden word, boxes with two
+//! spellings of one word and, for the first typist, the restored words the rule hides. Words of
+//! `--meant` are hidden on purpose and counted apart. It writes to OUT, per typist, every hidden
+//! word and every word the ruled box shows with its count, and 300 random hidden words, one unit
+//! for each time a box showed one, drawn with SEED.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
+use bamboo_core::{Config, Engine, InputMethod, Mode, W2uMode};
 use timsen::{Completer, Table, ToneStyle, Typing};
 
 const BOX: usize = 3;
@@ -57,37 +58,40 @@ fn letter(c: char) -> (char, char, Option<char>, Option<char>) {
         .unwrap_or((c, c, None, None))
 }
 
-/// What the field shows and the keys pressed, after each key of `word` typed in Telex.
-fn telex(word: &str) -> Vec<(String, String)> {
+/// The Telex keys of a word: shapes right after their letters, the tone last.
+fn telex_keys(word: &str) -> String {
     let letters: Vec<char> = word.chars().collect();
-    let (mut shown, mut keys, mut steps) = (String::new(), String::new(), Vec::new());
+    let mut keys = String::new();
     let mut i = 0;
     while i < letters.len() {
         let (toneless, base, shape, _) = letter(letters[i]);
-        // `uow` gives both marks of `ươ`, as it is usually typed.
+        // `uow` gives both marks of `ươ`, as it is usually typed, once a letter follows.
         if toneless == 'ư' && letters.get(i + 1).is_some_and(|&c| letter(c).0 == 'ơ') {
-            for (key, show) in [('u', "u"), ('o', "uo"), ('w', "ươ")] {
-                keys.push(key);
-                steps.push((format!("{shown}{show}"), keys.clone()));
-            }
-            shown.push_str("ươ");
+            keys.push_str(if i + 2 == letters.len() {
+                "uoww"
+            } else {
+                "uow"
+            });
             i += 2;
             continue;
         }
         keys.push(base);
-        steps.push((format!("{shown}{base}"), keys.clone()));
-        shown.push(toneless);
-        if let Some(shape) = shape {
-            keys.push(shape);
-            steps.push((shown.clone(), keys.clone()));
-        }
+        keys.extend(shape);
         i += 1;
     }
-    if let Some(tone) = letters.iter().find_map(|&c| letter(c).3) {
-        keys.push(tone);
-        steps.push((word.to_string(), keys));
-    }
-    steps
+    keys.extend(letters.iter().find_map(|&c| letter(c).3));
+    keys
+}
+
+/// Set up as Ngó Sen does, but with the tone placement of the test sets (`hoà`).
+fn telex_engine() -> Engine {
+    let config = Config::builder()
+        .free_tone_marking(true)
+        .std_tone_style(false)
+        .auto_correct(false)
+        .w2u_mode(W2uMode::Everywhere)
+        .build();
+    Engine::with_config(InputMethod::telex(), config)
 }
 
 /// The letters and the tone of a word, wherever the tone sits.
@@ -119,6 +123,8 @@ struct Tally {
     hidden: usize,
     meant: usize,
     short: usize,
+    /// Words whose keys leave other text than the word, as `test` leaves `tét`.
+    other_text: usize,
     /// Boxes with the same word twice, without the rule and with it: by tone place, by y and i.
     same_place: [usize; 2],
     same_y: [usize; 2],
@@ -172,7 +178,13 @@ impl Eval<'_> {
             if distinct(without_y) < places {
                 t.same_y[i] += 1;
                 if i == 1 {
-                    *t.y_pairs.entry(offered.join(" ")).or_default() += 1;
+                    let twins = offered.iter().filter(|w| {
+                        offered
+                            .iter()
+                            .any(|o| o != *w && without_y(o) == without_y(w))
+                    });
+                    let pair = twins.cloned().collect::<Vec<_>>().join(" ");
+                    *t.y_pairs.entry(pair).or_default() += 1;
                 }
             }
         }
@@ -205,7 +217,7 @@ impl Eval<'_> {
             }
             typing.push(word);
         }
-        for word in typing.guess(ToneStyle::New) {
+        for word in typing.finish(ToneStyle::New) {
             restored.boxes += 1;
             if self.hidden.contains(&word) {
                 *restored.hidden_words.entry(word).or_default() += 1;
@@ -215,10 +227,15 @@ impl Eval<'_> {
 
     fn type_telex(&self, truth: &str, t: &mut Tally) {
         let words: Vec<&str> = truth.split(' ').collect();
+        let mut engine = telex_engine();
         for (i, word) in words.iter().enumerate() {
-            for (typed, keys) in telex(word) {
-                self.look(&words[..i], &typed, &keys, t);
+            engine.reset();
+            let (keys, mut typed) = (telex_keys(word), String::new());
+            for (at, key) in keys.char_indices() {
+                typed = engine.process(&key.to_string(), Mode::Vietnamese);
+                self.look(&words[..i], &typed, &keys[..at + key.len_utf8()], t);
             }
+            t.other_text += usize::from(without_place(&typed) != without_place(word));
         }
     }
 }
@@ -263,9 +280,9 @@ fn counted(words: &HashMap<String, usize>) -> String {
 fn percentiles(mut times: Vec<Duration>) -> String {
     times.sort_unstable();
     let at = |p: f64| times[((times.len() - 1) as f64 * p).round() as usize].as_secs_f64() * 1e3;
-    [("p50", 0.5), ("p99", 0.99), ("p99.9", 0.999), ("max", 1.0)]
-        .map(|(name, p)| format!("{name} {:.3} ms", at(p)))
-        .join(", ")
+    let parts = [("p50", 0.5), ("p95", 0.95), ("p99", 0.99), ("max", 1.0)]
+        .map(|(name, p)| format!("{name} {:.3} ms", at(p)));
+    format!("{} timed: {}", times.len(), parts.join(", "))
 }
 
 fn report(name: &str, out: &str, seed: u64, t: Tally) -> std::io::Result<()> {
@@ -274,13 +291,17 @@ fn report(name: &str, out: &str, seed: u64, t: Tally) -> std::io::Result<()> {
     println!("  with a hidden word: {}", share(t.with_hidden));
     println!("  hidden words: {}, and {} meant", t.hidden, t.meant);
     println!("  fewer words with the rule: {}", share(t.short));
+    println!("  words that end as other text: {}", t.other_text);
     for (i, rule) in ["without", "with"].into_iter().enumerate() {
         println!("  {rule} the rule:");
         println!(
             "    same word, other tone place: {}",
             share(t.same_place[i])
         );
-        println!("    same word, y for i: {}", share(t.same_y[i]));
+        println!(
+            "    two words alike but for y and i: {}",
+            share(t.same_y[i])
+        );
         println!("    {}", percentiles(t.times[i].clone()));
     }
     std::fs::write(format!("{out}/{name}.hidden"), counted(&t.hidden_words))?;
@@ -320,20 +341,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for path in lists {
         listed.extend(read_words(path)?);
     }
-    listed.retain(|w| !junk.contains(w));
-    let shows = |new: &str, old: &str| listed.contains(new) || listed.contains(old);
+    let has =
+        |words: &HashSet<String>, new: &str, old: &str| words.contains(new) || words.contains(old);
+    let shows = |new: &str, old: &str| has(&listed, new, old) && !has(&junk, new, old);
     let build = || Completer::with_rule(&table, shows, |_, _| false);
     let mut times = [Vec::new(), Vec::new()];
-    for _ in 0..BUILDS {
-        let start = Instant::now();
-        drop(Completer::new(&table));
-        times[0].push(start.elapsed());
-        let start = Instant::now();
-        drop(build());
-        times[1].push(start.elapsed());
+    for round in 0..BUILDS {
+        for i in [round % 2, 1 - round % 2] {
+            let start = Instant::now();
+            let built = if i == 0 {
+                Completer::new(&table)
+            } else {
+                build()
+            };
+            times[i].push(start.elapsed());
+            drop(built);
+        }
     }
     let [without, with] = times.map(percentiles);
-    println!("{BUILDS} builds without the rule: {without}\n{BUILDS} builds with it: {with}");
+    println!("builds without the rule, {without}\nbuilds with it, {with}");
     let (all, ruled) = (Completer::new(&table), build());
 
     let visible = offered(&ruled, &table);
