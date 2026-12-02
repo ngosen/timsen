@@ -195,9 +195,10 @@ impl Text<'_> {
             Some(personal) => Typing::with_personal(personal),
             None => Typing::new(self.table),
         };
-        // Each typist, Tab alone and Tab or digit for each box, picks other words, so reading
-        // the picks as written gives each its own context.
-        let typists = if self.sure_picks { 2 * keys.len() } else { 1 };
+        // Each typist, Tab alone and Tab or digit for each box, picks other words and types other
+        // codes, so reading either as written gives each its own context.
+        let separate = self.sure_picks || self.sure_codes;
+        let typists = if separate { 2 * keys.len() } else { 1 };
         let mut typings: Vec<Typing> = (0..typists).map(|_| new_typing()).collect();
         let mut i = 0;
         while i < plain.len() {
@@ -228,7 +229,7 @@ impl Text<'_> {
             // Typed as its code, it is committed as the code's text.
             let by_code = code.is_some_and(|c| c < letters.len());
             let mut best = vec![(base, base); keys.len()];
-            if self.sure_picks {
+            if separate {
                 for (b, best) in best.iter_mut().enumerate() {
                     let tab = self.fewest_keys(personal, &typings[2 * b], &letters, want, b, seen);
                     let digits =
@@ -238,8 +239,10 @@ impl Text<'_> {
                 for (t, typing) in typings.iter_mut().enumerate() {
                     let (tab, digits) = best[t / 2];
                     let picked = if t % 2 == 0 { tab } else { digits } < base;
-                    if picked {
+                    if picked && self.sure_picks {
                         typing.push_either(want, want);
+                    } else if picked {
+                        typing.push(word);
                     } else if by_code {
                         self.push_code_word(typing, word, want);
                     } else {
@@ -776,12 +779,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let k = &keys[0];
     let saved = |keys: usize| 100.0 * (k.base - keys) as f64 / k.base as f64;
     println!(
-        "words {}  keys {}  Tab saves {:.2}%  Tab or digit saves {:.2}%  digits add {:.2} points",
+        "words {}  keys {}  Tab saves {:.2}%  Tab or digit saves {:.2}%  digits add {:.2} points  \
+         ({} and {} keys)",
         k.words,
         k.base,
         saved(k.tab),
         saved(k.digits),
-        saved(k.digits) - saved(k.tab)
+        saved(k.digits) - saved(k.tab),
+        k.tab,
+        k.digits
     );
     if let Some(b) = keys.get(1) {
         println!(
