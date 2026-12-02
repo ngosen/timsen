@@ -6325,3 +6325,29 @@ rest of this evaluator reads them without `--sure`.
 Prediction for the fourth run, chat, 5-fold: words learned and restoring counts as in the second
 and third runs; `accepted` against `fixes` at 0.25 within 0.1 of the third run's 1.54 points
 (runs starting with a code are few), so the gate still passes.
+
+Fourth run. Check held: words learned and restoring counts are the second run's in every mode.
+
+| Learns | A, B (Tab) | A, B (Tab or digit) | B against A: Tab, Tab or digit |
+| --- | --- | --- | --- |
+| `fixes`, unfixed 0 | 434,790, 430,290 | 395,310, 385,875 | +0.91, +1.90 |
+| `fixes`, unfixed 0.25 | 434,973, 430,879 | 395,564, 387,350 | +0.82, +1.65 |
+| `accepted`, unfixed 0 | 434,062, 422,090 | 394,567, 377,400 | +2.41, +3.46 |
+| `accepted`, unfixed 0.1 | 434,097, 422,148 | 394,655, 377,645 | +2.41, +3.42 |
+| `accepted`, unfixed 0.25 | 434,153, 422,349 | 394,650, 378,106 | +2.38, +3.33 |
+| `accepted`, unfixed 0.5 | 434,263, 423,443 | 394,845, 379,544 | +2.18, +3.08 |
+| `order-fixes`, 0.25 | 435,039, 431,754 | 395,656, 389,375 | +0.66, +1.26 |
+| `order-accepted`, 0.25 | 434,219, 424,288 | 394,744, 381,280 | +2.00, +2.71 |
+
+Against the gate: at 0.25, `accepted` gains 7,710 keys more than `fixes` (11,804 against 4,094),
+1.55 points (asked: 1.0), and shows 1.23 points more words right. The gate passes. Against the
+prediction: counts unchanged, held; 1.55 points, 0.01 from the third run, held. `order-`: 1.34.
+
+Conclusion of the entry: both arms share one simulated typist, who follows Ngó Sen's rules for
+the first word, put-backs and codes, but counts a plain word left as typed as `-marked` does.
+For that typist, who types no marks and leaves a quarter of wrong guesses, learning the words
+restoring marked and the typist left alone makes the learned box save 2.38 points of keys over
+the table box, where Ngó Sen's present learning saves 0.82, and Ngó Sen shows 75.9% of words
+right where it shows 74.7%. Even with half the wrong guesses left, restoring as shown stays 0.09
+points above present learning at a quarter. The gate passes, so Ngó Sen may learn such words.
+The chat set was deleted after the series.
