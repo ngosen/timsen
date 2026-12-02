@@ -7,8 +7,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 ### Added
 
 - Suggestion box: `Completer::with_twins` takes pairs of words that are two spellings of one (`lý`,
-  `lí`) and offers the better of the two, filling the box with the next word. Without it nothing
-  changes.
+  `lí`) and offers the better of the two, filling the box with the next word if there is one. Without
+  it nothing changes.
 - Fading what is learned: `Dictionary::set_fade(Some(cap))` halves every learned n-gram that holds
   a word the table lacks whenever learning takes those words over `cap` (`Personal::new_weight`),
   so a slip left alone is forgotten while the table's words keep their counts. Off by default.

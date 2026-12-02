@@ -188,6 +188,29 @@ fn two_spellings_of_one_word_take_one_row() {
 }
 
 #[test]
+fn a_word_keeps_the_first_pair_it_is_given() {
+    let t = table();
+    let all = every_offer(&t, &["bàn"], "t");
+    let [a, b, c] = [0, 1, 2].map(|i| all[i].as_str());
+    let completer = Completer::new(&t)
+        .with_twins(&t, &[(a, b), (a, c)])
+        .with_twins(&t, &[(b, c)]);
+    let offered = completer.complete(&t, &["bàn"], "t", "t", 3, ToneStyle::New);
+    assert_eq!(offered, [0, 2, 3].map(|i| all[i].clone()));
+}
+
+#[test]
+fn asking_for_every_word_with_pairs_gives_every_word_but_one() {
+    let t = table();
+    let all = every_offer(&t, &["bàn"], "t");
+    let c = Completer::new(&t).with_twins(&t, &[(&all[0], &all[1])]);
+    for n in [usize::MAX, usize::MAX / 2 + 1] {
+        let offered = c.complete(&t, &["bàn"], "t", "t", n, ToneStyle::New);
+        assert_eq!(offered.len(), all.len() - 1);
+    }
+}
+
+#[test]
 fn without_spelling_pairs_nothing_changes() {
     let t = table();
     let c = Completer::new(&t).with_twins(&t, &[]);
@@ -198,23 +221,33 @@ fn without_spelling_pairs_nothing_changes() {
     }
 }
 
+/// First letters with enough words on offer after `bàn` to fill the box and have some left.
+fn crowded_letters() -> Vec<String> {
+    let t = table();
+    let letters: Vec<String> = ('a'..='z')
+        .map(String::from)
+        .filter(|l| every_offer(&t, &["bàn"], l).len() > 4)
+        .collect();
+    assert!(letters.len() > 1, "{letters:?}");
+    letters
+}
+
 proptest! {
     #[test]
     fn spelling_pairs_leave_the_first_of_each_pair_and_a_full_box(
         order in any::<u64>(),
-        letter in "[a-z]",
-        n in 0usize..5,
+        letter in prop::sample::select(crowded_letters()),
+        n in 2usize..5,
         paired in 0usize..12,
     ) {
         let t = table();
         let all = every_offer(&t, &["bàn"], &letter);
-        let mut words: Vec<&str> = all.iter().map(String::as_str).collect();
-        // Any pairing of the words on offer will do.
+        // The first two words make a pair, so one always goes; any pairing of the rest will do.
+        let mut words: Vec<&str> = all[2..].iter().map(String::as_str).collect();
         words.sort_by_key(|w| w.bytes().fold(order, |h, b| h.rotate_left(5) ^ u64::from(b)));
-        let pairs: Vec<(&str, &str)> = words
-            .chunks_exact(2)
-            .take(paired)
-            .map(|p| (p[0], p[1]))
+        let rest = words.chunks_exact(2).take(paired).map(|p| (p[0], p[1]));
+        let pairs: Vec<(&str, &str)> = std::iter::once((all[0].as_str(), all[1].as_str()))
+            .chain(rest)
             .collect();
         let mut left: Vec<&String> = Vec::new();
         for word in &all {

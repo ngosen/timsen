@@ -91,12 +91,15 @@ impl Completer {
     }
 
     /// Offers one row for each of `pairs`, two spellings of one word (`lý`, `lí`): the spelling
-    /// that ranks higher. A word belongs to one pair at most; one the table lacks, or leaves out of
-    /// the box, pairs with nothing. Only the box changes.
+    /// that ranks higher, and another word takes the free row if there is one. A word belongs to the
+    /// first pair that names it; a pair with a word the table lacks is ignored. `table` is the one
+    /// the completer was built from. Only [`Completer::complete`] and
+    /// [`Completer::complete_learned`] change.
     pub fn with_twins(mut self, table: &Table, pairs: &[(&str, &str)]) -> Completer {
         for (a, b) in pairs {
             let (a, b) = (id_of(table, a), id_of(table, b));
-            if a != UNK && b != UNK {
+            let free = |id| id != UNK && !self.twins.contains_key(&id);
+            if a != b && free(a) && free(b) {
                 self.twins.extend([(a, b), (b, a)]);
             }
         }
@@ -214,8 +217,12 @@ impl Completer {
         followers.dedup();
         // Any other word scores by its own count alone, so the n most frequent are enough, or twice
         // as many where one of two may go.
-        let most = if self.twins.is_empty() { n } else { 2 * n };
-        let mut others: Vec<(f64, u32)> = Vec::with_capacity(most + 1);
+        let most = if self.twins.is_empty() {
+            n
+        } else {
+            n.saturating_mul(2)
+        };
+        let mut others: Vec<(f64, u32)> = Vec::new();
         let second = if keys == first { "" } else { keys.as_str() };
         for prefix in [first.as_str(), second] {
             if prefix.is_empty() {
