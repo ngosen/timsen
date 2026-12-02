@@ -245,7 +245,7 @@ proptest! {
         // The first two words make a pair, so one always goes; any pairing of the rest will do.
         let mut words: Vec<&str> = all[2..].iter().map(String::as_str).collect();
         words.sort_by_key(|w| w.bytes().fold(order, |h, b| h.rotate_left(5) ^ u64::from(b)));
-        let rest = words.chunks_exact(2).take(paired).map(|p| (p[0], p[1]));
+        let rest = words.iter().copied().zip(words.iter().copied().skip(1)).step_by(2).take(paired);
         let pairs: Vec<(&str, &str)> = std::iter::once((all[0].as_str(), all[1].as_str()))
             .chain(rest)
             .collect();

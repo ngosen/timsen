@@ -91,9 +91,9 @@ impl Completer {
     }
 
     /// Offers one row for each of `pairs`, two spellings of one word (`lý`, `lí`): the spelling
-    /// that ranks higher, and another word takes the free row if there is one. A word belongs to the
-    /// first pair that names it; a pair with a word the table lacks is ignored. `table` is the one
-    /// the completer was built from. Only [`Completer::complete`] and
+    /// that ranks higher, and another word takes the free row if there is one. Pairs are
+    /// taken in order, and one is skipped if a word of it is already paired or the table lacks it.
+    /// `table` is the one the completer was built from. Only [`Completer::complete`] and
     /// [`Completer::complete_learned`] change.
     pub fn with_twins(mut self, table: &Table, pairs: &[(&str, &str)]) -> Completer {
         for (a, b) in pairs {
