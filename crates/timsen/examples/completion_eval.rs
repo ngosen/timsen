@@ -3,13 +3,15 @@
 //! usage: cargo run --release --example completion_eval TABLE RUNS TRUTH CODES [RAWTEST]
 //!        ... completion_eval TABLE RUNS TRUTH CODES --learned empty|folds|order
 //!        ... completion_eval TABLE RUNS TRUTH CODES --phrases SHARE
+//!        any of the first two with --sure picks|codes|both
 //! RUNS and TRUTH come from `research.crosscheck`; CODES is Ngó Sen's `chat-shorthand.tsv` (key, tab,
 //! expansion). The typist types letters without marks and glances at the box after the first, second
 //! and third letter; the context is the words restoring has shown. Picking a word costs one key
 //! (Tab for the first, a digit for the second or third) and adds its space. Every word costs its
 //! letters plus one key for the space or punctuation after it, or a code's keys plus one when a
 //! code spells it. With RAWTEST, tokens of letters then a digit (`q3`) whose digit the box would take
-//! for a pick are counted as wrong picks. Every call is timed, at every letter of every word.
+//! for a pick are counted as wrong picks. Every call is timed, at every letter of every word; with
+//! `--sure`, only at the letters glanced at, once for each typist.
 //!
 //! With `--learned`, the context is restored with a personal dictionary and two boxes are scored on
 //! it: the box from the table, and the box from the table with the learned counts. `folds` learns
@@ -19,6 +21,13 @@
 //! marks, and with `-meant` also every later occurrence of a word without marks the table lacks.
 //! With `-counted`, what Ngó Sen learns once it goes on counting a word without marks it has
 //! learned: as `-marked`, and such a word every time for as long as the dictionary holds it.
+//! With `-guessed`, what Ngó Sen learns from a typist who types no marks and lets restoring add
+//! them: a word restoring gets wrong, which the typist puts right with its marks, and a word
+//! without marks as with `-marked`; a word restoring gets right is a gap.
+//!
+//! With `--sure picks`, a word the typist picked from the box is context as written, as Ngó Sen
+//! commits it, and each typist reads its own picks; with `--sure codes`, so are the words a code
+//! spells; `--sure both` does both. Without it, every word is context as restoring shows it.
 //!
 //! With `--fade CAP` after an `order` way, the text is also scored with a second dictionary that
 //! is faded whenever it weighs more than CAP: every count halved until it does not. The weight is
@@ -107,6 +116,9 @@ struct Text<'a> {
     completer: &'a Completer,
     codes: &'a HashMap<Vec<String>, usize>,
     longest_code: usize,
+    /// Read a picked word, and the words a code spells, as written rather than restored.
+    sure_picks: bool,
+    sure_codes: bool,
 }
 
 /// What the calls showed besides the keys they save.
@@ -180,10 +192,15 @@ impl Text<'_> {
         keys: &mut [Keys],
         seen: &mut Seen,
     ) {
-        let mut typing = match personal {
+        let new_typing = || match personal {
             Some(personal) => Typing::with_personal(personal),
             None => Typing::new(self.table),
         };
+        // Each typist, Tab alone and Tab or digit for each box, picks other words and types other
+        // codes, so reading either as written gives each its own context.
+        let separate = self.sure_picks || self.sure_codes;
+        let typists = if separate { 2 * keys.len() } else { 1 };
+        let mut typings: Vec<Typing> = (0..typists).map(|_| new_typing()).collect();
         let mut i = 0;
         while i < plain.len() {
             // A code that spells several words is typed as the code.
@@ -191,7 +208,7 @@ impl Text<'_> {
                 .rev()
                 .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)));
             if let Some((n, code_keys)) = group {
-                for (j, p) in plain[i..i + n].iter().enumerate() {
+                for j in 0..n {
                     let cost = if j == 0 { code_keys + 1 } else { 0 };
                     for k in keys.iter_mut() {
                         k.base += cost;
@@ -199,7 +216,9 @@ impl Text<'_> {
                         k.digits += cost;
                         k.words += 1;
                     }
-                    typing.push(p);
+                    for typing in &mut typings {
+                        self.push_code_word(typing, &plain[i + j], &truth[i + j]);
+                    }
                 }
                 i += n;
                 continue;
@@ -208,21 +227,50 @@ impl Text<'_> {
             let letters: Vec<char> = word.chars().collect();
             let code = self.codes.get(std::slice::from_ref(want)).copied();
             let base = code.map_or(letters.len(), |c| c.min(letters.len())) + 1;
-            let shown = typing.guess(ToneStyle::New);
-            let context: Vec<&str> = shown.iter().map(String::as_str).collect();
+            // Typed as its code, it is committed as the code's text.
+            let by_code = code.is_some_and(|c| c < letters.len());
             let mut best = vec![(base, base); keys.len()];
-            for typed in 1..letters.len() {
-                let prefix: String = letters[..typed].iter().collect();
-                let offered = self.boxes(personal, &context, &prefix, seen);
-                if typed <= GLANCES {
-                    for ((tab, digits), offered) in best.iter_mut().zip(&offered) {
-                        if offered.first() == Some(want) {
-                            *tab = (*tab).min(typed + 1);
-                        }
-                        if offered.contains(want) {
-                            *digits = (*digits).min(typed + 1);
+            if separate {
+                for (b, best) in best.iter_mut().enumerate() {
+                    let tab = self.fewest_keys(personal, &typings[2 * b], &letters, want, b, seen);
+                    let digits =
+                        self.fewest_keys(personal, &typings[2 * b + 1], &letters, want, b, seen);
+                    *best = (base.min(tab.0), base.min(digits.1));
+                }
+                for (t, typing) in typings.iter_mut().enumerate() {
+                    let (tab, digits) = best[t / 2];
+                    let picked = if t % 2 == 0 { tab } else { digits } < base;
+                    if picked && self.sure_picks {
+                        typing.push_either(want, want);
+                    } else if picked {
+                        typing.push(word);
+                    } else if by_code {
+                        self.push_code_word(typing, word, want);
+                    } else {
+                        typing.push(word);
+                    }
+                }
+            } else {
+                let shown = typings[0].guess(ToneStyle::New);
+                let context: Vec<&str> = shown.iter().map(String::as_str).collect();
+                for typed in 1..letters.len() {
+                    let prefix: String = letters[..typed].iter().collect();
+                    let offered = self.boxes(personal, &context, &prefix, seen);
+                    if typed <= GLANCES {
+                        for ((tab, digits), offered) in best.iter_mut().zip(&offered) {
+                            if offered.first() == Some(want) {
+                                *tab = (*tab).min(typed + 1);
+                            }
+                            if offered.contains(want) {
+                                *digits = (*digits).min(typed + 1);
+                            }
                         }
                     }
+                }
+                if by_code {
+                    self.push_code_word(&mut typings[0], word, want);
+                } else {
+                    typings[0].push(word);
                 }
             }
             for (k, (tab, digits)) in keys.iter_mut().zip(best) {
@@ -231,9 +279,44 @@ impl Text<'_> {
                 k.tab += tab;
                 k.digits += digits;
             }
-            typing.push(word);
             i += 1;
         }
+    }
+
+    /// A word a code spells: as written with `--sure codes`, else as its letters without marks.
+    fn push_code_word(&self, typing: &mut Typing, plain: &str, written: &str) {
+        if self.sure_codes {
+            typing.push_either(written, written);
+        } else {
+            typing.push(plain);
+        }
+    }
+
+    /// The fewest keys for `want` in box `b` after the context of `typing`, with Tab alone and
+    /// with Tab or digit; `usize::MAX` where the box never offers it in time.
+    fn fewest_keys(
+        &self,
+        personal: Option<&Personal>,
+        typing: &Typing,
+        letters: &[char],
+        want: &str,
+        b: usize,
+        seen: &mut Seen,
+    ) -> (usize, usize) {
+        let shown = typing.guess(ToneStyle::New);
+        let context: Vec<&str> = shown.iter().map(String::as_str).collect();
+        let mut fewest = (usize::MAX, usize::MAX);
+        for typed in 1..letters.len().min(GLANCES + 1) {
+            let prefix: String = letters[..typed].iter().collect();
+            let offered = &self.boxes(personal, &context, &prefix, seen)[b];
+            if offered.first().map(String::as_str) == Some(want) {
+                fewest.0 = fewest.0.min(typed + 1);
+            }
+            if offered.iter().any(|w| w == want) {
+                fewest.1 = fewest.1.min(typed + 1);
+            }
+        }
+        fewest
     }
 }
 
@@ -449,6 +532,9 @@ enum Learns {
     Meant,
     /// As `Marked`, and a word without marks every time while the dictionary alone knows it.
     Counted,
+    /// From a typist who types no marks: a word restoring gets wrong, and a word without marks as
+    /// with `Marked`.
+    Guessed,
 }
 
 struct Learner<'t> {
@@ -477,12 +563,25 @@ impl<'t> Learner<'t> {
                 .fixing(Some(FIX_MARGIN))
                 .may_fix(word)
         };
+        let restored = (self.learns == Learns::Guessed).then(|| {
+            let mut typing = Typing::with_personal(personal);
+            for p in plain {
+                typing.push(p);
+            }
+            typing.finish(ToneStyle::New)
+        });
         let mut written = Vec::with_capacity(truth.len());
-        for (p, w) in plain.iter().zip(truth) {
+        for (i, (p, w)) in plain.iter().zip(truth).enumerate() {
             let right = match self.learns {
                 Learns::Every => true,
+                // Put right with its marks, so typed with them; restored right, it was guessed.
+                Learns::Guessed if p != w => restored
+                    .as_ref()
+                    .is_some_and(|r| r[i].to_lowercase() != w.to_lowercase()),
                 _ if p != w => true,
-                Learns::Marked => unknown(Typing::with_personal(personal), w) && self.meant(w),
+                Learns::Marked | Learns::Guessed => {
+                    unknown(Typing::with_personal(personal), w) && self.meant(w)
+                }
                 Learns::Meant => unknown(Typing::new(self.table), w) && self.meant(w),
                 Learns::Counted => {
                     Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).learned_only(w)
@@ -559,7 +658,17 @@ fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn st
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let (mut sure_picks, mut sure_codes) = (false, false);
+    if let Some(at) = args.iter().position(|a| a == "--sure") {
+        (sure_picks, sure_codes) = match args.get(at + 1).map(String::as_str) {
+            Some("picks") => (true, false),
+            Some("codes") => (false, true),
+            Some("both") => (true, true),
+            _ => return Err("--sure takes picks, codes or both".into()),
+        };
+        args.drain(at..at + 2);
+    }
     let mut share = None;
     let (table, runs, truth, codes, raw, learned) = match &args[..] {
         [t, r, u, c] => (t, r, u, c, None, None),
@@ -574,7 +683,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err("usage: completion_eval TABLE RUNS TRUTH CODES \
                         [RAWTEST | --learned empty|folds|order [--fade CAP [--from WEIGHT] \
-                        [--probe] [--only-new [--library]] [--samples N]] | --phrases SHARE]"
+                        [--probe] [--only-new [--library]] [--samples N]] | --phrases SHARE] \
+                        [--sure picks|codes|both]"
                 .into());
         }
     };
@@ -591,8 +701,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         completer: &completer,
         codes: &codes,
         longest_code: codes.keys().map(Vec::len).max().unwrap_or(1),
+        sure_picks,
+        sure_codes,
     };
     if let Some(share) = share {
+        if sure_picks || sure_codes {
+            return Err("--sure does not go with --phrases".into());
+        }
         phrases_main(&text, share, &runs, &truth);
         return Ok(());
     }
@@ -602,9 +717,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some((mode @ ("folds" | "order"), "marked")) => (Some(mode), Learns::Marked),
         Some((mode @ ("folds" | "order"), "meant")) => (Some(mode), Learns::Meant),
         Some((mode @ ("folds" | "order"), "counted")) => (Some(mode), Learns::Counted),
+        Some((mode @ ("folds" | "order"), "guessed")) => (Some(mode), Learns::Guessed),
         Some(_) => {
             return Err(
-                "--learned takes empty, or folds or order with -marked, -meant or -counted".into(),
+                "--learned takes empty, or folds or order with -marked, -meant, -counted \
+                        or -guessed"
+                    .into(),
             );
         }
         None => (learned, Learns::Every),
@@ -662,12 +780,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let k = &keys[0];
     let saved = |keys: usize| 100.0 * (k.base - keys) as f64 / k.base as f64;
     println!(
-        "words {}  keys {}  Tab saves {:.2}%  Tab or digit saves {:.2}%  digits add {:.2} points",
+        "words {}  keys {}  Tab saves {:.2}%  Tab or digit saves {:.2}%  digits add {:.2} points  \
+         ({} and {} keys)",
         k.words,
         k.base,
         saved(k.tab),
         saved(k.digits),
-        saved(k.digits) - saved(k.tab)
+        saved(k.digits) - saved(k.tab),
+        k.tab,
+        k.digits
     );
     if let Some(b) = keys.get(1) {
         println!(

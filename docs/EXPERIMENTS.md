@@ -5921,3 +5921,150 @@ counts; a line loaded at 0 that does not fade stays; and a line kept for another
 back after a fade once forgotten spellings leave room for it, as on reloading the file, which
 can take the weight over the cap until the next fade. None of these occur in the chat runs,
 whose dictionaries start empty, so the results above stand.
+
+## 2026-12-02 · Picked words and code words as sure context, and a typist who leaves the marks to guessing
+
+Two things the box's measurements so far left out.
+
+First, Ngó Sen commits a word picked from the box, and the words a chat code spells, as written:
+the words after it read it as it is and never guess it again (`Diacritics::committed_as_written`,
+which pushes them with `Run::push_as_typed`). `completion_eval` pushes every word as its letters
+without marks and reads the context restoring makes of them, so a picked `không` can be read back
+as `khong`'s best guess. A comparison with Laban Key's rules, run outside this repository with a
+change to this program that was not kept, gave the table box about 2.9 more points on chat and 3.6
+on `forum-3` (Tab alone) with the true previous words as context; neither number is reproducible
+from this repository, and `forum-5` was not run. How much of that the picks and codes give back
+was not measured.
+
+Second, every learned-box entry so far has a typist who types every mark of the learned text. One
+who types none and lets restoring add them teaches Ngó Sen only the words restoring gets wrong and
+the typist puts right, since a guessed word is not learned; the entry "Does the learned box still
+pay when the dictionary learns as Ngó Sen does?" names this as not measured.
+
+Setup: the table (`small-v3-nosubs`), typist, codes and the chat set of the entries above, the set
+rebuilt in RAM from the same export with `extract_messenger.py 20000 drop all filter-first exact`,
+`research.chat_testset` and `research.crosscheck`; `forum-3` and `forum-5` from `data-store/test`.
+`completion_eval` gets:
+
+- `--sure picks`: a word a typist picked is pushed as written (`Typing::push_either(w, w)`, which
+  keeps it as typed, as `push_context` does inside the crate). Each typist, Tab alone and Tab or
+  digit for each box, keeps its own context, since each picks other words;
+- `--sure codes`: the words a code spells are pushed as written; `--sure both` does both;
+- `--learned folds-guessed` and `order-guessed`: a word with marks is learned only when restoring
+  the run's letters with the dictionary so far gets it wrong, as the typist then types it with its
+  marks; restored right, it is a gap. A word without marks is counted as with `-marked`.
+
+Checks before a scored run, both already run:
+
+- without `--sure` the numbers are those of the entries above: chat 13.32% and 21.22%, `forum-3`
+  22.91% and 31.35%, `forum-5` 24.96% and 33.21%; `--learned folds-marked` 13.65% and 16.23%
+  for Tab alone, 374,474 of 492,328 words learned. The set's sha256 starts `95af470585b6ae54`
+  (runs) and `c47c55f5b9a3818b` (truth), as in the fade series;
+- with `--sure picks` but every word pushed as its letters (a change made for this check only),
+  the numbers must be those without `--sure` to the key.
+
+Decision for the guessing typist, fixed before the run: if the 5-fold learned box against the table
+box gains at least 1.0 point less with `guessed` than with `marked`, Tab alone on chat, a plan
+follows for learning a word restoring marked and the typist left alone. Otherwise the record
+stands. The sure context changes no decision: Ngó Sen already reads picks and codes as written,
+so it only corrects what the earlier entries report.
+
+Prediction, keys saved, in points against the same run without `--sure`:
+
+- table box, `--sure picks`: chat +0.3 to +1.2 (Tab alone) and +0.4 to +1.5 (Tab or digit); the
+  forum sets +0.4 to +1.5 and +0.5 to +1.8, as the box is picked more there;
+- table box, `--sure codes`: +0.1 to +0.6 on each set, both ways;
+- `--sure both`: within 0.2 points of the two added; every gain under the gap to the true context
+  (2.9 on chat, 3.6 on `forum-3`);
+- `--learned folds-marked --sure both`: the learned box against the table box within 0.3 points of
+  the +2.58 above.
+
+Prediction for the guessing typist, chat, 5-fold, without `--sure`:
+
+- `folds-guessed` learns 8% to 18% of the words read (`folds-marked` 76.1%);
+- the learned box against the table box: +0.4 to +1.2 points for Tab alone (+2.58 with `marked`),
+  so the gap is 1.4 to 2.2 points and the plan follows;
+- `order-guessed` within 0.5 points of `folds-guessed`.
+
+The first scored run of `--sure codes` gave the numbers without `--sure` on every set. The change
+covered only codes that spell several words: a word one code spells (`ko`) is scored in the main
+path, which still pushed its letters. Review then found that `--sure codes` alone kept one context
+for every typist, so a word the digit typist picked was still read as the code's text. Both are
+fixed: each typist has its own context whenever `--sure` is given, a picked word is read as written
+only with `picks`, and a word typed by its code and not picked only with `codes`. The program now
+also prints the keys of Tab alone and of Tab or digit.
+
+Second check, after the fixes, with the set rebuilt and its sha256 checked again: with both flags
+on but nothing pushed as written (a change made for this check only), every set gives the keys of
+the run without `--sure`: chat 430,548 and 391,351, `forum-3` 230,001 and 204,843, `forum-5`
+151,692 and 135,019. The numbers below are of this last series.
+
+Results, keys saved and points against the same set without `--sure`, the points worked out from
+the key totals:
+
+| Set | `--sure` | Tab alone | Tab or digit |
+| --- | --- | --- | --- |
+| chat | picks | 13.38% (+0.05) | 21.67% (+0.46) |
+| chat | codes | 13.34% (+0.02) | 21.24% (+0.02) |
+| chat | both | 13.39% (+0.07) | 21.69% (+0.48) |
+| `forum-3` | picks | 22.98% (+0.07) | 32.19% (+0.84) |
+| `forum-3` | codes | 22.93% (+0.01) | 31.36% (+0.01) |
+| `forum-3` | both | 22.99% (+0.08) | 32.20% (+0.86) |
+| `forum-5` | picks | 25.02% (+0.06) | 34.10% (+0.89) |
+| `forum-5` | codes | 24.96% (+0.01) | 33.21% (+0.01) |
+| `forum-5` | both | 25.02% (+0.06) | 34.11% (+0.90) |
+
+In keys saved against the run without `--sure`, `codes` saves 98 and 101 keys on chat, 36 and 30
+on `forum-3`, 13 and 15 on `forum-5`; `picks` 253 and 2,275 on chat.
+
+With `--sure`, the calls and the differences between the two boxes are counted for every typist's
+context, so they are not comparable with runs without it; the keys are.
+
+With `--learned folds-marked --sure both` (run before the review fixes, which do not change `both`),
+the table box saves 13.76% and the learned box 16.29%
+with Tab alone (+2.53), 22.12% and 25.73% with Tab or digit (+3.61).
+
+The guessing typist, chat, without `--sure`:
+
+| Learns | words learned of read | A | B | B against A |
+| --- | --- | --- | --- | --- |
+| `folds-marked` (above) | 374,474 of 492,328 (76.1%) | 13.65% | 16.23% | +2.58 |
+| `folds-guessed` | 62,340 of 492,328 (12.7%) | 13.40% | 13.78% | +0.38 |
+| `order-guessed` | 15,404 of 123,082 (12.5%) | 13.39% | 13.67% | +0.28 |
+
+With Tab or digit, `folds-guessed` gives +0.68 (21.31% and 21.99%). With Tab alone, the table box
+falls too, from 13.65% to 13.40%, as its context is restored with a dictionary that learned less. The learned box
+offers 1 word only the learned counts give, where `folds-marked` offers 3.
+
+Against the decision: `guessed` gains 2.20 points less than `marked`, over the 1.0 asked, so a
+plan follows for learning a word restoring marked and the typist left alone.
+
+Against the prediction:
+
+- `--sure picks`: missed low for Tab alone (+0.05 on chat against +0.3 to +1.2, +0.07 and +0.06
+  on the forum sets against +0.4 to +1.5); held for Tab or digit (+0.46 on chat against +0.4 to
+  +1.5, +0.84 and +0.89 on the forum sets against +0.5 to +1.8);
+- `--sure codes`: missed low, +0.01 to +0.02 against +0.1 to +0.6;
+- `--sure both` is within 0.02 points of the two added; for Tab alone, the only way the true
+  context was run, its gain is far under that gap on chat (+0.07 against 2.9) and on `forum-3`
+  (+0.08 against 3.6);
+- the learned box against the table box with `--sure both`: +2.53, within 0.3 of +2.58, held;
+- `folds-guessed` learns 12.7%, held; its gain of +0.38 missed the range by 0.02, and the gap of
+  2.20 is at its top; `order-guessed` is 0.10 under `folds-guessed`, held.
+
+Conclusion: reading picks and codes as written, as Ngó Sen does, adds almost nothing for Tab
+alone and about half a point on chat, and under a point on the forum sets, for Tab or digit. So
+the 2.9 points of the true context do not come from picks or codes. Guesses, none measured here:
+the first word of the box, which Tab picks, is mostly a word restoring already gets right, and the
+second and third less often; codes spell words restoring nearly always gets right; and the rest of
+the 2.9 points comes from words restoring gets wrong and the typist leaves unfixed while typing on,
+which the typist of this program never fixes. The earlier entries
+underrate the box by under half a point on chat.
+
+A typist who leaves the marks to guessing teaches Ngó Sen an eighth of the words, and the learned
+box then saves 0.38 points more than the table box, not 2.58. Most of what learning gives is lost
+to a typist who types no marks.
+
+Limits: a pick in the learned text is not modelled, and a picked word is not learned, which
+teaches still less; restoring for `guessed` uses `Typing` with the dictionary, not Ngó Sen's run
+with its fixes. The chat set is deleted after the series.
