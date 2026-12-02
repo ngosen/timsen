@@ -6113,3 +6113,60 @@ Prediction, chat, 5-fold:
 - so at 0.25 the box part of the gate passes; restoring lands between 0.5 under and 1.5 above
   `folds-guessed`, and that part could go either way;
 - `order-accepted --unfixed 0.25`: box gain within 0.5 of the 5-fold one.
+
+Checks held. The set's sha256 starts `95af470585b6ae54` and `c47c55f5b9a3818b` as before. With
+`empty`, restoring gets 102,402 of 123,082 words right, and the separate count of `chat.expected`
+against the truth gives 102,402 too. `folds-marked` and `folds-guessed` give the box keys and the
+words learned of the entry above. On `forum-3`, `--unfixed 0` left 0 of 15,679 wrong guesses and
+`--unfixed 1` left 20,893 of 20,893.
+
+Results, chat, points worked out from the key totals; B against A is the learned box against the
+table box:
+
+| Learns | B against A, Tab | Tab or digit | Restoring right |
+| --- | --- | --- | --- |
+| nothing (`empty`) | 0 | 0 | 83.198% |
+| `folds-marked` | +2.58 | +3.48 | 86.827% |
+| `folds-guessed` | +0.38 | +0.67 | 85.065% |
+| `folds-accepted`, unfixed 0 | +2.78 | +3.79 | 88.132% |
+| unfixed 0.1 | +2.75 | +3.79 | 87.844% |
+| unfixed 0.25 | +2.75 | +3.76 | 87.372% |
+| unfixed 0.5 | +2.64 | +3.72 | 86.175% |
+| `order-guessed` | +0.28 | +0.48 | 84.832% |
+| `order-accepted`, unfixed 0.25 | +2.34 | +3.11 | 86.877% |
+
+(The entry above gives +0.68 for `folds-guessed` with Tab or digit, from the rounded
+percentages; the key totals give +0.67.)
+
+`folds-accepted` learns 384,543 to 386,947 of the 492,328 words read (78.1% to 78.6%), against
+374,474 for `folds-marked`. Restoring got 61,896 to 70,604 of them wrong while learning; 6,309,
+16,432 and 35,300 were left so at 0.1, 0.25 and 0.5.
+
+Against the gate: at 0.25 the learned box gains 2.75 points, 2.38 more than `folds-guessed`
+(asked: 1.0), and restoring gets 87.372% right, 2.31 points above `folds-guessed` (asked: no lower
+than 0.1 under). The gate passes, and Ngó Sen may learn such words.
+
+Against the prediction:
+
+- restoring with `empty`, 83.20%: missed low (84% to 87%); `folds-marked` 3.63 points above it
+  and `folds-guessed` 1.87 above: both missed high (1.5 to 3.5, and 0.5 to 1.5);
+- unfixed 0 learns 78.1%, held; its box is 0.20 points above `folds-marked`, held, but its
+  restoring is 1.31 points above, missed (within 0.3 predicted);
+- the cost of leaving wrong guesses, against unfixed 0: 0.29 points of restoring at 0.1, 0.76
+  at 0.25 and 1.96 at 0.5, all held; the box gain at 0.25, +2.75, missed high (+1.6 to +2.4);
+- the gate: the box part passed as predicted; restoring at 0.25 came out 2.31 points above
+  `folds-guessed`, above the range predicted (0.5 under to 1.5 above);
+- `order-accepted` at 0.25 is 0.42 points under the 5-fold gain, held.
+
+Conclusion: learning the words restoring marked and the typist left alone gives the typist who
+types no marks what one who types the marks gets, and a little more: 2.75 points of box gain
+where Ngó Sen now gives 0.38, and restoring 87.4% right where it now gets 85.1%. Leaving wrong
+guesses learned costs restoring, about 0.8 points per quarter left, but even with half of them
+left restoring stays 1.1 points above what Ngó Sen gets today. It does better than `marked`
+because it also learns a word without marks that restoring marked and the typist put back, which
+tells restoring to leave that word alone; this is a reading of the counts, not measured apart.
+
+Limits: how many wrong guesses a typist leaves is not known; the share is set here. The wrong
+guesses left are spread evenly, while a typist may miss the same word every time, which would
+teach it more surely. Restoring is scored on whole runs after typing, not as the words are typed.
+The chat set is deleted after the series.
