@@ -31,8 +31,9 @@
 //! Ngó Sen does: a word put right with its marks is learned; a word put back to its letters is
 //! learned at its third put-back; a word left without marks is counted as with `-marked`. With
 //! `-accepted`, a word restoring marked and the typist left is learned as shown, right or wrong.
-//! In every learned mode, the scored runs are restored with the dictionary and the words right
-//! are counted, as restoring gives them and as Ngó Sen shows them.
+//! The boxes read the run's first word as typed too. In every learned mode, the scored runs are
+//! restored with the dictionary and the words right are counted, as restoring gives them and as
+//! Ngó Sen shows them.
 //!
 //! With `--sure picks`, a word the typist picked from the box is context as written, as Ngó Sen
 //! commits it, and each typist reads its own picks; with `--sure codes`, so are the words a code
@@ -131,6 +132,8 @@ struct Text<'a> {
     /// Read a picked word, and the words a code spells, as written rather than restored.
     sure_picks: bool,
     sure_codes: bool,
+    /// Show the run's first word as typed, as Ngó Sen does, in the context the boxes read.
+    first_as_typed: bool,
 }
 
 /// What the calls showed besides the keys they save.
@@ -263,7 +266,7 @@ impl Text<'_> {
                     }
                 }
             } else {
-                let shown = typings[0].guess(ToneStyle::New);
+                let shown = self.context(&typings[0], plain);
                 let context: Vec<&str> = shown.iter().map(String::as_str).collect();
                 for typed in 1..letters.len() {
                     let prefix: String = letters[..typed].iter().collect();
@@ -295,6 +298,15 @@ impl Text<'_> {
         }
     }
 
+    /// The words typed so far as the boxes read them.
+    fn context(&self, typing: &Typing, plain: &[String]) -> Vec<String> {
+        let mut shown = typing.guess(ToneStyle::New);
+        if let (true, Some(first)) = (self.first_as_typed, shown.first_mut()) {
+            plain[0].clone_into(first);
+        }
+        shown
+    }
+
     /// A word a code spells: as written with `--sure codes`, else as its letters without marks.
     fn push_code_word(&self, typing: &mut Typing, plain: &str, written: &str) {
         if self.sure_codes {
@@ -315,6 +327,7 @@ impl Text<'_> {
         b: usize,
         seen: &mut Seen,
     ) -> (usize, usize) {
+        // Only with `--sure`, which never shows the first word as typed.
         let shown = typing.guess(ToneStyle::New);
         let context: Vec<&str> = shown.iter().map(String::as_str).collect();
         let mut fewest = (usize::MAX, usize::MAX);
@@ -837,13 +850,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
     let completer = Completer::new(&table);
     let built = start.elapsed();
-    let text = Text {
+    let mut text = Text {
         table: &table,
         completer: &completer,
         codes: &codes,
         longest_code: codes.keys().map(Vec::len).max().unwrap_or(1),
         sure_picks,
         sure_codes,
+        first_as_typed: false,
     };
     if let Some(share) = share {
         if sure_picks || sure_codes || unfixed.is_some() {
@@ -879,6 +893,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if unfixed.is_some() != matches!(learns, Learns::Fixes(_) | Learns::Accepted(_)) {
         return Err("--unfixed goes with -fixes and -accepted, and they need it".into());
     }
+    if unfixed.is_some() && (sure_picks || sure_codes) {
+        // A word read as written is not a guess, so its marks would show on a run's first word.
+        return Err("--sure does not go with -fixes and -accepted".into());
+    }
+    text.first_as_typed = unfixed.is_some();
     if let Some(options) = fade_options(args.get(6..).unwrap_or_default())? {
         if learned != Some("order") {
             return Err("--fade goes with --learned order".into());

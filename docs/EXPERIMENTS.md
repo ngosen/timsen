@@ -6266,3 +6266,19 @@ restoring.
 Limits, as for the first run: the share left is set, not measured; wrong guesses left are spread
 evenly, where a typist may miss the same word every time; restoring is scored on whole runs after
 typing. `fixes` at 0.5 was not run. The chat set was deleted after the series.
+
+Second review, before a third run. In `fixes` and `accepted`, the boxes still read the run's
+first word as restoring marked it, where Ngó Sen shows it as typed. This can favour `accepted`,
+which learns more marked words, so the boxes now read the first word as typed in both modes
+(`--sure` is refused with them: a word read as written is not a guess). Also noted, not changed:
+a plain word left as typed is counted as with `-marked`, which stops counting it once the
+dictionary would leave it alone, where Ngó Sen keeps counting a plain word it knows; both arms
+share it, as did the entries above.
+
+Prediction for the third run, chat, 5-fold:
+
+- words learned, restoring right and right as shown: the same counts as the second run, word for
+  word, in every mode (only what the boxes read changed);
+- `folds-marked` and `folds-guessed`: unchanged;
+- `accepted` against `fixes` at 0.25: 1.3 to 1.8 points more box gain (1.73 before), so the gate
+  still passes; `order-` within 0.5 of it.
