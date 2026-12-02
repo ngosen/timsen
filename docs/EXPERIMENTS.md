@@ -6068,3 +6068,48 @@ to a typist who types no marks.
 Limits: a pick in the learned text is not modelled, and a picked word is not learned, which
 teaches still less; restoring for `guessed` uses `Typing` with the dictionary, not Ngó Sen's run
 with its fixes. The chat set is deleted after the series.
+
+## 2026-12-02 · Learning the words restoring marked and the typist left alone
+
+The entry above found that a typist who types no marks teaches Ngó Sen an eighth of the words,
+and the learned box then gains 0.38 points over the table box where one who types the marks
+gains 2.58. Ngó Sen could also learn a word restoring marked and the typist left alone. The cost:
+a wrong guess the typist does not notice is learned wrong, and the next guess of it is surer.
+
+Setup: the table, typist, codes and chat set of the entry above, the set rebuilt the same way.
+`completion_eval` gets:
+
+- `--learned folds-accepted --unfixed SHARE` and `order-accepted`: the typist who types no marks;
+  every word restoring marked is learned as the typist left it: restored right, as it is; of the
+  words restored wrong, the share SHARE as restored (left unfixed, so learned wrong), spread evenly
+  over them, and the rest as put right. A word without marks restored right is counted as with
+  `-marked`;
+- in every learned mode, the scored runs are also restored whole with the dictionary, and the
+  words restored right are counted: how much a dictionary that learned wrong guesses costs
+  restoring itself.
+
+Checks, run with the scored runs:
+
+- `folds-marked` and `folds-guessed` give the box numbers and words learned of the entry above;
+- with `empty`, the words restored right equal those of `research.crosscheck`'s restored runs
+  (`chat.expected`) against the truth, word for word, counted by a separate script;
+- on `forum-3`, `--unfixed 0` leaves no wrong guess and `--unfixed 1` leaves all of them.
+
+Gate, fixed before the run (plan in Ngó Sen's notes, approved 02/12): Ngó Sen learns such words
+only if, at `--unfixed 0.25`, 5-fold on chat, the learned box gains at least 1.0 point more over
+the table box (Tab alone) than with `folds-guessed`, and restoring gets right no fewer than 0.1
+points under `folds-guessed`. Otherwise one variant is tried, learning only words restored with a
+clear margin, and the work stops if it fails too.
+
+Prediction, chat, 5-fold:
+
+- restoring right with `empty`: 84% to 87%; `folds-marked` 1.5 to 3.5 points above `empty`;
+  `folds-guessed` 0.5 to 1.5 points above `empty`;
+- `--unfixed 0`: learns 74% to 80% of the words read; box and restoring within 0.3 points of
+  `folds-marked`;
+- each step of `--unfixed` costs restoring: 0.1 is 0.2 to 0.8 points under 0, 0.25 is 0.5 to 2.0
+  under 0, 0.5 is 1.5 to 4.0 under 0; the learned box gain falls less, 0.25 still +1.6 to +2.4
+  over the table box;
+- so at 0.25 the box part of the gate passes; restoring lands between 0.5 under and 1.5 above
+  `folds-guessed`, and that part could go either way;
+- `order-accepted --unfixed 0.25`: box gain within 0.5 of the 5-fold one.
