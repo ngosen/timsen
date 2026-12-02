@@ -6238,8 +6238,7 @@ alone; points worked out from them over 496,734 keys; restoring right over 123,0
 
 Against the gate: at 0.25, `accepted` gains 8,615 keys more than `fixes` (12,746 against 4,131),
 1.73 points (asked: 1.0), and gets 1,513 more words right as shown, 1.23 points above `fixes`
-(asked: no lower than 0.1 under). The gate passes again, by less than in the first run (2.38 and
-2.31 points there).
+(asked: no lower than 0.1 under). The gate passes.
 
 Against the prediction of the second run:
 
@@ -6311,9 +6310,18 @@ Against the prediction of the third run: counts unchanged, held; `folds-marked` 
 `folds-guessed` unchanged, held; 1.54 points between the arms, held (1.3 to 1.8); `order-` 1.33
 points, 0.21 under, held.
 
-Conclusion, which replaces the second run's: with Ngó Sen's rules on both sides, and the boxes
+Conclusion, replaced by the fourth run below: with Ngó Sen's rules on both sides, and the boxes
 reading what Ngó Sen shows, learning the words restoring marked and the typist left alone clears
 the gate. For a typist who types no marks and leaves a quarter of wrong guesses, the learned box
 gains 2.35 points over the table box where Ngó Sen's present learning gives 0.81, and Ngó Sen
 shows 75.9% of words right where it shows 74.7%. Reading the first word as typed took 0.19
 points from the margin between the arms.
+
+Third review, before a fourth run. A run that starts with a code (`dc` for `được`) commits the
+code's text, which Ngó Sen does not strip of marks, yet the third run read it as typed. Now the
+first word is read as typed only when no code typed it; a code's words are otherwise read as the
+rest of this evaluator reads them without `--sure`.
+
+Prediction for the fourth run, chat, 5-fold: words learned and restoring counts as in the second
+and third runs; `accepted` against `fixes` at 0.25 within 0.1 of the third run's 1.54 points
+(runs starting with a code are few), so the gate still passes.

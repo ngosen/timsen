@@ -31,7 +31,7 @@
 //! Ngó Sen does: a word put right with its marks is learned; a word put back to its letters is
 //! learned at its third put-back; a word left without marks is counted as with `-marked`. With
 //! `-accepted`, a word restoring marked and the typist left is learned as shown, right or wrong.
-//! The boxes read the run's first word as typed too. In every learned mode, the scored runs are
+//! The boxes read the run's first word as typed too, unless a code typed it. In every learned mode, the scored runs are
 //! restored with the dictionary and the words right are counted, as restoring gives them and as
 //! Ngó Sen shows them.
 //!
@@ -216,6 +216,8 @@ impl Text<'_> {
         let separate = self.sure_picks || self.sure_codes;
         let typists = if separate { 2 * keys.len() } else { 1 };
         let mut typings: Vec<Typing> = (0..typists).map(|_| new_typing()).collect();
+        // A code's text is committed, not guessed, so Ngó Sen leaves its marks on a first word.
+        let mut first_as_typed = self.first_as_typed;
         let mut i = 0;
         while i < plain.len() {
             // A code that spells several words is typed as the code.
@@ -223,6 +225,7 @@ impl Text<'_> {
                 .rev()
                 .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)));
             if let Some((n, code_keys)) = group {
+                first_as_typed &= i > 0;
                 for j in 0..n {
                     let cost = if j == 0 { code_keys + 1 } else { 0 };
                     for k in keys.iter_mut() {
@@ -244,6 +247,7 @@ impl Text<'_> {
             let base = code.map_or(letters.len(), |c| c.min(letters.len())) + 1;
             // Typed as its code, it is committed as the code's text.
             let by_code = code.is_some_and(|c| c < letters.len());
+            first_as_typed &= i > 0 || !by_code;
             let mut best = vec![(base, base); keys.len()];
             if separate {
                 for (b, best) in best.iter_mut().enumerate() {
@@ -266,7 +270,7 @@ impl Text<'_> {
                     }
                 }
             } else {
-                let shown = self.context(&typings[0], plain);
+                let shown = context(&typings[0], first_as_typed.then(|| plain[0].as_str()));
                 let context: Vec<&str> = shown.iter().map(String::as_str).collect();
                 for typed in 1..letters.len() {
                     let prefix: String = letters[..typed].iter().collect();
@@ -296,15 +300,6 @@ impl Text<'_> {
             }
             i += 1;
         }
-    }
-
-    /// The words typed so far as the boxes read them.
-    fn context(&self, typing: &Typing, plain: &[String]) -> Vec<String> {
-        let mut shown = typing.guess(ToneStyle::New);
-        if let (true, Some(first)) = (self.first_as_typed, shown.first_mut()) {
-            plain[0].clone_into(first);
-        }
-        shown
     }
 
     /// A word a code spells: as written with `--sure codes`, else as its letters without marks.
@@ -724,6 +719,15 @@ impl<'t> Learner<'t> {
         }
         meant
     }
+}
+
+/// The words typed so far as the boxes read them, the first as `first` when given.
+fn context(typing: &Typing, first: Option<&str>) -> Vec<String> {
+    let mut shown = typing.guess(ToneStyle::New);
+    if let (Some(typed), Some(word)) = (first, shown.first_mut()) {
+        typed.clone_into(word);
+    }
+    shown
 }
 
 /// The run as restoring with `personal` shows it once all of it is typed.
