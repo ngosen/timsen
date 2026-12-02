@@ -170,7 +170,69 @@ fn rare_words_that_are_not_syllables_are_not_offered() {
     );
 }
 
+/// Every word of the table the box can offer after `context`, best first.
+fn every_offer(t: &Table, context: &[&str], typed: &str) -> Vec<String> {
+    Completer::new(t).complete(t, context, typed, typed, 1000, ToneStyle::New)
+}
+
+#[test]
+fn two_spellings_of_one_word_take_one_row() {
+    let t = table();
+    let all = every_offer(&t, &["bàn"], "t");
+    assert!(all.len() > 3, "{all:?}");
+    let pairs = [(all[2].as_str(), all[0].as_str())];
+    let c = Completer::new(&t).with_twins(&t, &pairs);
+    let offered = c.complete(&t, &["bàn"], "t", "t", 3, ToneStyle::New);
+    // The better of the two stays, and the next word fills the box.
+    assert_eq!(offered, [0, 1, 3].map(|i| all[i].clone()));
+}
+
+#[test]
+fn without_spelling_pairs_nothing_changes() {
+    let t = table();
+    let c = Completer::new(&t).with_twins(&t, &[]);
+    for typed in ["t", "p", "g", "kh"] {
+        let offered = c.complete(&t, &["bàn"], typed, typed, 3, ToneStyle::New);
+        let all = every_offer(&t, &["bàn"], typed);
+        assert_eq!(offered, all[..all.len().min(3)]);
+    }
+}
+
 proptest! {
+    #[test]
+    fn spelling_pairs_leave_the_first_of_each_pair_and_a_full_box(
+        order in any::<u64>(),
+        letter in "[a-z]",
+        n in 0usize..5,
+        paired in 0usize..12,
+    ) {
+        let t = table();
+        let all = every_offer(&t, &["bàn"], &letter);
+        let mut words: Vec<&str> = all.iter().map(String::as_str).collect();
+        // Any pairing of the words on offer will do.
+        words.sort_by_key(|w| w.bytes().fold(order, |h, b| h.rotate_left(5) ^ u64::from(b)));
+        let pairs: Vec<(&str, &str)> = words
+            .chunks_exact(2)
+            .take(paired)
+            .map(|p| (p[0], p[1]))
+            .collect();
+        let mut left: Vec<&String> = Vec::new();
+        for word in &all {
+            let twin = pairs.iter().find_map(|&(a, b)| match word.as_str() {
+                w if w == a => Some(b),
+                w if w == b => Some(a),
+                _ => None,
+            });
+            if !left.iter().any(|w| Some(w.as_str()) == twin) {
+                left.push(word);
+            }
+        }
+        left.truncate(n);
+        let c = Completer::new(&t).with_twins(&t, &pairs);
+        let offered = c.complete(&t, &["bàn"], &letter, &letter, n, ToneStyle::New);
+        prop_assert_eq!(offered.iter().collect::<Vec<_>>(), left);
+    }
+
     #[test]
     fn offers_at_most_n_words_that_grow_from_the_typed_text(
         context in prop::collection::vec("[a-zà-ỹđ]{0,6}", 0..4),
