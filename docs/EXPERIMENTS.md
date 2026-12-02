@@ -6344,10 +6344,12 @@ Against the gate: at 0.25, `accepted` gains 7,710 keys more than `fixes` (11,804
 prediction: counts unchanged, held; 1.55 points, 0.01 from the third run, held. `order-`: 1.34.
 
 Conclusion of the entry: both arms share one simulated typist, who follows Ngó Sen's rules for
-the first word, put-backs and codes, but counts a plain word left as typed as `-marked` does.
-For that typist, who types no marks and leaves a quarter of wrong guesses, learning the words
-restoring marked and the typist left alone makes the learned box save 2.38 points of keys over
-the table box, where Ngó Sen's present learning saves 0.82, and Ngó Sen shows 75.9% of words
-right where it shows 74.7%. Even with half the wrong guesses left, restoring as shown stays 0.09
-points above present learning at a quarter. The gate passes, so Ngó Sen may learn such words.
-The chat set was deleted after the series.
+the first word and put-backs, and whose boxes keep a code's text on the first word, but who
+counts a plain word left as typed as `-marked` does. Restoring as shown is simulated too: it
+shows the first word as typed even when a code typed it. For that typist, who types no marks and
+leaves a quarter of wrong guesses, learning the words restoring marked and the typist left alone
+makes the learned box save 2.38 points of keys over the table box, where present learning saves
+0.82, and the simulation shows 75.9% of words right where present learning shows 74.7%. Even
+with half the wrong guesses left, restoring as shown stays 0.09 points above present learning at
+a quarter. The gate passes, so Ngó Sen may learn such words. The chat set was deleted after the
+series.
