@@ -6170,3 +6170,46 @@ Limits: how many wrong guesses a typist leaves is not known; the share is set he
 guesses left are spread evenly, while a typist may miss the same word every time, which would
 teach it more surely. Restoring is scored on whole runs after typing, not as the words are typed.
 The chat set is deleted after the series.
+
+Correction after review, before a second run. The run above does not decide the question, for
+two reasons that both favour `accepted`:
+
+- Ngó Sen adds no marks to the first word of a run, which has no word before it to go on
+  (`unmarked_first` in Ngó Sen's `diacritics.rs`). `accepted` learned such words as if the typist
+  had seen and kept their marks.
+- When restoring marks a word meant without marks and the typist puts it back, Ngó Sen learns the
+  word as typed at the third put-back (its default). `accepted` learned it at the first, while
+  `folds-guessed` applied neither. With nothing left unfixed, this is the only difference between
+  `accepted` and `marked`, so the 1.31 points of restoring `accepted` gained over `marked` are not
+  evidence for learning guesses.
+
+Also, a word restoring left as its letters and the typist left so was learned at once; Ngó Sen
+counts it as a word without marks.
+
+So the typist is now one model for both sides of the gate. `--learned folds-fixes` and
+`folds-accepted` (and `order-`), each with `--unfixed SHARE`: the typist types no marks and sees
+the run as Ngó Sen shows it, restored with no marks added to its first word. Of the words shown
+wrong, SHARE is left, spread evenly, and the rest put right: a word put right with its marks is
+learned; a word put back to its letters is learned at every third put-back; a word left as its
+letters is counted as with `-marked`. `fixes` stops there, which is what Ngó Sen learns now;
+`accepted` also learns every word restoring marked that the typist left, as shown. Restoring the
+scored runs is counted both as restoring gives it and as Ngó Sen shows it. `-guessed` is kept as
+it was, for the entry above.
+
+The gate keeps its thresholds, with `folds-fixes` at the same SHARE in place of `folds-guessed`:
+at `--unfixed 0.25`, `accepted` must gain at least 1.0 point more box gain (Tab alone) than
+`fixes`, and get no fewer words right as shown than 0.1 points under `fixes`.
+
+Checks: `folds-marked` and `folds-guessed` give the numbers above; with `empty` the words restored
+right equal `chat.expected`'s; on `forum-3`, `folds-accepted` leaves none of the wrong words at
+`--unfixed 0` and all at `--unfixed 1`.
+
+Prediction for the second run, chat, 5-fold:
+
+- `fixes` at 0.25: box gain +0.2 to +0.5; as shown, within 1.0 point of `folds-guessed`;
+- `accepted` at 0.25 against `fixes` at 0.25: box gain +1.6 to +2.4 more; as shown, 0.5 under to
+  1.5 above, so the box part passes and restoring could go either way;
+- `accepted` at 0: box within 0.3 of `folds-marked`, restoring as restoring gives it within 0.5;
+- leaving wrong words costs `accepted` as shown 0.2 to 0.8 points at 0.1, 0.5 to 2.0 at 0.25 and
+  1.5 to 4.0 at 0.5, against 0;
+- `order-accepted` against `order-fixes` at 0.25: within 0.5 of the 5-fold difference in box gain.
