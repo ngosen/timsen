@@ -6253,15 +6253,15 @@ Against the prediction of the second run:
   with one typist;
 - leaving wrong words costs `accepted` as shown 0.21, 0.69 and 1.83 points at 0.1, 0.25 and 0.5,
   all held;
-- `order-`: 1.51 points between the arms, 0.23 under the 5-fold 1.73, held.
+- `order-`: 1.51 points between the arms, 0.22 under the 5-fold 1.73 (from the key totals), held.
 
 Conclusion: with Ngó Sen's own rules on both sides, learning the words restoring marked and the
 typist left alone still clears the gate. For a typist who types no marks, the learned box gains
 2.57 points where Ngó Sen's present learning gives 0.83, and Ngó Sen shows 75.9% of words right
 where it shows 74.7%. Leaving a quarter of wrong guesses costs 0.7 points as shown against
-leaving none; at half left, it stays 0.09 points above `fixes` at a quarter. The first run's
-margins were inflated by the two differences above, by about 0.6 points of box and 1.1 of
-restoring.
+leaving none; at half left, it stays 0.09 points above `fixes` at a quarter. The first run
+measured against `guessed` and whole-run restoring, the second against `fixes` and restoring
+as shown, so their margins are not comparable one to one.
 
 Limits, as for the first run: the share left is set, not measured; wrong guesses left are spread
 evenly, where a typist may miss the same word every time; restoring is scored on whole runs after
@@ -6282,3 +6282,38 @@ Prediction for the third run, chat, 5-fold:
 - `folds-marked` and `folds-guessed`: unchanged;
 - `accepted` against `fixes` at 0.25: 1.3 to 1.8 points more box gain (1.73 before), so the gate
   still passes; `order-` within 0.5 of it.
+
+Third run. Check held: words learned, words wrong and left, restoring right and right as shown are
+the second run's counts in every mode, and `folds-marked` and `folds-guessed` give their keys
+unchanged. The table box A loses 4,500 to 5,600 keys in `fixes` and `accepted` (it reads a plain
+first word now), so the boxes did read something else.
+
+Results, chat, 5-fold unless named; A and B key totals with Tab alone, then with Tab or digit;
+points over 496,734 keys:
+
+| Learns | A, B (Tab) | A, B (Tab or digit) | B against A: Tab, Tab or digit |
+| --- | --- | --- | --- |
+| `fixes`, unfixed 0 | 435,180, 430,785 | 395,555, 386,206 | +0.88, +1.88 |
+| `fixes`, unfixed 0.25 | 435,363, 431,321 | 395,808, 387,682 | +0.81, +1.64 |
+| `accepted`, unfixed 0 | 434,452, 422,630 | 394,813, 377,731 | +2.38, +3.44 |
+| `accepted`, unfixed 0.1 | 434,487, 422,678 | 394,901, 377,959 | +2.38, +3.41 |
+| `accepted`, unfixed 0.25 | 434,541, 422,849 | 394,895, 378,411 | +2.35, +3.32 |
+| `accepted`, unfixed 0.5 | 434,653, 423,797 | 395,091, 379,832 | +2.19, +3.07 |
+| `order-fixes`, 0.25 | 435,430, 432,224 | 395,900, 389,731 | +0.65, +1.24 |
+| `order-accepted`, 0.25 | 434,606, 424,802 | 394,989, 381,614 | +1.97, +2.69 |
+
+Restoring right and right as shown are those of the second run's table.
+
+Against the gate: at 0.25, `accepted` gains 7,650 keys more than `fixes` (11,692 against 4,042),
+1.54 points (asked: 1.0), and shows 1.23 points more words right (unchanged). The gate passes.
+
+Against the prediction of the third run: counts unchanged, held; `folds-marked` and
+`folds-guessed` unchanged, held; 1.54 points between the arms, held (1.3 to 1.8); `order-` 1.33
+points, 0.21 under, held.
+
+Conclusion, which replaces the second run's: with Ngó Sen's rules on both sides, and the boxes
+reading what Ngó Sen shows, learning the words restoring marked and the typist left alone clears
+the gate. For a typist who types no marks and leaves a quarter of wrong guesses, the learned box
+gains 2.35 points over the table box where Ngó Sen's present learning gives 0.81, and Ngó Sen
+shows 75.9% of words right where it shows 74.7%. Reading the first word as typed took 0.19
+points from the margin between the arms.
