@@ -25,6 +25,16 @@
 //! them: a word restoring gets wrong, which the typist puts right with its marks, and a word
 //! without marks as with `-marked`; a word restoring gets right is a gap.
 //!
+//! With `-fixes` or `-accepted` and `--unfixed SHARE`, the typist types no marks and sees the run
+//! as Ngó Sen shows it: restored, but with no marks added to the run's first word. Of the words
+//! shown wrong, the share SHARE, spread evenly, is left so and the rest put right. Both learn as
+//! Ngó Sen does: a word put right with its marks is learned; a word put back to its letters is
+//! learned at its third put-back; a word left without marks is counted as with `-marked`. With
+//! `-accepted`, a word restoring marked and the typist left is learned as shown, right or wrong.
+//! The boxes read the run's first word as typed too, unless a code typed it. In every learned mode, the scored runs are
+//! restored with the dictionary and the words right are counted, as restoring gives them and as
+//! Ngó Sen shows them.
+//!
 //! With `--sure picks`, a word the typist picked from the box is context as written, as Ngó Sen
 //! commits it, and each typist reads its own picks; with `--sure codes`, so are the words a code
 //! spells; `--sure both` does both. Without it, every word is context as restoring shows it.
@@ -61,6 +71,9 @@ const FOLDS: usize = 5;
 const EVERY: usize = 100_000;
 /// Times a word without marks that nothing knows is typed before it is learned.
 const MEANT_AFTER: usize = 3;
+/// Times a word restoring marked is put back to its letters before it is learned so: Ngó Sen's
+/// default.
+const KEEP_AFTER: usize = 3;
 /// Keys a wrong digit pick costs: one to undo it, one to type the digit again.
 const WRONG_PICK_KEYS: usize = 2;
 
@@ -119,6 +132,8 @@ struct Text<'a> {
     /// Read a picked word, and the words a code spells, as written rather than restored.
     sure_picks: bool,
     sure_codes: bool,
+    /// Show the run's first word as typed, as Ngó Sen does, in the context the boxes read.
+    first_as_typed: bool,
 }
 
 /// What the calls showed besides the keys they save.
@@ -201,6 +216,8 @@ impl Text<'_> {
         let separate = self.sure_picks || self.sure_codes;
         let typists = if separate { 2 * keys.len() } else { 1 };
         let mut typings: Vec<Typing> = (0..typists).map(|_| new_typing()).collect();
+        // A code's text is committed, not guessed, so Ngó Sen leaves its marks on a first word.
+        let mut first_as_typed = self.first_as_typed;
         let mut i = 0;
         while i < plain.len() {
             // A code that spells several words is typed as the code.
@@ -208,6 +225,7 @@ impl Text<'_> {
                 .rev()
                 .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)));
             if let Some((n, code_keys)) = group {
+                first_as_typed &= i > 0;
                 for j in 0..n {
                     let cost = if j == 0 { code_keys + 1 } else { 0 };
                     for k in keys.iter_mut() {
@@ -229,6 +247,7 @@ impl Text<'_> {
             let base = code.map_or(letters.len(), |c| c.min(letters.len())) + 1;
             // Typed as its code, it is committed as the code's text.
             let by_code = code.is_some_and(|c| c < letters.len());
+            first_as_typed &= i > 0 || !by_code;
             let mut best = vec![(base, base); keys.len()];
             if separate {
                 for (b, best) in best.iter_mut().enumerate() {
@@ -251,7 +270,7 @@ impl Text<'_> {
                     }
                 }
             } else {
-                let shown = typings[0].guess(ToneStyle::New);
+                let shown = context(&typings[0], first_as_typed.then(|| plain[0].as_str()));
                 let context: Vec<&str> = shown.iter().map(String::as_str).collect();
                 for typed in 1..letters.len() {
                     let prefix: String = letters[..typed].iter().collect();
@@ -303,6 +322,7 @@ impl Text<'_> {
         b: usize,
         seen: &mut Seen,
     ) -> (usize, usize) {
+        // Only with `--sure`, which never shows the first word as typed.
         let shown = typing.guess(ToneStyle::New);
         let context: Vec<&str> = shown.iter().map(String::as_str).collect();
         let mut fewest = (usize::MAX, usize::MAX);
@@ -535,6 +555,11 @@ enum Learns {
     /// From a typist who types no marks: a word restoring gets wrong, and a word without marks as
     /// with `Marked`.
     Guessed,
+    /// From a typist who types no marks and leaves the given thousandths of the words shown wrong:
+    /// what Ngó Sen learns now.
+    Fixes(u32),
+    /// As `Fixes`, and every word restoring marked that the typist left, as shown.
+    Accepted(u32),
 }
 
 struct Learner<'t> {
@@ -543,6 +568,11 @@ struct Learner<'t> {
     left_alone: HashMap<String, usize>,
     learned: usize,
     read: usize,
+    /// Wrong guesses met, those left as restored, and how far the next is from being left.
+    wrong: usize,
+    left_wrong: usize,
+    unfixed_due: u32,
+    put_back: HashMap<String, usize>,
 }
 
 impl<'t> Learner<'t> {
@@ -553,23 +583,35 @@ impl<'t> Learner<'t> {
             left_alone: HashMap::new(),
             learned: 0,
             read: 0,
+            wrong: 0,
+            left_wrong: 0,
+            unfixed_due: 0,
+            put_back: HashMap::new(),
         }
     }
 
-    /// Teaches `personal` a run. Gives which of its words were learned.
-    fn learn(&mut self, personal: &mut Personal, plain: &[String], truth: &[String]) -> Vec<bool> {
+    /// Teaches `personal` a run. Gives each word as it was learned, if it was.
+    fn learn(
+        &mut self,
+        personal: &mut Personal,
+        plain: &[String],
+        truth: &[String],
+    ) -> Vec<Option<String>> {
         let unknown = |typing: Typing, word: &str| {
             Run::new(typing, RAW_CONFIDENCE)
                 .fixing(Some(FIX_MARGIN))
                 .may_fix(word)
         };
-        let restored = (self.learns == Learns::Guessed).then(|| {
-            let mut typing = Typing::with_personal(personal);
-            for p in plain {
-                typing.push(p);
+        match self.learns {
+            Learns::Fixes(unfixed) => {
+                return self.learn_typist(personal, plain, truth, unfixed, false);
             }
-            typing.finish(ToneStyle::New)
-        });
+            Learns::Accepted(unfixed) => {
+                return self.learn_typist(personal, plain, truth, unfixed, true);
+            }
+            _ => {}
+        }
+        let restored = (self.learns == Learns::Guessed).then(|| restore(personal, plain));
         let mut written = Vec::with_capacity(truth.len());
         for (i, (p, w)) in plain.iter().zip(truth).enumerate() {
             let right = match self.learns {
@@ -579,7 +621,7 @@ impl<'t> Learner<'t> {
                     .as_ref()
                     .is_some_and(|r| r[i].to_lowercase() != w.to_lowercase()),
                 _ if p != w => true,
-                Learns::Marked | Learns::Guessed => {
+                Learns::Marked | Learns::Guessed | Learns::Fixes(_) | Learns::Accepted(_) => {
                     unknown(Typing::with_personal(personal), w) && self.meant(w)
                 }
                 Learns::Meant => unknown(Typing::new(self.table), w) && self.meant(w),
@@ -593,7 +635,73 @@ impl<'t> Learner<'t> {
         self.read += written.len();
         self.learned += written.iter().flatten().count();
         personal.learn(&written);
-        written.iter().map(Option::is_some).collect()
+        written.iter().map(|w| w.map(str::to_string)).collect()
+    }
+
+    /// [`Learner::learn`] for `Fixes` and, with `accepts`, `Accepted`: the typist sees the run as
+    /// Ngó Sen shows it and leaves `unfixed` thousandths of the words shown wrong.
+    fn learn_typist(
+        &mut self,
+        personal: &mut Personal,
+        plain: &[String],
+        truth: &[String],
+        unfixed: u32,
+        accepts: bool,
+    ) -> Vec<Option<String>> {
+        let shown = shown(personal, plain);
+        let mut written: Vec<Option<String>> = Vec::with_capacity(truth.len());
+        for ((p, w), d) in plain.iter().zip(truth).zip(&shown) {
+            let right = d.to_lowercase() == w.to_lowercase();
+            let left = !right && {
+                self.wrong += 1;
+                self.unfixed_due += unfixed;
+                let left = self.unfixed_due >= 1000;
+                if left {
+                    self.unfixed_due -= 1000;
+                    self.left_wrong += 1;
+                }
+                left
+            };
+            let word = if d != p && (right || left) {
+                // A word restoring marked, left as shown.
+                accepts.then(|| d.clone())
+            } else if right || left {
+                // Shown as typed, without marks.
+                self.left_plain(personal, p)
+            } else if p != w {
+                // Put right with its marks.
+                Some(w.clone())
+            } else {
+                // Restoring marked a word meant without marks; the typist put it back.
+                self.put_back(w).then(|| w.clone())
+            };
+            written.push(word);
+        }
+        let refs: Vec<Option<&str>> = written.iter().map(Option::as_deref).collect();
+        self.read += refs.len();
+        self.learned += refs.iter().flatten().count();
+        personal.learn(&refs);
+        written
+    }
+
+    /// A word left as its letters without marks: learned as `Marked` counts it.
+    fn left_plain(&mut self, personal: &Personal, word: &str) -> Option<String> {
+        let unknown = Run::new(Typing::with_personal(personal), RAW_CONFIDENCE)
+            .fixing(Some(FIX_MARGIN))
+            .may_fix(word);
+        (unknown && self.meant(word)).then(|| word.to_string())
+    }
+
+    /// Counts a put-back; true at every third, when Ngó Sen learns the word as typed.
+    fn put_back(&mut self, word: &str) -> bool {
+        let word = word.to_lowercase();
+        let count = self.put_back.entry(word.clone()).or_default();
+        *count += 1;
+        let kept = *count >= KEEP_AFTER;
+        if kept {
+            self.put_back.remove(&word);
+        }
+        kept
     }
 
     /// Counts a word that could be meant as typed; true once it was typed often enough. Unless
@@ -611,6 +719,47 @@ impl<'t> Learner<'t> {
         }
         meant
     }
+}
+
+/// The words typed so far as the boxes read them, the first as `first` when given.
+fn context(typing: &Typing, first: Option<&str>) -> Vec<String> {
+    let mut shown = typing.guess(ToneStyle::New);
+    if let (Some(typed), Some(word)) = (first, shown.first_mut()) {
+        typed.clone_into(word);
+    }
+    shown
+}
+
+/// The run as restoring with `personal` shows it once all of it is typed.
+fn restore(personal: &Personal, plain: &[String]) -> Vec<String> {
+    let mut typing = Typing::with_personal(personal);
+    for p in plain {
+        typing.push(p);
+    }
+    typing.finish(ToneStyle::New)
+}
+
+/// The run as Ngó Sen shows it: restored, but with no marks added to its first word, which has
+/// no word before it to go on.
+fn shown(personal: &Personal, plain: &[String]) -> Vec<String> {
+    let mut shown = restore(personal, plain);
+    if let (Some(first), Some(p)) = (shown.first_mut(), plain.first()) {
+        p.clone_into(first);
+    }
+    shown
+}
+
+/// Words of a run right as restoring with `personal` gives them, and as Ngó Sen shows them.
+fn restored_right(personal: &Personal, plain: &[String], truth: &[String]) -> (usize, usize) {
+    let right = |words: Vec<String>| {
+        (words.iter().zip(truth))
+            .filter(|(r, w)| r.to_lowercase() == w.to_lowercase())
+            .count()
+    };
+    (
+        right(restore(personal, plain)),
+        right(shown(personal, plain)),
+    )
 }
 
 /// What follows `--learned MODE`: nothing, or `--fade CAP` with `--from WEIGHT`, `--probe`,
@@ -659,6 +808,15 @@ fn fade_options(args: &[String]) -> Result<Option<fade_run::Options>, Box<dyn st
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut unfixed = None;
+    if let Some(at) = args.iter().position(|a| a == "--unfixed") {
+        let share: f64 = (args.get(at + 1).ok_or("--unfixed takes a share")?).parse()?;
+        if !(0.0..=1.0).contains(&share) {
+            return Err("--unfixed takes a share from 0 to 1".into());
+        }
+        unfixed = Some((share * 1000.0).round() as u32);
+        args.drain(at..at + 2);
+    }
     let (mut sure_picks, mut sure_codes) = (false, false);
     if let Some(at) = args.iter().position(|a| a == "--sure") {
         (sure_picks, sure_codes) = match args.get(at + 1).map(String::as_str) {
@@ -696,17 +854,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
     let completer = Completer::new(&table);
     let built = start.elapsed();
-    let text = Text {
+    let mut text = Text {
         table: &table,
         completer: &completer,
         codes: &codes,
         longest_code: codes.keys().map(Vec::len).max().unwrap_or(1),
         sure_picks,
         sure_codes,
+        first_as_typed: false,
     };
     if let Some(share) = share {
-        if sure_picks || sure_codes {
-            return Err("--sure does not go with --phrases".into());
+        if sure_picks || sure_codes || unfixed.is_some() {
+            return Err("--sure and --unfixed do not go with --phrases".into());
         }
         phrases_main(&text, share, &runs, &truth);
         return Ok(());
@@ -718,15 +877,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some((mode @ ("folds" | "order"), "meant")) => (Some(mode), Learns::Meant),
         Some((mode @ ("folds" | "order"), "counted")) => (Some(mode), Learns::Counted),
         Some((mode @ ("folds" | "order"), "guessed")) => (Some(mode), Learns::Guessed),
+        Some((mode @ ("folds" | "order"), "fixes")) => {
+            let unfixed = unfixed.ok_or("-fixes needs --unfixed SHARE")?;
+            (Some(mode), Learns::Fixes(unfixed))
+        }
+        Some((mode @ ("folds" | "order"), "accepted")) => {
+            let unfixed = unfixed.ok_or("-accepted needs --unfixed SHARE")?;
+            (Some(mode), Learns::Accepted(unfixed))
+        }
         Some(_) => {
             return Err(
-                "--learned takes empty, or folds or order with -marked, -meant, -counted \
-                        or -guessed"
+                "--learned takes empty, or folds or order with -marked, -meant, -counted, \
+                        -guessed, -fixes or -accepted"
                     .into(),
             );
         }
         None => (learned, Learns::Every),
     };
+    if unfixed.is_some() != matches!(learns, Learns::Fixes(_) | Learns::Accepted(_)) {
+        return Err("--unfixed goes with -fixes and -accepted, and they need it".into());
+    }
+    if unfixed.is_some() && (sure_picks || sure_codes) {
+        // A word read as written is not a guess, so its marks would show on a run's first word.
+        return Err("--sure does not go with -fixes and -accepted".into());
+    }
+    text.first_as_typed = unfixed.is_some();
     if let Some(options) = fade_options(args.get(6..).unwrap_or_default())? {
         if learned != Some("order") {
             return Err("--fade goes with --learned order".into());
@@ -734,6 +909,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return fade_run::run(&text, &runs, &truth, learns, &options);
     }
     let (mut words_learned, mut words_read) = (0, 0);
+    let (mut right, mut shown_right, mut wrong, mut left_wrong) = (0, 0, 0, 0);
     match learned {
         None => {
             for (plain, truth) in runs.iter().zip(&truth) {
@@ -745,6 +921,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let personal = Personal::new(&table);
             for (plain, truth) in runs.iter().zip(&truth) {
                 text.type_run(Some(&personal), plain, truth, &mut keys, &mut seen);
+                let (r, d) = restored_right(&personal, plain, truth);
+                (right, shown_right) = (right + r, shown_right + d);
             }
         }
         Some("folds") => {
@@ -759,8 +937,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 words_learned += learner.learned;
                 words_read += learner.read;
+                (wrong, left_wrong) = (wrong + learner.wrong, left_wrong + learner.left_wrong);
                 for (plain, truth) in runs[lo..hi].iter().zip(&truth[lo..hi]) {
                     text.type_run(Some(&personal), plain, truth, &mut keys, &mut seen);
+                    let (r, d) = restored_right(&personal, plain, truth);
+                    (right, shown_right) = (right + r, shown_right + d);
                 }
             }
         }
@@ -770,10 +951,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut learner = Learner::new(&table, learns);
             for (plain, truth) in runs.iter().zip(&truth) {
                 text.type_run(Some(&personal), plain, truth, &mut keys, &mut seen);
+                let (r, d) = restored_right(&personal, plain, truth);
+                (right, shown_right) = (right + r, shown_right + d);
                 learner.learn(&mut personal, plain, truth);
             }
             words_learned = learner.learned;
             words_read = learner.read;
+            (wrong, left_wrong) = (learner.wrong, learner.left_wrong);
         }
         Some(_) => return Err("--learned takes empty, folds or order".into()),
     }
@@ -810,6 +994,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             seen.new_words.len()
         );
         println!("learned {words_learned} of {words_read} words read");
+        println!(
+            "restoring the scored runs gets {right} of {} words right ({:.3}%); as shown, \
+             {shown_right} ({:.3}%)",
+            k.words,
+            100.0 * right as f64 / k.words as f64,
+            100.0 * shown_right as f64 / k.words as f64
+        );
+        if matches!(learns, Learns::Fixes(_) | Learns::Accepted(_)) {
+            println!("restoring got {wrong} words wrong while learning; {left_wrong} were left so");
+        }
     }
     let times = &mut seen.times;
     if let Some(raw) = raw {
