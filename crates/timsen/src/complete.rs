@@ -33,8 +33,7 @@ pub struct Completer {
 
 type Keeps = dyn Fn(&str, &str) -> bool + Send + Sync;
 
-/// Which words the box may offer. Completing is all it changes: [`Completer::raw_share`] still
-/// weighs every word.
+/// Which words the box may offer, of those it offers without a rule.
 struct Rule {
     /// Per id, whether the word is offered without being learned.
     shows: Vec<bool>,
@@ -64,11 +63,13 @@ impl Completer {
         }
     }
 
-    /// [`Completer::new`] for a caller that knows how words are spelled: the table counts typos
-    /// too. Both functions get a lowercase word in the new tone placement and in the old one
+    /// [`Completer::new`] for a caller that knows how words are spelled, since the table counts
+    /// typos too. The rule only takes words away: one that [`Completer::new`] never offers stays
+    /// out. Both functions get a lowercase word in the new tone placement and in the old one
     /// (`hoà`, `hòa`). `shows` says whether a word of the table is offered; it is asked once for
     /// each, here. `keeps` says whether a word it turns down, or one the table lacks, is offered
     /// once learned [`MIN_LEARNED_COUNT`] times; it is asked while completing.
+    /// [`Completer::raw_share`] gives the same with a rule as without.
     pub fn with_rule(
         table: &Table,
         shows: impl Fn(&str, &str) -> bool,
@@ -181,8 +182,7 @@ impl Completer {
                     .chars()
                     .zip(word.chars())
                     .all(|(t, w)| covers(t, w));
-            (grows || (!keys.is_empty() && word.len() > keys.len() && word.starts_with(&keys)))
-                && self.allows(source, id)
+            grows || (!keys.is_empty() && word.len() > keys.len() && word.starts_with(&keys))
         };
         let (u, v) = source.context_ids(context);
 
@@ -213,6 +213,7 @@ impl Completer {
                     || others.iter().any(|&(_, o)| o == id)
                     || followers.binary_search(&id).is_ok()
                     || !fits(id)
+                    || !self.allows(source, id)
                 {
                     continue;
                 }
@@ -220,6 +221,9 @@ impl Completer {
                 others.truncate(n);
             }
         }
+
+        // Only now, so the loop above passes over every follower and the rule is not asked again.
+        followers.retain(|&id| self.allows(source, id));
 
         // Two counts can round to one score, so equal scores go by count, as the cut above did.
         let mut scored: Vec<(f64, f64, u32)> = followers

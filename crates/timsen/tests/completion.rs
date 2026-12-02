@@ -1,5 +1,7 @@
 //! Word completion on the fixture table.
 
+use std::sync::{Arc, Mutex};
+
 use proptest::prelude::*;
 use timsen::{
     Completer, MIN_LEARNED_COUNT, Personal, RAW_CONFIDENCE, SENSITIVE_CONFIDENCE, Table, ToneStyle,
@@ -424,6 +426,36 @@ fn a_rule_is_asked_about_both_tone_placements() {
         c.complete(&t, &after, "k", "k", 3, ToneStyle::Old),
         ["khỏe"]
     );
+    // The table lacks `xoè`.
+    let mut p = Personal::new(&t);
+    learn(&mut p, &["bàn", "xoè"], MIN_LEARNED_COUNT);
+    for (form, rule) in [("xoè", 0), ("xòe", 1)] {
+        let c = Completer::with_rule(&t, |_, _| false, move |new, old| [new, old][rule] == form);
+        assert_eq!(
+            c.complete_learned(&p, &["bàn"], "x", "x", 3, ToneStyle::New),
+            ["xoè"]
+        );
+    }
+}
+
+#[test]
+fn a_rule_is_asked_once_about_a_learned_word() {
+    let t = table();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&asked);
+    let c = Completer::with_rule(
+        &t,
+        |new, _| new != "phím",
+        move |new, _| {
+            log.lock().unwrap().push(new.to_string());
+            false
+        },
+    );
+    let mut p = Personal::new(&t);
+    // `phím` follows `bàn` in the table and in what was learned, and starts with the letters typed.
+    learn(&mut p, &["bàn", "phím"], MIN_LEARNED_COUNT);
+    c.complete_learned(&p, &["bàn"], "ph", "ph", 10, ToneStyle::New);
+    assert_eq!(*asked.lock().unwrap(), ["phím"]);
 }
 
 #[test]
@@ -431,10 +463,12 @@ fn a_rule_changes_only_what_is_offered() {
     let t = table();
     let all = Completer::new(&t);
     let none = Completer::with_rule(&t, |_, _| false, |_, _| false);
-    assert!(
-        none.complete(&t, &["bàn"], "p", "p", 3, ToneStyle::New)
-            .is_empty()
-    );
+    // `phím` follows `bàn` in the table; no word starting with `k` does.
+    for typed in ["p", "k"] {
+        let offered = |c: &Completer| c.complete(&t, &["bàn"], typed, typed, 3, ToneStyle::New);
+        assert!(!offered(&all).is_empty(), "{typed}");
+        assert!(offered(&none).is_empty(), "{typed}");
+    }
     for (typed, keys) in [("phí", "phis"), ("gõ", "gox"), ("kho", "kho")] {
         let share = all.raw_share(&t, &["bàn"], typed, keys);
         assert!(share.is_some(), "{typed}");
