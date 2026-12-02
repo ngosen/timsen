@@ -39,6 +39,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   key saves 18.31% of keys against 13.93% from the table alone, with the other four fifths of the
   text learned; p99 1.5 ms per call on the small table, 1.9 ms on the large
   (`completion_eval --learned folds`).
+- `Completer::with_rule` takes the caller's spelling rules, since the table counts typos too: which
+  words of the table the box offers, and which other words it offers once learned
+  `MIN_LEARNED_COUNT` times. `Completer::new` offers what it did, and `raw_share` weighs every word
+  either way.
 - `Completer::raw_share` gives the share of the table's weight, after the words shown, that goes
   to words spelled by the keys as pressed (`tes` → test) rather than by what the input method
   composed of them (`té` → tét), for showing the keys early when an English word is coming.

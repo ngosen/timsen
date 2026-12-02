@@ -27,6 +27,19 @@ pub struct Completer {
     plain: Vec<Box<str>>,
     /// Offered ids sorted by unmarked form.
     by_plain: Vec<u32>,
+    /// What [`Completer::with_rule`] was given, if anything.
+    rule: Option<Rule>,
+}
+
+type Keeps = dyn Fn(&str, &str) -> bool + Send + Sync;
+
+/// Which words the box may offer. Completing is all it changes: [`Completer::raw_share`] still
+/// weighs every word.
+struct Rule {
+    /// Per id, whether the word is offered without being learned.
+    shows: Vec<bool>,
+    /// Whether any other word is offered once learned [`MIN_LEARNED_COUNT`] times.
+    keeps: Box<Keeps>,
 }
 
 impl Completer {
@@ -44,7 +57,32 @@ impl Completer {
             .filter(|&id| !plain[id as usize].is_empty())
             .collect();
         by_plain.sort_by(|&a, &b| plain[a as usize].cmp(&plain[b as usize]));
-        Completer { plain, by_plain }
+        Completer {
+            plain,
+            by_plain,
+            rule: None,
+        }
+    }
+
+    /// [`Completer::new`] for a caller that knows how words are spelled: the table counts typos
+    /// too. Both functions get a lowercase word in the new tone placement and in the old one
+    /// (`hoà`, `hòa`). `shows` says whether a word of the table is offered; it is asked once for
+    /// each, here. `keeps` says whether a word it turns down, or one the table lacks, is offered
+    /// once learned [`MIN_LEARNED_COUNT`] times; it is asked while completing.
+    pub fn with_rule(
+        table: &Table,
+        shows: impl Fn(&str, &str) -> bool,
+        keeps: impl Fn(&str, &str) -> bool + Send + Sync + 'static,
+    ) -> Completer {
+        let mut completer = Completer::new(table);
+        let shows = (completer.plain.iter().zip(0u32..))
+            .map(|(plain, id)| !plain.is_empty() && in_both_styles(table.word(id), &shows))
+            .collect();
+        completer.rule = Some(Rule {
+            shows,
+            keeps: Box::new(keeps),
+        });
+        completer
     }
 
     /// Up to `n` words that `typed` can grow into, most likely first after `context`, the words
@@ -100,6 +138,7 @@ impl Completer {
         let (count, x) = table
             .trigram_next(v, w)
             .filter(|&x| self.plain.get(x as usize).is_some_and(|p| !p.is_empty()))
+            .filter(|&x| self.allows(Source::Table(table), x))
             .map(|x| (table.trigram(v, w, x), x))
             .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?;
         Some((table.word(x).to_string(), (count / seen).min(1.0)))
@@ -142,7 +181,8 @@ impl Completer {
                     .chars()
                     .zip(word.chars())
                     .all(|(t, w)| covers(t, w));
-            grows || (!keys.is_empty() && word.len() > keys.len() && word.starts_with(&keys))
+            (grows || (!keys.is_empty() && word.len() > keys.len() && word.starts_with(&keys)))
+                && self.allows(source, id)
         };
         let (u, v) = source.context_ids(context);
 
@@ -261,6 +301,16 @@ impl Completer {
         shows_keys_at(self.raw_share(table, context, typed, keys), keys, showing)
     }
 
+    /// Whether the rule lets the box offer a word.
+    fn allows(&self, source: Source, id: u32) -> bool {
+        let Some(rule) = &self.rule else {
+            return true;
+        };
+        rule.shows.get(id as usize).is_some_and(|&shows| shows)
+            || source.learned(id) >= MIN_LEARNED_COUNT
+                && in_both_styles(source.word(id), &rule.keeps)
+    }
+
     /// Offered ids whose unmarked form starts with `prefix`.
     fn starting_with(&self, prefix: &str) -> &[u32] {
         let plain = |id: &u32| &*self.plain[*id as usize];
@@ -305,6 +355,14 @@ impl<'a> Source<'a> {
             // A learned word the table lacks competes here with words spelled otherwise, so it
             // scores by its own counts and not as `<unk>`.
             Source::Learned(p) => p.logp_of(p.context(u), p.context(v), w, p.context_left(u, v)),
+        }
+    }
+
+    /// How many times a word was learned.
+    fn learned(self, id: u32) -> u64 {
+        match self {
+            Source::Table(_) => 0,
+            Source::Learned(p) => p.learned(id),
         }
     }
 
@@ -375,6 +433,11 @@ impl<'a> Source<'a> {
         let v = last.next().unwrap_or(BOS);
         (last.next().unwrap_or(BOS), v)
     }
+}
+
+/// Asks a [`Completer::with_rule`] function about a word in the table's tone placement.
+fn in_both_styles(word: &str, rule: &dyn Fn(&str, &str) -> bool) -> bool {
+    rule(word, &tone::with_style(word, ToneStyle::Old))
 }
 
 /// Whether the keys should show, from the share [`Completer::raw_share`] gives them. They show once
