@@ -5999,16 +5999,17 @@ on but nothing pushed as written (a change made for this check only), every set 
 the run without `--sure`: chat 430,548 and 391,351, `forum-3` 230,001 and 204,843, `forum-5`
 151,692 and 135,019. The numbers below are of this last series.
 
-Results, keys saved and points against the same set without `--sure`:
+Results, keys saved and points against the same set without `--sure`, the points worked out from
+the key totals:
 
 | Set | `--sure` | Tab alone | Tab or digit |
 | --- | --- | --- | --- |
-| chat | picks | 13.38% (+0.06) | 21.67% (+0.45) |
+| chat | picks | 13.38% (+0.05) | 21.67% (+0.46) |
 | chat | codes | 13.34% (+0.02) | 21.24% (+0.02) |
-| chat | both | 13.39% (+0.07) | 21.69% (+0.47) |
+| chat | both | 13.39% (+0.07) | 21.69% (+0.48) |
 | `forum-3` | picks | 22.98% (+0.07) | 32.19% (+0.84) |
-| `forum-3` | codes | 22.93% (+0.02) | 31.36% (+0.01) |
-| `forum-3` | both | 22.99% (+0.08) | 32.20% (+0.85) |
+| `forum-3` | codes | 22.93% (+0.01) | 31.36% (+0.01) |
+| `forum-3` | both | 22.99% (+0.08) | 32.20% (+0.86) |
 | `forum-5` | picks | 25.02% (+0.06) | 34.10% (+0.89) |
 | `forum-5` | codes | 24.96% (+0.01) | 33.21% (+0.01) |
 | `forum-5` | both | 25.02% (+0.06) | 34.11% (+0.90) |
@@ -6040,12 +6041,13 @@ plan follows for learning a word restoring marked and the typist left alone.
 
 Against the prediction:
 
-- `--sure picks`: missed low for Tab alone (+0.06 on chat against +0.3 to +1.2, +0.07 and +0.06
-  on the forum sets against +0.4 to +1.5); held for Tab or digit (+0.45 on chat against +0.4 to
+- `--sure picks`: missed low for Tab alone (+0.05 on chat against +0.3 to +1.2, +0.07 and +0.06
+  on the forum sets against +0.4 to +1.5); held for Tab or digit (+0.46 on chat against +0.4 to
   +1.5, +0.84 and +0.89 on the forum sets against +0.5 to +1.8);
 - `--sure codes`: missed low, +0.01 to +0.02 against +0.1 to +0.6;
-- `--sure both` is within 0.02 points of the two added, and every gain is far under the gap to
-  the true context;
+- `--sure both` is within 0.02 points of the two added; for Tab alone, the only way the true
+  context was run, its gain is far under that gap on chat (+0.07 against 2.9) and on `forum-3`
+  (+0.08 against 3.6);
 - the learned box against the table box with `--sure both`: +2.53, within 0.3 of +2.58, held;
 - `folds-guessed` learns 12.7%, held; its gain of +0.38 missed the range by 0.02, and the gap of
   2.20 is at its top; `order-guessed` is 0.10 under `folds-guessed`, held.

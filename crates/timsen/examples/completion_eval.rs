@@ -10,7 +10,8 @@
 //! (Tab for the first, a digit for the second or third) and adds its space. Every word costs its
 //! letters plus one key for the space or punctuation after it, or a code's keys plus one when a
 //! code spells it. With RAWTEST, tokens of letters then a digit (`q3`) whose digit the box would take
-//! for a pick are counted as wrong picks. Every call is timed, at every letter of every word.
+//! for a pick are counted as wrong picks. Every call is timed, at every letter of every word; with
+//! `--sure`, only at the letters glanced at, once for each typist.
 //!
 //! With `--learned`, the context is restored with a personal dictionary and two boxes are scored on
 //! it: the box from the table, and the box from the table with the learned counts. `folds` learns
