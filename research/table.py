@@ -91,6 +91,7 @@ def keep_marked(m, listed):
             m.cand[p] = kept
         else:
             del m.cand[p]
+            m.gone = m.gone | {p}
     return dropped
 
 
@@ -99,7 +100,7 @@ def options_table(m, min_plain=0):
     only spelling is itself restores as typed even when missing, so below min_plain it is left out."""
     table = {p: list(ids) for p, ids in m.cand.items()}
     for i, w in enumerate(m.words[3:], 3):
-        if w not in table and w.isascii():
+        if w not in table and w.isascii() and w not in m.gone:
             table[w] = [i]
     rare = [p for p, ids in table.items() if ids == [m.id.get(p)] and m.uni[ids[0]] < min_plain and p not in m.stays]
     for p in rare:

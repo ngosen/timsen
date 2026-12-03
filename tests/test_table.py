@@ -140,3 +140,11 @@ def test_keep_marked_leaves_the_unmarked_words_a_table_would_hold():
     assert before == {"tea"}
     table.keep_marked(m, {"đường"})
     assert table.options_table(m, 1000) == {"duong": [m.id["đường"]], "tea": [m.id["tea"]]}
+
+
+def test_keep_marked_adds_no_unmarked_word():
+    m = stub({"go": 4, "gõ": 14, "đường": 900})
+    m.cand["go"] = [m.id["gõ"]]  # as Model leaves it: go is too rare beside gõ
+    assert table.options_table(m)["go"] == [m.id["gõ"]]
+    table.keep_marked(m, {"đường"})
+    assert "go" not in table.options_table(m)

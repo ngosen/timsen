@@ -7378,8 +7378,8 @@ learning off would; this run had learning on.
 
 ## 2026-12-03 · A table with only standard marked words
 
-Question: the version 2 tables hold every spelling seen 5 times, so most of their marked words are
-typos and chat spellings (`đuờng`, `nghiệ`, `đc`). The maintainer wants the table to hold standard
+Question: the version 2 tables offer marked spellings from 5 uses on, so they hold typos and chat
+spellings (`đuờng`, `nghiệ`, `đc`); 23,961 of 30,812 marked words are outside the list below. The maintainer wants the table to hold standard
 Vietnamese only. What does restoring lose without them?
 
 Setup: the version 2 model counted again (`research.train MODEL.npz wiki forum tech dialogue`, the
@@ -7437,7 +7437,6 @@ the list (`drop-words.txt` beside the logs). Prediction for E, D without them, s
 - every file within 0.05 points of D, ViHOS 0 to 0.20 below it;
 - the fixes change no more words typed right than D's, at most 0.01 points more.
 
-
 Result. A is not the released file byte for byte: words with equal counts came out in another order, so
 7 plain forms list their spellings in another order (`toii` alone gives `tôii` in A, `toii` in the
 released file). The words, their counts and the 2- and 3-grams with their counts are the released ones,
@@ -7454,8 +7453,9 @@ all of them, and A scores 95.89%, 94.98% and 92.47%. Words restored:
 | D, large | 6,873 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.53% |
 | **E, large** | 6,815 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.47% |
 
-A, D and E hold the same 12,736 unmarked words. In the same file size E has room for 47,373 more 2-grams
-and 213,451 more 3-grams than A. C takes out every unmarked word that is not in `vietnamese.cm.dict`
+A, D and E hold the same 12,736 unmarked words. In the same byte budget E takes 47,373 more 2-grams and
+213,451 more 3-grams than A. B was built before `keep_marked` kept the unmarked words, so today's code
+does not give it again. C takes out every unmarked word that is not in `vietnamese.cm.dict`
 alone, so also 3,667 that `suggest-keep.txt` holds, such as `game`: it does not say what removing only
 the words outside the whole list would cost.
 
@@ -7480,8 +7480,8 @@ against 5,443 on `forum-5`, so its rows are no exact comparison:
 
 Against the predictions. Missed: A is not the same bytes, and holds 30,812 marked words, not about 28,400;
 C is worse than B by more than 0.15 points on `wiki` (0.24), `forum` (0.24), `dialogue` (0.20) and ViHOS
-(1.09); D, large is 0.11 points below the large v2 table on `wiki`, with 0.10 allowed. The rest came out
-inside the ranges.
+(1.09); D, large is 0.11 points below the large v2 table on `wiki`, with 0.10 allowed. The fixes were measured on the
+small tables only. The rest came out inside the ranges.
 
 Conclusion: a table with only the listed marked words restores as well on edited and forum text, and
 0.36 points worse on ViHOS, whose writers use `đc` and `đm`. The unmarked words stay. E is what the next
@@ -7491,3 +7491,6 @@ Limits: the list is Ngó Sen's, not a dictionary of record: it leaves out foreig
 and not every word in it was checked. The 22 words added and the 59 taken off were picked by one reader.
 Chat and the personal dictionary were not scored. A word typed with marks that the table no longer holds
 (`zậy`) is now one it does not know, which the personal dictionary learns and can forget.
+
+Correction after review: `keep_marked` could add an unmarked word the table did not hold, when all marked
+spellings of its form went. Fixed; E and E, large come out byte for byte the same.

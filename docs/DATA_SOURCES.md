@@ -13,8 +13,8 @@ the licence question is answered.
 | Names of people and places: titles of Vietnamese Wikipedia articles about people and places, as Wikidata lists them | `research.fetch_names` | Wikidata CC0 | Yes, in the extras file beside the version 2 tables, only the names the corpora write one way (`research.names`) |
 | Ngó Sen's spelling list (`vietnamese.cm.dict`, `suggest-keep.txt`, less `suggest-junk.txt`) with 22 words added and 59 taken off | none, read from a checkout | `vietnamese.cm.dict` GPL-3.0 with sources under GPL and CC BY-SA; `suggest-keep.txt` LGPL-2.1-or-later with the SCOWL notice; `suggest-junk.txt` LGPL-2.1-or-later | As a filter only: it says which marked words a table keeps (`--marked-words`), its text is not shipped |
 | ViLexNorm social media comments (UIT), `test/social` | `research.fetch_vilexnorm` | CC BY-NC-SA 4.0, research only | Never; test only, never trained on |
-| `huyleit/vietnamese-social-emotion` (Hugging Face), comments without its machine translations | none, read from a local copy | Not reviewed | Never; test only, never trained on |
-| ViHOS, `phusroyal/ViHOS` (Hugging Face) | none, read from a local copy | Not reviewed | Never; test only, never trained on |
+| `huyleit/vietnamese-social-emotion` (Hugging Face), comments without its machine translations | none, read from a local copy | MIT on the dataset card; the comments are from UIT-VSMEC, whose terms were not reviewed | Never; test only, never trained on |
+| ViHOS, `phusroyal/ViHOS` (Hugging Face) | none, read from a local copy | MIT on the dataset card | Never; test only, never trained on |
 | Vikey `chat_lazy` and `synthetic_lazy` (github.com/tonyminibot/Vikey), read from a local checkout, not fetched or copied here | Repository GPL-3; the files' own terms not reviewed | Never; test only, never trained on, not in this repository |
 | Your own messages (`test/chat`) | `research.chat_testset` | Private | Never; test only, never committed |
 

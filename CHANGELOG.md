@@ -8,7 +8,7 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 - `research.prune --marked-words FILE` writes a table with only the marked words of a list. With Ngó
   Sen's spelling list, 22 words added and 59 entries taken off, the small table holds 6,815 marked words
-  in place of 30,812 and the same unmarked ones. Against version 2 it restores within 0.12 points on
+  in place of 30,812 and the same unmarked ones. Against the version 2 small table counted again it restores within 0.12 points on
   edited, forum and story text and on emotion comments, and 0.36 points worse on ViHOS comments, which
   hold chat spellings (`docs/EXPERIMENTS.md`, "A table with only standard marked words").
 - `Personal::knows` tells whether a word is the table's or still has a learned count, so a caller
