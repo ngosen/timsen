@@ -3,7 +3,8 @@
 //!
 //! usage: cargo run --release --example effort_eval TABLE RUNS TRUTH CODES [LIST...]
 //!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
-//!        [--learn none] [--guess off] [--seed N] [--raw FILE]
+//!        [--learn none] [--guess off] [--seed N] [--seen K] [--follows SHARE]
+//!        [--raw FILE]
 //! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
 //! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
 //! not in `--junk`.
@@ -23,6 +24,11 @@
 //! keys of what replaces them. `--unfixed` (0.25) of those words is left wrong, which only changes
 //! what is learned: each is still counted as owed. The rest is put right once the run has ended and
 //! learned alone; what else Ngó Sen learns is learned as it does, fading included. `--learn none` learns nothing; with `--guess off` words are shown as typed.
+//!
+//! With `--seen K` a box also offers a phrase in its last row: the first of its words that was
+//! followed by another among the learned words K times or more, and in `--follows` (0.5) of the times
+//! it was followed by a learned word. Then the arms are no box, picks a gap, and phrases with picks a
+//! gap; the phrase is taken when both its words are the ones wanted next.
 //!
 //! Slips of the finger are not drawn: with a slip in a share of the keys, each costs a Backspace and
 //! a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
@@ -91,6 +97,9 @@ struct Options {
     learns: bool,
     guesses: bool,
     seed: u64,
+    /// A phrase of two is offered when its second word was learned after the first this many times
+    /// and in this share of the times.
+    phrases: Option<(usize, f64)>,
 }
 
 /// How a word of a run got there.
@@ -115,6 +124,13 @@ struct Totals {
     /// Words the whole run restored without a box gets right.
     restored: usize,
     learned: usize,
+    /// Looks at a box with something in it, and those with what is wanted in it.
+    looks: usize,
+    looks_right: usize,
+    /// Phrases seen, those whose two words are both wanted, and those taken.
+    phrases: usize,
+    phrases_right: usize,
+    phrases_taken: usize,
 }
 
 impl Totals {
@@ -128,6 +144,11 @@ impl Totals {
         self.retyped += o.retyped;
         self.restored += o.restored;
         self.learned += o.learned;
+        self.looks += o.looks;
+        self.looks_right += o.looks_right;
+        self.phrases += o.phrases;
+        self.phrases_right += o.phrases_right;
+        self.phrases_taken += o.phrases_taken;
     }
 }
 
@@ -140,6 +161,36 @@ struct Lesson {
     alone: Option<String>,
 }
 
+/// The learned words by the learned word right before them. Unlike what Ngó Sen learns, it never fades.
+#[derive(Default)]
+struct Pairs(HashMap<String, HashMap<String, usize>>);
+
+impl Pairs {
+    fn learn(&mut self, run: &[Option<String>]) {
+        for pair in run.windows(2) {
+            if let [Some(a), Some(b)] = pair {
+                let after = self.0.entry(a.clone()).or_default();
+                *after.entry(b.clone()).or_default() += 1;
+            }
+        }
+    }
+
+    /// The word learned most often after `word`, if that was at least `seen` times and `share` of
+    /// the times a learned word followed it.
+    fn next(&self, word: &str, seen: usize, share: f64) -> Option<&str> {
+        let after = self.0.get(word)?;
+        let all: usize = after.values().sum();
+        let (next, &count) = after.iter().max_by_key(|&(w, &count)| (count, w))?;
+        (count >= seen && count as f64 >= share * all as f64).then_some(next)
+    }
+}
+
+/// What the typist takes from the box: one word, or two that follow each other.
+struct Taken {
+    words: Vec<String>,
+    keys: usize,
+}
+
 /// One typist going through the text once.
 struct Pass<'a> {
     table: &'a Table,
@@ -150,6 +201,7 @@ struct Pass<'a> {
     picks: Picks,
     left_alone: HashMap<String, usize>,
     put_back: HashMap<String, usize>,
+    pairs: Pairs,
     /// The run being typed, and what was left of the one before, to be learned when this ends.
     run: usize,
     held: Vec<Option<String>>,
@@ -208,46 +260,73 @@ impl Pass<'_> {
             .collect()
     }
 
-    /// The word taken from the box and its keys, if the typist takes one. The pick types a space, so
-    /// the last word of a run still needs the mark or Enter after it.
+    /// What is taken from the box, if the typist takes anything. The pick types a space, so the last
+    /// word of a run still needs the mark or Enter after it. `bases` are the keys of the word at `at`
+    /// and of the next one without the box. A phrase takes the last row, after the first word of the
+    /// box that has a next one.
     fn pick(
         &self,
         personal: &Personal,
         context: &[&str],
         keys: &[(String, String)],
         (at, truth): (usize, &[String]),
-        base: usize,
+        bases: (usize, Option<usize>),
         t: &mut Totals,
-    ) -> Option<(String, usize)> {
-        let (want, ending) = (&truth[at], usize::from(at + 1 == truth.len()));
+    ) -> Option<Taken> {
+        let want = &truth[at];
+        let ending = |words: usize| usize::from(at + words == truth.len());
         let last = keys.len().min(GLANCES + 1);
+        let mut declined = false;
         for (typed, (shown, pressed)) in keys.iter().enumerate().take(last.saturating_sub(1)) {
-            let offered = (self.completer).complete_learned(
-                personal,
-                context,
-                shown,
-                pressed,
-                self.options.rows,
-                STYLE,
-            );
-            let Some(row) = offered.iter().position(|w| w == want) else {
+            let rows = self.options.rows;
+            let mut offered =
+                (self.completer).complete_learned(personal, context, shown, pressed, rows, STYLE);
+            let phrase = self.options.phrases.and_then(|(seen, share)| {
+                (offered.iter()).find_map(|w| Some((w.clone(), self.pairs.next(w, seen, share)?)))
+            });
+            if phrase.is_some() && offered.len() == rows {
+                offered.pop();
+            }
+            let row = offered.iter().position(|w| w == want);
+            let both = phrase
+                .as_ref()
+                .is_some_and(|(a, b)| a == want && truth.get(at + 1).is_some_and(|next| next == b));
+            t.looks += usize::from(phrase.is_some() || !offered.is_empty());
+            t.looks_right += usize::from(both || row.is_some());
+            t.phrases += usize::from(phrase.is_some());
+            t.phrases_right += usize::from(both);
+            if declined || !both && row.is_none() {
                 continue;
-            };
-            let cost = typed + 2 + ending;
+            }
+            let words = 1 + usize::from(both);
+            let cost = typed + 2 + ending(words);
+            let base = bases.0 + if both { bases.1.unwrap_or(0) } else { 0 };
             if cost >= base || self.draw(Draw::Takes, at) >= self.options.takes {
-                return None;
+                // Looked at to the end for the counts, though nothing is taken.
+                declined = true;
+                continue;
             }
             t.picks += 1;
+            t.phrases_taken += usize::from(both);
+            // A phrase in the row beside counts as its first word only.
+            let wanted_row = row.filter(|_| !both).unwrap_or(offered.len());
+            offered.extend(phrase.map(|(a, _)| a));
             if offered.len() > 1 && self.draw(Draw::Left, at) < self.options.left {
                 t.left += 1;
-                let beside = if row + 1 < offered.len() {
-                    row + 1
+                let beside = if wanted_row + 1 < offered.len() {
+                    wanted_row + 1
                 } else {
-                    row - 1
+                    wanted_row - 1
                 };
-                return Some((offered[beside].clone(), cost));
+                return Some(Taken {
+                    words: vec![offered[beside].clone()],
+                    keys: typed + 2 + ending(1),
+                });
             }
-            return Some((want.clone(), cost));
+            return Some(Taken {
+                words: truth[at..at + words].to_vec(),
+                keys: cost,
+            });
         }
         None
     }
@@ -278,19 +357,28 @@ impl Pass<'_> {
                     run.push_as_typed(w);
                     entries.push(Entry::Code);
                 }
-                self.show(&mut run, false);
+                if entries.len() < plain.len() {
+                    self.show(&mut run, false);
+                }
                 continue;
             }
             let want = &truth[i];
             let keys = self.composed(&plain[i], want);
             let code = self.codes.get(std::slice::from_ref(want)).copied();
             let base = code.map_or(keys.len(), |c| c.min(keys.len())) + 1;
+            let next = truth.get(i + 1).map(|next| {
+                let typed = self.composed(&plain[i + 1], next).len();
+                let code = self.codes.get(std::slice::from_ref(next));
+                code.map_or(typed, |&c| c.min(typed)) + 1
+            });
             let context: Vec<&str> = run.shown().iter().map(String::as_str).collect();
-            let picked = self.pick(personal, &context, &keys, (i, truth), base, t);
-            t.keys += picked.as_ref().map_or(base, |p| p.1);
-            if let Some((word, _)) = picked {
-                run.push_as_typed(&word);
-                entries.push(Entry::Picked(word));
+            let picked = self.pick(personal, &context, &keys, (i, truth), (base, next), t);
+            t.keys += picked.as_ref().map_or(base, |p| p.keys);
+            if let Some(taken) = picked {
+                for word in taken.words {
+                    run.push_as_typed(&word);
+                    entries.push(Entry::Picked(word));
+                }
             } else if code.is_some_and(|c| c < keys.len()) {
                 run.push_as_typed(want);
                 entries.push(Entry::Code);
@@ -304,7 +392,10 @@ impl Pass<'_> {
                 }
                 entries.push(Entry::Typed(typed));
             }
-            self.show(&mut run, false);
+            // A mark or Enter right after a typed word ends the run at once; a pick types a space first.
+            if entries.len() < plain.len() || matches!(entries.last(), Some(Entry::Picked(_))) {
+                self.show(&mut run, false);
+            }
         }
         self.show(&mut run, true);
         (entries, run.shown().to_vec())
@@ -382,30 +473,32 @@ impl Pass<'_> {
                     }
                     let lesson = self.lesson(personal, &typed, shown, want, at);
                     (known[at], guesses[at]) = (lesson.known, lesson.guess);
-                    alone.extend(lesson.alone);
+                    alone.extend(lesson.alone.map(|w| (at, w)));
                 }
             }
         }
         if self.options.learns {
             let held = std::mem::replace(&mut self.held, guesses);
-            t.learned += teach(personal, &held) + teach(personal, &known);
-            for word in alone {
-                // With gaps around it: where it stood is not learned either.
-                t.learned += teach(personal, &[None, Some(word), None]);
+            t.learned += self.teach(personal, &held) + self.teach(personal, &known);
+            for (at, word) in alone {
+                let mut run = vec![None; truth.len()];
+                run[at] = Some(word);
+                t.learned += self.teach(personal, &run);
             }
         }
         self.run += 1;
     }
-}
 
-/// Learns a run, fades as Ngó Sen does and gives how many words it learned.
-fn teach(personal: &mut Personal, run: &[Option<String>]) -> usize {
-    let words: Vec<Option<&str>> = run.iter().map(Option::as_deref).collect();
-    personal.learn(&words);
-    if let Some(faded) = personal.faded(NEW_WORDS_CAP) {
-        *personal = faded;
+    /// Learns a run, fades as Ngó Sen does and gives how many words it learned.
+    fn teach(&mut self, personal: &mut Personal, run: &[Option<String>]) -> usize {
+        let words: Vec<Option<&str>> = run.iter().map(Option::as_deref).collect();
+        personal.learn(&words);
+        if let Some(faded) = personal.faded(NEW_WORDS_CAP) {
+            *personal = faded;
+        }
+        self.pairs.learn(run);
+        words.iter().flatten().count()
     }
-    words.iter().flatten().count()
 }
 
 fn new_run<'t>(personal: &'t Personal<'t>) -> Run<'t> {
@@ -508,6 +601,17 @@ fn report(name: &str, half: &str, t: &Totals, base: &Totals) {
         per_thousand(t.restored) / 10.0,
         t.learned,
     );
+    let share = |n: usize, of: usize| 100.0 * n as f64 / of.max(1) as f64;
+    println!(
+        "  box, {half}: looks {}  right {} ({:.2}%)  phrases {}  both right {} ({:.2}%)  taken {}",
+        t.looks,
+        t.looks_right,
+        share(t.looks_right, t.looks),
+        t.phrases,
+        t.phrases_right,
+        share(t.phrases_right, t.phrases),
+        t.phrases_taken,
+    );
 }
 
 /// Takes `name VALUE` out of the arguments.
@@ -552,6 +656,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         learns: !off(&mut args, "--learn", "none")?,
         guesses: !off(&mut args, "--guess", "off")?,
         seed: option(&mut args, "--seed")?.map_or(Ok(1), |v| v.parse())?,
+        phrases: None,
+    };
+    let seen = option(&mut args, "--seen")?
+        .map(|v| v.parse())
+        .transpose()?;
+    let follows = share(&mut args, "--follows", 0.5)?;
+    let options = Options {
+        phrases: seen.map(|seen| (seen, follows)),
+        ..options
     };
     let junk = option(&mut args, "--junk")?.map_or(Ok(HashSet::new()), |f| read_words(&f))?;
     let raw = option(&mut args, "--raw")?;
@@ -600,34 +713,44 @@ fn run_all(
     runs: &[Vec<String>],
     truth: &[Vec<String>],
 ) {
-    let arms = [
-        ("no box", 0, Picks::Gap),
-        ("picks a gap", options.rows, Picks::Gap),
-        (
-            "picks learned with the typed words",
-            options.rows,
-            Picks::WithTyped,
-        ),
-        (
-            "picks learned with the guesses",
-            options.rows,
-            Picks::WithGuesses,
-        ),
+    let mut arms = vec![
+        ("no box", 0, Picks::Gap, None),
+        ("picks a gap", options.rows, Picks::Gap, None),
     ];
+    if options.phrases.is_some() {
+        arms.push(("phrases", options.rows, Picks::Gap, options.phrases));
+    } else {
+        arms.extend([
+            (
+                "picks learned with the typed words",
+                options.rows,
+                Picks::WithTyped,
+                None,
+            ),
+            (
+                "picks learned with the guesses",
+                options.rows,
+                Picks::WithGuesses,
+                None,
+            ),
+        ]);
+    }
     for telex in [false, true] {
-        let pass = |rows, picks| {
+        let pass = |rows, picks, phrases| {
             let mut pass = Pass {
                 table,
                 completer,
                 codes,
                 options: Options {
                     rows,
+                    phrases,
                     ..options.clone()
                 },
                 telex,
                 picks,
                 left_alone: HashMap::new(),
                 put_back: HashMap::new(),
+                pairs: Pairs::default(),
                 run: 0,
                 held: Vec::new(),
             };
@@ -641,7 +764,7 @@ fn run_all(
         };
         let done: Vec<[Totals; 2]> = std::thread::scope(|scope| {
             let threads: Vec<_> = (arms.iter())
-                .map(|&(_, rows, picks)| scope.spawn(move || pass(rows, picks)))
+                .map(|&(_, rows, picks, phrases)| scope.spawn(move || pass(rows, picks, phrases)))
                 .collect();
             threads.into_iter().map(|t| t.join().unwrap()).collect()
         });

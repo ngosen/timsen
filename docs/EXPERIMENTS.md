@@ -6850,3 +6850,57 @@ What they do to the numbers was not measured. They bear most on Telex with the t
 
 Limits: those of the first run and of both corrections. Cursor movement, Cứu dấu and noticing a wrong word late
 are not in correction. The chat set was deleted before the review.
+
+## 2026-12-03 · Phrases of two words from what the typist taught
+
+Question: the suggestion box offers single words. Phrases built from the table were wrong too often (2026-12-01,
+and on `forum-3` both words right for 33 to 37% of the phrases shown). Do phrases built only from pairs of words
+the typist taught, one after the other, do better?
+
+Setup: `examples/effort_eval` with `--seen K --follows S`, on the chat set of the entry above (24,020 runs,
+123,082 words, oldest first; counts only are recorded). A box of 3 gives its last row to a phrase: the first of
+its words that was followed by another learned word at least K times and in at least the share S of the times a
+learned word followed it. The table adds no phrase. Arms: no box; picks a gap, as Ngó Sen learns now; the same
+with phrases. A picked phrase is a gap too, since the entry above closed learning picks. A phrase is taken when
+both its words are the ones wanted next, for one key, and the first time it or the word wanted is in the box.
+
+The typists are those above with the three differences its third review found put right: a run that ends with a
+mark right after a typed word is shown as ended only; a word put right is taught at its place in the run, with
+nothing beside it; plain words are still counted as with that counting and typo fixing on. The pairs do not fade,
+and Ngó Sen's do only where they hold a word the table lacks.
+
+Choosing K and S: on the first half of the runs alone (the first 12,010), seed 1, `--takes 0.5 --left 0.05`, for K
+of 2, 3, 5 and 8 and S of 0.3, 0.5 and 0.7. One pair of values for both typists. Of those with both words right
+for 50% or more of the phrases shown, the box right no more than 1 point less often and correction no higher, for
+both typists, the one with the highest sum of the two typists' keys saved. If there is none, the one with the
+highest both-right rate of the worse typist, among those that show 200 phrases or more to each.
+
+Gate, read once on the second half (which the run goes through after the first, learning all the time), means of
+seeds 1 to 5, `--takes 0.5 --left 0.05`, against picks a gap, for both typists:
+
+- both words right for at least 50% of the phrases shown;
+- at least 0.5 points more keys saved;
+- the box holds what is wanted no more than 1 point less often, of the looks at a box with something in it;
+- correction no higher.
+
+If it fails, phrases of two words are closed. The second half was read in the entry above for other arms, never
+for phrases. Boxes of 5 rows are also run, for information only.
+
+Checks before:
+
+1. the chat set has the same sha256 as above;
+2. with `--learn none --rows 0` and an empty code file, 102,402 words right and 33,005 shown wrong, as before;
+3. on `forum-3` with `--seen 1000000`, the arm with phrases has the same numbers as picks a gap, and with
+   `--learn none` no phrase is shown;
+4. on `forum-3` with `--seen 1 --follows 0`, phrases are shown at more than half of the looks;
+5. on 400 runs of `xin chào mọi người nhé`, `--seen 3 --follows 0.5 --takes 0.5`, both words are right for more
+   than 80% of the phrases of the second half, for both typists, so the instrument can see a good phrase;
+6. on `forum-3` without a box, the Telex typist has no more than 1,184 wrong words.
+
+Predictions:
+
+- first half: both words right for 25 to 45% at S 0.5 and 35 to 55% at S 0.7; more K, fewer phrases, a little
+  more often right; no values reach 50% for both typists with 0.5 points of keys;
+- second half: both right 30 to 50%, +0.2 to +1.0 points of keys, the box right 0 to 2 points less often, and
+  correction a little lower since fewer words are typed;
+- the gate fails on both words right.
