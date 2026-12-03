@@ -331,6 +331,63 @@ impl Pass<'_> {
             .collect()
     }
 
+    /// The phrase a box with the words `offered` adds; `wanted` are the word wanted and the next one.
+    fn phrase<'a>(
+        &'a self,
+        context: &[&str],
+        shown: &str,
+        offered: &[String],
+        (want, next): (&str, Option<&'a str>),
+    ) -> Option<(String, &'a str)> {
+        let (seen, share) = self.options.phrases?;
+        if self.options.oracle {
+            let learned = self.pairs.count(want, next?) >= seen;
+            return (learned && offered.iter().any(|w| w == want))
+                .then_some((want.to_string(), next?));
+        }
+        if let Some(sure) = self.options.sure {
+            let before = context.last().copied();
+            return (self.pairs).surest(before, &without_marks(shown), offered, (seen, sure));
+        }
+        (offered.iter()).find_map(|w| Some((w.clone(), self.pairs.next(w, seen, share)?)))
+    }
+
+    /// Counts a pick; the row beside `wanted` if that is taken instead.
+    fn beside<'a>(
+        &self,
+        offered: &'a [String],
+        wanted: usize,
+        at: usize,
+        t: &mut Totals,
+    ) -> Option<&'a String> {
+        t.picks += 1;
+        if offered.len() < 2 || self.draw(Draw::Left, at) >= self.options.left {
+            return None;
+        }
+        t.left += 1;
+        offered.get(wanted + 1).or_else(|| offered.get(wanted - 1))
+    }
+
+    /// The keys of a word without the box, the one that ends it included.
+    fn base(&self, plain: &str, want: &String) -> usize {
+        let typed = self.composed(plain, want).len();
+        let code = self.codes.get(std::slice::from_ref(want));
+        code.map_or(typed, |&c| c.min(typed)) + 1
+    }
+
+    /// The longest code of several words that starts at word `i`, with its keys, if it is cheaper than
+    /// typing them.
+    fn long_code(&self, plain: &[String], truth: &[String], i: usize) -> Option<(usize, usize)> {
+        let longest = self.codes.keys().map(Vec::len).max().unwrap_or(1);
+        (2..=longest.min(plain.len() - i))
+            .rev()
+            .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)))
+            .filter(|&(n, code)| {
+                let typed = |j: usize| self.composed(&plain[j], &truth[j]).len() + 1;
+                code + 1 < (i..i + n).map(typed).sum()
+            })
+    }
+
     /// What is taken from the box, if the typist takes anything. The pick types a space, so the last
     /// word of a run still needs the mark or Enter after it. `bases` are the keys of the word at `at`
     /// and of the next one without the box. A phrase takes the last row, after the first word of the
@@ -352,32 +409,13 @@ impl Pass<'_> {
             let rows = self.options.rows;
             let mut offered =
                 (self.completer).complete_learned(personal, context, shown, pressed, rows, STYLE);
-            let phrase = self.options.phrases.and_then(|(seen, share)| {
-                if let Some(sure) = self.options.sure {
-                    let before = context.last().copied();
-                    let plain = without_marks(shown);
-                    return (self.pairs).surest(before, &plain, &offered, (seen, sure));
-                }
-                (offered.iter()).find_map(|w| Some((w.clone(), self.pairs.next(w, seen, share)?)))
-            });
-            let phrase = if self.options.oracle {
-                let next = truth.get(at + 1).map(String::as_str);
-                let learned = |&(seen, _): &(usize, f64)| {
-                    next.is_some_and(|next| self.pairs.count(want, next) >= seen)
-                };
-                (self.options.phrases.filter(learned))
-                    .filter(|_| offered.contains(want))
-                    .and(next.map(|next| (want.clone(), next)))
-            } else {
-                phrase
-            };
+            let next = truth.get(at + 1).map(String::as_str);
+            let phrase = self.phrase(context, shown, &offered, (want, next));
             if phrase.is_some() && offered.len() == rows && !self.options.oracle {
                 offered.pop();
             }
             let row = offered.iter().position(|w| w == want);
-            let both = phrase
-                .as_ref()
-                .is_some_and(|(a, b)| a == want && truth.get(at + 1).is_some_and(|next| next == b));
+            let both = (phrase.as_ref()).is_some_and(|(a, b)| a == want && next == Some(*b));
             t.looks += usize::from(phrase.is_some() || !offered.is_empty());
             t.looks_right += usize::from(both || row.is_some());
             t.phrases += usize::from(phrase.is_some());
@@ -394,26 +432,14 @@ impl Pass<'_> {
                 declined = true;
                 continue;
             }
-            t.picks += 1;
             t.phrases_taken += usize::from(both);
             // A phrase in the row beside counts as its first word only.
-            let wanted_row = row.filter(|_| !both).unwrap_or(offered.len());
+            let wanted = row.filter(|_| !both).unwrap_or(offered.len());
             offered.extend(phrase.map(|(a, _)| a));
-            if offered.len() > 1 && self.draw(Draw::Left, at) < self.options.left {
-                t.left += 1;
-                let beside = if wanted_row + 1 < offered.len() {
-                    wanted_row + 1
-                } else {
-                    wanted_row - 1
-                };
-                return Some(Taken {
-                    words: vec![offered[beside].clone()],
-                    keys: typed + 2 + ending(1),
-                });
-            }
+            let beside = self.beside(&offered, wanted, at, t);
             return Some(Taken {
-                words: truth[at..at + words].to_vec(),
-                keys: cost,
+                keys: beside.map_or(cost, |_| typed + 2 + ending(1)),
+                words: beside.map_or_else(|| truth[at..at + words].to_vec(), |w| vec![w.clone()]),
             });
         }
         None
@@ -429,17 +455,9 @@ impl Pass<'_> {
     ) -> (Vec<Entry>, Vec<String>) {
         let mut run = new_run(personal);
         let mut entries: Vec<Entry> = Vec::with_capacity(plain.len());
-        let longest = self.codes.keys().map(Vec::len).max().unwrap_or(1);
         while entries.len() < plain.len() {
             let i = entries.len();
-            let group = (2..=longest.min(plain.len() - i))
-                .rev()
-                .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)))
-                .filter(|&(n, code)| {
-                    let typed = |j: usize| self.composed(&plain[j], &truth[j]).len() + 1;
-                    code + 1 < (i..i + n).map(typed).sum()
-                });
-            if let Some((n, code)) = group {
+            if let Some((n, code)) = self.long_code(plain, truth, i) {
                 t.keys += code + 1;
                 for w in &truth[i..i + n] {
                     run.push_as_typed(w);
@@ -453,12 +471,8 @@ impl Pass<'_> {
             let want = &truth[i];
             let keys = self.composed(&plain[i], want);
             let code = self.codes.get(std::slice::from_ref(want)).copied();
-            let base = code.map_or(keys.len(), |c| c.min(keys.len())) + 1;
-            let next = truth.get(i + 1).map(|next| {
-                let typed = self.composed(&plain[i + 1], next).len();
-                let code = self.codes.get(std::slice::from_ref(next));
-                code.map_or(typed, |&c| c.min(typed)) + 1
-            });
+            let base = self.base(&plain[i], want);
+            let next = truth.get(i + 1).map(|next| self.base(&plain[i + 1], next));
             let context: Vec<&str> = run.shown().iter().map(String::as_str).collect();
             let picked = self.pick(personal, &context, &keys, (i, truth), (base, next), t);
             t.keys += picked.as_ref().map_or(base, |p| p.keys);

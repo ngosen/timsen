@@ -7058,3 +7058,22 @@ would not make phrases worth it, going by these designs.
 Limits: the simulated typist of the entry above, with its limits; one person's chat; the pairs do not fade; sureness
 weighs the word before and not the two before. A phrase in the row beside a wrong pick counts as its first word only.
 Only one design with a condition was tried after the first, so this does not rule out better ones, only these.
+
+What the review found, kept as it was in the runs above; none of it can turn the gate alone, since both typists fail:
+
+- no look is taken after the last key of a word, so a phrase is never offered on a first word already typed in full,
+  nor before the first letter of a word. Those two places to offer a next word were not measured;
+- `--sure` looks up learned words by what Telex shows, so a word the box offers for its raw keys (`web` after `w`)
+  is never sure; this can understate Telex;
+- the oracle takes the first phrase it can, which is not always the cheapest way, so it is a high mark for phrases on
+  a word in the box and not the most that any filter could save;
+- looks are counted along the whole word even where a code is typed instead, and a phrase taken counts as taken when
+  the row beside it was;
+- `--pairs-of-text` learns every word wanted, codes and words left wrong included, not only what picks would add;
+- of the three differences from Ngó Sen, two were put right; counting plain words stays an assumption;
+- the grid of the pairs of the text leaves out the box right rate and correction, which the choice also asks for: at
+  K 2 and P 0.5 they are -0.06 and -0.05 points, and -0.3 and -0.1 keys.
+
+Two long functions of the example were split after the runs. Its output on `forum-3` is the same to the byte before and
+after, with the arms that learn picks, `--seen 3 --follows 0.5`, `--seen 2 --sure 0.2 --pairs-of-text` and `--seen 2
+--oracle`.
