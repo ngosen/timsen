@@ -7428,47 +7428,66 @@ báp, roẹt. Prediction for D, which is B with both put right, and for the larg
 - the fix changes no more words typed right than B does, at most 0.01 points more on any file;
 - the large D within 0.10 points of the large v2 table on `wiki`, `subs`, `forum` and `dialogue`.
 
-Result. A is not the released file byte for byte: the model's words with equal counts came out in
-another order. Its words, their counts and its 2- and 3-grams with their counts are the released ones,
-all of them, and it scores 95.89%, 94.98% and 92.47%. Words restored:
+Added after D was scored: the list itself holds abbreviations (`đt`, `ưcv`), pieces of words (`ợc`, `ớng`,
+`ấ`) and spellings of speech (`rùi`, `mún`). The words of D that are no syllable, or whose rime or onset
+the orthography does not have, were read, with a few spellings of speech looked up; 59 were taken off
+the list (`drop-words.txt` beside the logs). Prediction for E, D without them, small and large:
+
+- at most 59 marked words fewer than D, the same unmarked words;
+- every file within 0.05 points of D, ViHOS 0 to 0.20 below it;
+- the fixes change no more words typed right than D's, at most 0.01 points more.
+
+
+Result. A is not the released file byte for byte: words with equal counts came out in another order, so
+7 plain forms list their spellings in another order (`toii` alone gives `tôii` in A, `toii` in the
+released file). The words, their counts and the 2- and 3-grams with their counts are the released ones,
+all of them, and A scores 95.89%, 94.98% and 92.47%. Words restored:
 
 | Table | Marked words | `wiki` | `subs` | `forum` | `dialogue` | emotion | ViHOS |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A, as released | 30,812 | 95.89% | 94.98% | 94.37% | 92.47% | 88.07% | 85.34% |
+| A, v2 rebuilt | 30,812 | 95.89% | 94.98% | 94.37% | 92.47% | 88.07% | 85.34% |
 | B | 6,851 | 95.85% | 95.08% | 94.44% | 92.57% | 88.05% | 85.02% |
 | C | 6,851 | 95.61% | 95.02% | 94.20% | 92.37% | 88.09% | 83.93% |
-| **D** | 6,873 | 95.82% | 95.06% | 94.43% | 92.59% | 88.06% | 85.02% |
-| large v2 | 30,812 | 96.95% | 95.63% | 95.14% | 93.71% | 89.34% | 86.79% |
-| **D, large** | 6,873 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.53% |
+| D | 6,873 | 95.82% | 95.06% | 94.43% | 92.59% | 88.06% | 85.02% |
+| **E** | 6,815 | 95.82% | 95.07% | 94.43% | 92.59% | 88.07% | 84.98% |
+| large v2, released | 30,812 | 96.95% | 95.63% | 95.14% | 93.71% | 89.34% | 86.79% |
+| D, large | 6,873 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.53% |
+| **E, large** | 6,815 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.47% |
 
-D and D, large hold 12,736 unmarked words, the ones A holds. In the files' sizes the words taken out
-leave room for 47,576 more 2-grams and 212,574 more 3-grams in the small table.
+A, D and E hold the same 12,736 unmarked words. In the same file size E has room for 47,373 more 2-grams
+and 213,451 more 3-grams than A. C takes out every unmarked word that is not in `vietnamese.cm.dict`
+alone, so also 3,667 that `suggest-keep.txt` holds, such as `game`: it does not say what removing only
+the words outside the whole list would cost.
 
-The fixes at the crate's margin of 4, words typed right and changed, and mistyped words put right out
-of all that were mistyped (`typo --typing`) or whose mistyped form the search takes (`telex_typo --ways
-one`, scale 2, the crate's):
+The fixes at the crate's margin of 4, as a share of words typed right and changed, and of the slips the
+tool made that were put right (`typo --typing`; `telex_typo --ways one`, scale 2, the crate's). The
+second counts every slip the input method did not resolve, including forms that are no target. `typo`
+draws its slips from the forms a table knows; A, D and E got the same number on every file, B 5,437
+against 5,443 on `forum-5`, so its rows are no exact comparison:
 
 | | `forum-5` | emotion | ViHOS |
 | --- | --- | --- | --- |
 | `typo`, changed, A | 0.000% | 0.019% | 0.020% |
 | `typo`, changed, B | 0.004% | 0.038% | 0.051% |
-| `typo`, changed, D | 0.000% | 0.019% | 0.020% |
+| `typo`, changed, E | 0.000% | 0.019% | 0.020% |
 | `typo`, put right, A | 14.6% | 8.2% | 7.0% |
-| `typo`, put right, D | 15.4% | 9.1% | 7.6% |
+| `typo`, put right, E | 15.4% | 9.1% | 7.6% |
 | `telex_typo`, changed, A | 0.000% | 0.010% | 0.000% |
 | `telex_typo`, changed, B | 0.000% | 0.034% | 0.016% |
-| `telex_typo`, changed, D | 0.000% | 0.024% | 0.012% |
+| `telex_typo`, changed, E | 0.000% | 0.024% | 0.012% |
 | `telex_typo`, put right, A | 16.0% | 8.4% | 7.9% |
-| `telex_typo`, put right, D | 16.5% | 8.8% | 8.0% |
+| `telex_typo`, put right, E | 16.6% | 8.8% | 8.0% |
 
-Against the predictions. Missed: A is not the same bytes; C is worse than B by more than 0.15 points on
-`wiki` (0.24), `forum` (0.24), `dialogue` (0.20) and ViHOS (1.09); D, large is 0.11 points below the
-large v2 table on `wiki`, with 0.10 allowed. The rest came out inside the ranges.
+Against the predictions. Missed: A is not the same bytes, and holds 30,812 marked words, not about 28,400;
+C is worse than B by more than 0.15 points on `wiki` (0.24), `forum` (0.24), `dialogue` (0.20) and ViHOS
+(1.09); D, large is 0.11 points below the large v2 table on `wiki`, with 0.10 allowed. The rest came out
+inside the ranges.
 
-Conclusion: a table without nonstandard marked words restores as well on edited and forum text, and
-0.32 points worse on ViHOS, whose writers use `đc` and `đm`. C says the unmarked words have to stay. D
-is the next version of both tables.
+Conclusion: a table with only the listed marked words restores as well on edited and forum text, and
+0.36 points worse on ViHOS, whose writers use `đc` and `đm`. The unmarked words stay. E is what the next
+version of both tables is built from.
 
-Limits: the 22 words were picked by one reader, from words seen 45 times or more. Chat and the personal
-dictionary were not scored. A word typed with marks that the table no longer holds (`zậy`) is now one it
-does not know, which the personal dictionary learns and can forget.
+Limits: the list is Ngó Sen's, not a dictionary of record: it leaves out foreign names such as `méxico`,
+and not every word in it was checked. The 22 words added and the 59 taken off were picked by one reader.
+Chat and the personal dictionary were not scored. A word typed with marks that the table no longer holds
+(`zậy`) is now one it does not know, which the personal dictionary learns and can forget.

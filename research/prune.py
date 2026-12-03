@@ -118,7 +118,7 @@ def main():
     m = Model(a.model)
     print(f"dropped {table.drop_typos(m, a.drop_typos):,} typo spellings", flush=True)
     if a.marked_words:
-        with open(a.marked_words, encoding="utf-8") as f:
+        with open(a.marked_words, encoding="utf-8-sig") as f:
             print(f"dropped {table.keep_marked(m, normalize(f.read()).split()):,} unlisted spellings", flush=True)
     select(m, a.entries, a.min_plain, a.random, a.bytes)
     print(f"kept {len(m.bk):,} bigrams and {len(m.tk):,} trigrams", flush=True)

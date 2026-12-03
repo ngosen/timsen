@@ -102,3 +102,27 @@ def test_min_candidate_leaves_rare_spellings_out_of_the_table(model_path, tmp_pa
     prune.main()
     # `êm` is seen 10 times, `gõ` 30.
     assert prune.table.read(out).restore(["go", "rat", "em"]) == ["gõ", "rất", "em"]
+
+
+def test_marked_words_decides_which_marked_words_the_file_holds(model_path, tmp_path, monkeypatch):
+    listed = tmp_path / "listed.txt"
+    # As some editors save it, with a byte order mark.
+    listed.write_text("tôi\nbàn\nphím\n", encoding="utf-8-sig")
+    out = tmp_path / "t.timsen"
+    argv = ["prune", str(model_path), str(out), "--entries", "10", "--marked-words", str(listed)]
+    monkeypatch.setattr(sys, "argv", argv)
+    prune.main()
+    m = prune.table.read(out)
+    assert {w for w in m.words if prune.table.MARKED.search(w)} == {"tôi", "bàn", "phím"}
+    assert {"rat", "nay"} & set(m.words) == set()
+    assert m.restore(["toi", "go", "phim", "em"]) == ["tôi", "go", "phím", "em"]
+
+
+def test_writes_a_table_whose_only_ngram_starts_a_sentence(model_path, tmp_path):
+    m = Model(model_path)
+    starts = m.tk >> SHIFT == 0  # (<s>, <s>), which is no bigram of the table
+    assert starts.any()
+    m.tk, m.tc, m.bk, m.bc = m.tk[starts], m.tc[starts], m.bk[:0], m.bc[:0]
+    out = tmp_path / "t.timsen"
+    prune.table.write(m, out)
+    assert prune.table.read(out).restore(["toi"]) == ["tôi"]
