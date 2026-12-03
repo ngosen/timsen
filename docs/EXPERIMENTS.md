@@ -6521,3 +6521,82 @@ Predictions, chat, `--takes 0.5 --left 0.05`, whole text:
 Rows, `--takes 1 --left 0`, picks a gap, against 3 rows: 5 rows save 3 to 5 points more keys without marks
 and 2 to 4.5 with Telex; 6 rows 4 to 6.5 and 3 to 6. With `--raw`, the tokens of letters then 4, 5 or 6
 are 30 to 200 in all, and the box takes over half of them.
+
+Checks, all held. 1: the set is the same. 2: 102,402 restored right and 33,005 shown wrong. 3: both
+count 93,464 words, 185,898 letters deleted and 319,334 keys typed, and the Telex typist has none. 4:
+388,985 keys on chat in both programs, and 202,291 on `forum-3` (32.20%, as the entry of 2026-12-02
+gives). 5: the arms are equal on `forum-3`. 6: the 24 lines of counts and every list are the same.
+
+Commands, with TABLE, RUNS, TRUTH and CODES as above; OPTIONS as in the tables:
+
+```sh
+cargo run --release --example effort_eval -- TABLE RUNS TRUTH CODES vietnamese.cm.dict \
+    suggest-keep.txt --junk suggest-junk.txt OPTIONS
+```
+
+Result, chat, whole text. Saved is against no box of the same typist; correction is letters deleted and
+keys typed in their place per 1,000 words; restoring is the whole run without marks restored with the
+dictionary of that arm.
+
+| Options | Typist | Arm | Keys | Saved | Correction | Restoring right |
+| --- | --- | --- | --- | --- | --- | --- |
+| any | no marks | no box | 496,734 | | 1,191.3 | 86.251% |
+| any | Telex | no box | 621,884 | | 66.0 | 86.615% |
+| `--takes 0.5 --left 0.05` | no marks | a gap | 439,737 | 11.47% | 916.5 | 85.657% |
+| | | learned | 437,198 | 11.99% | 888.7 | 86.594% |
+| | Telex | a gap | 514,561 | 17.26% | 56.7 | 85.766% |
+| | | learned | 510,546 | 17.90% | 55.4 | 87.096% |
+| `--takes 0.5` | no marks | a gap | 439,716 | 11.48% | 903.4 | 85.616% |
+| | | learned | 436,671 | 12.09% | 879.5 | 86.599% |
+| | Telex | a gap | 514,181 | 17.32% | 55.3 | 85.728% |
+| | | learned | 509,679 | 18.04% | 52.9 | 87.152% |
+| `--takes 1` | no marks | a gap | 382,085 | 23.08% | 629.4 | 85.008% |
+| | | learned | 370,107 | 25.49% | 581.7 | 87.080% |
+| | Telex | a gap | 413,003 | 33.59% | 48.2 | 84.666% |
+| | | learned | 396,048 | 36.31% | 45.8 | 87.349% |
+| `--takes 1 --left 0.05` | no marks | a gap | 383,870 | 22.72% | 644.9 | 84.900% |
+| | | learned | 372,575 | 25.00% | 601.7 | 86.953% |
+| | Telex | a gap | 415,553 | 33.18% | 49.3 | 84.655% |
+| | | learned | 399,479 | 35.76% | 47.9 | 87.242% |
+
+Against the gate (`--takes 0.5 --left 0.05`), points from the key totals: learning picks saves 0.51 points
+more without marks and 0.65 with Telex (asked: 0.5); restoring is 0.94 and 1.33 points higher (asked: no
+more than 0.1 lower); correction is 27.8 and 1.3 keys per 1,000 words lower (asked: no higher). The gate
+passes, the saving without marks by 0.01 points.
+
+Rows, `--takes 1`:
+
+| Rows | Typist | Saved, a gap | Saved, learned | Correction, a gap | Correction, learned |
+| --- | --- | --- | --- | --- | --- |
+| 3 | no marks | 23.08% | 25.49% | 629.4 | 581.7 |
+| 5 | no marks | 27.40% | 30.19% | 505.6 | 458.3 |
+| 6 | no marks | 28.88% | 31.79% | 464.2 | 419.7 |
+| 3 | Telex | 33.59% | 36.31% | 48.2 | 45.8 |
+| 5 | Telex | 38.13% | 41.03% | 45.1 | 39.2 |
+| 6 | Telex | 39.74% | 42.66% | 43.8 | 37.1 |
+
+Letters then one digit in the set, and those a box of six would take for a pick: `2` 50 and 48, `3` 31
+and 24, `4` 12 and 12, `5` 10 and 9, `6` 6 and 4.
+
+Against the predictions:
+
+- correction with no box: without marks 1,191, missed high (700 to 1,100); Telex 66, held;
+- the box as it is lowers it by 23% without marks, held;
+- learning picks: +0.51 and +0.65 points saved, held; restoring +0.94 without marks, held, and +1.33 with
+  Telex, missed high; correction 27.8 lower without marks, held;
+- `--takes 1` without marks: +2.41 points saved, held;
+- 5 rows against 3: +4.32 points without marks, held, +4.54 with Telex, missed high by 0.04; 6 rows: +5.80,
+  held, and +6.16, missed high by 0.16;
+- letters then 4, 5 or 6: 28 tokens, missed low (30 to 200), 25 taken, over half, held.
+
+Conclusion: the box lowers the keys of correction, by 23% for a typist without marks who takes half the
+chances. But with picks a gap, the more the box is used the worse restoring gets: 86.25% right with no
+box, 85.66% with half the chances taken and 85.01% with all. Learning picks turns that round, to 86.59%
+and 87.08%, and passes the gate even when one pick in twenty is a wrong row left in the text. More rows
+save more keys and lower correction, with no cost counted for reading them.
+
+Limits: one user's messages. A typist who looks at every box and never hesitates does not exist; the share
+taken is set. A wrong row left in the text is no cost of correction here, in either arm. A wrong row
+noticed costs a Backspace and a key, which follows from the picks and is not added. The typist may need
+more time for a box of five or six than the keys it saves. The set leaves out short messages, where
+`t5` may be more common, and repeated ones. The chat set was deleted before the review.
