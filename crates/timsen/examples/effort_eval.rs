@@ -41,7 +41,8 @@
 //!
 //! With `--raw`, the tokens of `FILE` that are letters then one digit from 2 to 6 (`t5`) are counted
 //! by digit, with those a box of six would take for a pick, and how many of each have one letter.
-//! Tokens with more digits after that one (`a52`) are counted apart.
+//! Tokens with more digits after that one (`a52`) and those with a marked letter (`đ5`) are counted
+//! apart.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -676,9 +677,10 @@ fn read_words(path: &str) -> std::io::Result<HashSet<String>> {
 /// those a box of six would take.
 type Digits = [[usize; 4]; MOST_ROWS + 1];
 
-/// Tokens of letters then one digit from 2 to 6, by digit, and those with more digits after it.
-fn digit_tokens(completer: &Completer, table: &Table, text: &str) -> [Digits; 2] {
-    let mut found = [Digits::default(); 2];
+/// Tokens of letters then one digit from 2 to 6, by digit, those with more digits after it and
+/// those with a marked letter and one digit.
+fn digit_tokens(completer: &Completer, table: &Table, text: &str) -> [Digits; 3] {
+    let mut found = [Digits::default(); 3];
     for token in text.split_whitespace() {
         let token = (token.trim_matches(|c: char| !c.is_alphanumeric())).to_lowercase();
         let letters = token.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -688,14 +690,20 @@ fn digit_tokens(completer: &Completer, table: &Table, text: &str) -> [Digits; 2]
         };
         let digit = digit as usize;
         if letters.is_empty()
-            || !letters.bytes().all(|b| b.is_ascii_lowercase())
+            || !letters.chars().all(char::is_alphabetic)
             || !(2..=MOST_ROWS).contains(&digit)
         {
             continue;
         }
-        let rows = completer.complete(table, &[], letters, letters, MOST_ROWS, STYLE);
-        let (one, taken) = (letters.len() == 1, rows.len() >= digit);
-        let counts = &mut found[usize::from(digits.len() > 1)][digit];
+        let pressed = telex_keys(letters);
+        let rows = completer.complete(table, &[], letters, &pressed, MOST_ROWS, STYLE);
+        let (one, taken) = (letters.chars().count() == 1, rows.len() >= digit);
+        let group = match (digits.len() > 1, letters.is_ascii()) {
+            (true, _) => 1,
+            (false, true) => 0,
+            (false, false) => 2,
+        };
+        let counts = &mut found[group][digit];
         for (count, is) in counts.iter_mut().zip([true, one, taken, one && taken]) {
             *count += usize::from(is);
         }
@@ -803,6 +811,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         phrases: seen.map(|seen| (seen, follows)),
         ..options
     };
+    if options.phrases.is_some() && options.after_one != usize::MAX {
+        return Err("--after-one does not hold for phrases".into());
+    }
     let junk = option(&mut args, "--junk")?.map_or(Ok(HashSet::new()), |f| read_words(&f))?;
     let raw = option(&mut args, "--raw")?;
     let [table, runs, truth, codes, lists @ ..] = &args[..] else {
@@ -833,7 +844,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(raw) = raw {
         let text = std::fs::read_to_string(raw)?;
         let found = digit_tokens(&completer, &table, &text);
-        for (what, found) in ["one digit", "more digits"].iter().zip(found) {
+        for (what, found) in ["one digit", "more digits", "marked, one digit"]
+            .iter()
+            .zip(found)
+        {
             for (digit, [all, one, taken, one_taken]) in found.iter().enumerate().skip(2) {
                 println!(
                     "letters then {digit}, {what}: {all} tokens ({one} of one letter), \

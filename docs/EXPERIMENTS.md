@@ -7157,3 +7157,8 @@ Conclusion: 4, 5 and 6 pick only from two letters on; 2 and 3 stay as they are. 
 
 Limits: one person's chat, with few such tokens; the typist has no mouse and loses nothing by reading more words; a
 digit pressed by habit for a row that does not take it is not drawn.
+
+The review found that the tokens counted are of letters without marks, so `đ5` is left out, and that the box asked has no
+learned words. Learned words cannot turn the gate: were all 28 tokens taken, 25 would still be given back. Marked ones
+could, so they are counted too, apart. Predictions, before the run: no more than 10 marked tokens for 4 to 6, the first
+gate passes with them, and the other counts stay the same but for `a52` ones with marks.
