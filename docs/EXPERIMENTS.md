@@ -6600,3 +6600,75 @@ taken is set. A wrong row left in the text is no cost of correction here, in eit
 noticed costs a Backspace and a key, which follows from the picks and is not added. The typist may need
 more time for a box of five or six than the keys it saves. The set leaves out short messages, where
 `t5` may be more common, and repeated ones. The chat set was deleted before the review.
+
+Correction after review, before a second run. The first run passes its gate by 55 keys, and a review found
+the simulation unlike Ngó Sen in ways that can move more than that:
+
+- Ngó Sen learns the words known to be right when a run ends, and the guesses left alone once the next run
+  has ended, apart from each other. The first run learned both in one go, so it learned pairs Ngó Sen does
+  not, in every arm and more of them with picks learned. Now they are apart, and there are two arms that
+  learn picks: with the words known to be right, and with the guesses.
+- Which chances were taken, which picks were wrong and which wrong words were left followed from how many
+  came before, so one more offer in one arm changed the choices after it. Now each place in the text has
+  its own draw, the same in every arm, from `--seed`. The gate is read on the mean of seeds 1 to 5.
+- The Telex typist committed the word wanted, not what its keys compose. Now it commits what bamboo-core
+  composes, with the keys as its second reading, as Ngó Sen does.
+- A pick that ends a run saved the key that ends it. The pick types a space, so a mark or Enter is still
+  needed, and a pick there now costs one key more.
+- Keys to retype `ươ` were counted short, a code was typed even where typing the words is cheaper, and with
+  `--guess off` the box still read guesses.
+- Learned words were kept in the box whatever they are. Now a learned word the rule hides is kept if it has
+  only ASCII letters or is listed. Ngó Sen also keeps a marked one that could be a syllable, which is not
+  modelled, nor is Ngó Sen's showing of the keys while an English word is typed.
+
+The conclusion of the first run also set numbers with `--left 0.05` beside numbers with `--left 0`: at half
+the chances taken and no wrong row left, restoring gets 85.62% with a gap and 86.60% with picks learned.
+
+Checks before the second run:
+
+1. the set is the same, by the same sha256;
+2. with `--learn none`, `--rows 0` and an empty code file, the typist without marks restores 102,402 words
+   right and shows 33,005 wrong;
+3. with `--guess off` besides, its wrong words, letters deleted and keys typed equal those the script below
+   counts (93,464 words and 185,898 letters, and more than 319,334 keys, `ươ` being counted in full), and the
+   Telex typist's wrong words equal what `rule_eval` prints as `words that end as other text` for the set;
+4. in `effort_eval` with `as_shown` returning the run unchanged and no key added at the end of a run, with
+   `--learn none` and no LIST, the typist without marks has the keys of `completion_eval ... --sure both`,
+   Tab or digit, on chat and on `forum-3` (388,985 and 202,291);
+5. with `--rows 0` the four arms are equal;
+6. the same seed gives the same numbers twice, and seeds 1 and 2 differ.
+
+The script of check 3, run as `python3 count.py RUNS TRUTH`:
+
+```python
+import sys, unicodedata as u
+TONES = "̣̀́̃̉"
+nfd = lambda s: u.normalize("NFD", s)
+def telex(word):
+    flat = u.normalize("NFC", "".join(c for c in nfd(word) if c not in TONES))
+    keys = sum(2 if c == "đ" else len(nfd(c)) for c in flat)
+    keys -= sum(flat[i:i + 2] == "ươ" and i + 2 < len(flat) for i in range(len(flat)))
+    return keys + any(c in TONES for c in nfd(word))
+wrong = deleted = typed = 0
+for plain, truth in zip(open(sys.argv[1], encoding="utf-8"), open(sys.argv[2], encoding="utf-8")):
+    for p, w in zip(plain.split(), truth.split()):
+        if p != w:
+            k = next((i for i, (a, b) in enumerate(zip(p, w)) if a != b), min(len(p), len(w)))
+            wrong, deleted, typed = wrong + 1, deleted + len(p) - k, typed + telex(w[k:])
+print(wrong, deleted, typed)
+```
+
+Gate, thresholds unchanged, on the means of seeds 1 to 5 with `--takes 0.5 --left 0.05` over the whole text,
+for both typists, read for each learning arm against picks a gap: at least 0.5 points more keys saved,
+restoring no more than 0.1 points lower, no more correction. If both arms pass, Ngó Sen builds the one that
+saves more keys when the means differ by 0.1 points or more for a typist and the other typist does not lose
+as much, else the one with the guesses, which waits longer before it learns.
+
+Predictions for the second run, against picks a gap:
+
+- keys saved falls by 0.5 to 2 points in every box arm, from the key at the end of a run;
+- with the typed words: +0.3 to +0.6 points without marks and +0.5 to +0.9 with Telex;
+- with the guesses: +0.35 to +0.65 points without marks, +0.1 to +0.4 with Telex, whose picks are then
+  seldom learned beside its typed words; so this arm fails the gate and the other could go either way;
+- restoring +0.5 to +1.5 points in both arms; correction lower in both for the typist without marks;
+- the five seeds differ by under 0.1 points of keys saved within an arm.
