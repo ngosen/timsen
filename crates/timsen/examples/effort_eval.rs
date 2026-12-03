@@ -733,8 +733,11 @@ impl Pass<'_> {
 
     /// Notes a word learned or picked, and gives how picks are learned.
     fn used(&mut self, word: &str) -> Picks {
-        self.clock += 1;
-        self.last_used.insert(word.to_string(), self.clock);
+        // A pick that is learned is noted once, when its run is taught.
+        if self.picks == Picks::Gap {
+            self.clock += 1;
+            self.last_used.insert(word.to_string(), self.clock);
+        }
         self.picks
     }
 
@@ -1144,8 +1147,33 @@ fn run_all(
             None,
         ));
     } else if options.recency.is_some() {
-        let name = "picks a gap, recent first";
-        arms.push((name, options.rows, Picks::Gap, None, false, options.recency));
+        let (rows, recency) = (options.rows, options.recency);
+        arms.extend([
+            (
+                "picks a gap, recent first",
+                rows,
+                Picks::Gap,
+                None,
+                false,
+                recency,
+            ),
+            (
+                "picks learned with the typed words",
+                rows,
+                Picks::WithTyped,
+                None,
+                false,
+                None,
+            ),
+            (
+                "picks learned, recent first",
+                rows,
+                Picks::WithTyped,
+                None,
+                false,
+                recency,
+            ),
+        ]);
     } else {
         arms.extend([
             (
