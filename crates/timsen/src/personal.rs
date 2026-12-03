@@ -141,7 +141,8 @@ impl<'t> Personal<'t> {
             .options(&tone::strip(&word))
             .into_iter()
             .flatten();
-        offered.any(|id| self.table.word(id) == word) || self.new_id(&word).is_some()
+        offered.any(|id| self.table.word(id) == word)
+            || self.new_id(&word).is_some_and(|id| self.learned(id) > 0)
     }
 
     /// Forgets everything learned.
@@ -919,9 +920,18 @@ mod tests {
         let mut p = Personal::new(&t);
         assert!(p.knows("Nhà"), "a word of the table");
         assert!(!p.knows("zorvek"), "never learned");
+        assert!(!p.knows("go"), "only other spellings in the table");
         learn(&mut p, "nhà zorvek");
         assert!(p.knows("Zorvek"));
         assert!(!p.faded(0).unwrap().knows("zorvek"));
+    }
+
+    #[test]
+    fn a_word_kept_with_no_count_is_not_known() {
+        let t = table();
+        let text = format!("{HEADER}\n1\t0\tzorvek\n");
+        let p = Personal::load(&t, text.as_bytes()).unwrap();
+        assert!(!p.knows("zorvek"));
     }
 
     #[test]
