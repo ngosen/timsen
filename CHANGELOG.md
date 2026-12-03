@@ -6,6 +6,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Personal::knows` tells whether a word is the table's or still has a learned count, so a caller
+  keeping its own data by word can drop the words a fade forgot.
 - `stored_spelling` gives a word lowercased with the table's tone placement (`Hòa` → `hoà`), the
   spelling learned counts keep it under, for a caller that keys its own data by word, such as the
   lifts of `Completer::complete_boosted`.
