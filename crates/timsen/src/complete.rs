@@ -93,8 +93,9 @@ impl Completer {
     /// Offers one row for each of `pairs`, two spellings of one word (`lý`, `lí`): the spelling
     /// that ranks higher, and another word takes the free row if there is one. Pairs are
     /// taken in order, and one is skipped if a word of it is already paired or the table lacks it.
-    /// `table` is the one the completer was built from. Only [`Completer::complete`] and
-    /// [`Completer::complete_learned`] change.
+    /// `table` is the one the completer was built from. Only [`Completer::complete`],
+    /// [`Completer::complete_learned`] and [`Completer::complete_boosted`] change; a boost can make
+    /// either spelling the one that ranks higher.
     pub fn with_twins(mut self, table: &Table, pairs: &[(&str, &str)]) -> Completer {
         for (a, b) in pairs {
             let (a, b) = (id_of(table, a), id_of(table, b));
@@ -149,10 +150,13 @@ impl Completer {
         )
     }
 
-    /// [`Completer::complete_learned`] with `boost` of each word added to its score, a log
-    /// probability, so the caller can rank words by what it knows of them, such as when each was
-    /// last used. A boost that is not finite counts as none. Words that score by their count alone
-    /// are looked for four times as far down, so a boost can lift one the count leaves out.
+    /// [`Completer::complete_learned`] with `boost` of each word, spelled as the table or the
+    /// learned counts hold it, added to its score, the model's log score, so the caller can rank
+    /// words by what it knows of them, such as when each was last used. A boost that is not finite
+    /// counts as none. Only words that fit what was typed and that the completer's rule shows are
+    /// scored: every one seen after the context, and of the rest those with the `4 * n` highest
+    /// counts (`8 * n` with twins), so a boost can lift a word its count alone leaves out of the
+    /// box, but not one further down.
     #[allow(clippy::too_many_arguments)]
     pub fn complete_boosted(
         &self,

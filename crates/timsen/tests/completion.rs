@@ -683,12 +683,12 @@ fn a_boost_lifts_a_word_its_count_leaves_out() {
     let t = table();
     let c = Completer::new(&t);
     let p = Personal::new(&t);
-    let four = c.complete_learned(&p, &[], "c", "c", 4, ToneStyle::New);
-    assert_eq!(four.len(), 4, "{four:?}");
-    let last = four[3].clone();
-    let lift = |w: &str| if w == last { 50.0 } else { 0.0 };
+    // After bàn, chúc is fourth of the words that score by their count alone.
+    let plain = c.complete_learned(&p, &["bàn"], "c", "c", 1, ToneStyle::New);
+    assert_ne!(plain, ["chúc"]);
+    let lift = |w: &str| if w == "chúc" { 50.0 } else { 0.0 };
     assert_eq!(
-        c.complete_boosted(&p, &[], "c", "c", 1, ToneStyle::New, &lift),
-        std::slice::from_ref(&last)
+        c.complete_boosted(&p, &["bàn"], "c", "c", 1, ToneStyle::New, &lift),
+        ["chúc"]
     );
 }
