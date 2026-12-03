@@ -7211,10 +7211,12 @@ Result, the unscored text, means of seeds 1 to 5; in brackets, against picks a g
 | Telex | picks a gap | 16.79% | 136.0 | 84.357% |
 | Telex | recent first | 17.67% (+0.88) | 134.7 (-1.4) | 84.297% (-0.06) |
 
-Against the gate: passes for both typists. Against the predictions: +0.83 and +0.80 on the chat set held
-(0.2 to 0.8, Telex at the top); +0.89 and +0.88 on the unscored text missed high (0.1 to 0.6), so counts
+Against the gate: passes for both typists. Against the predictions: on the chat set +0.83 without marks missed high
+(0.2 to 0.8) and +0.80 with Telex held; +0.89 and +0.88 on the unscored text missed high (0.1 to 0.6), so counts
 alone miss more than "learning in order came close to five folds" suggested.
 
 Limits: one typist's messages; the lift counts words learned or picked, so a typist who picks more ages
 words faster. Only the largest lift and the shortest H were tried; a stronger one might do more. Picks here
-are a gap, as Ngó Sen now has them; with picks learned the two changes were not run together.
+are a gap, as Ngó Sen now has them; with picks learned the two changes were not run together. A word's
+last use is noted when its run is learned, as Ngó Sen learns, so a word picked twice in one run gets no
+lift the second time; noting each pick at once was not measured.

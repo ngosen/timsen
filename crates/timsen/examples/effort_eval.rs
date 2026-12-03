@@ -840,7 +840,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => None,
         Some(v) => {
             let (h, beta) = v.split_once(',').ok_or("--recency takes H,BETA")?;
-            Some((h.parse()?, beta.parse()?))
+            let (h, beta): (f64, f64) = (h.parse()?, beta.parse()?);
+            if !(h > 0.0 && h.is_finite() && beta >= 0.0 && beta.is_finite()) {
+                return Err("--recency takes H above 0 and BETA not below 0".into());
+            }
+            Some((h, beta))
         }
     };
     let seen = option(&mut args, "--seen")?
