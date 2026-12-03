@@ -7166,3 +7166,46 @@ gate passes with them, and the other counts stay the same but for `a52` ones wit
 Run: no marked token has a digit after it, 4 to 6 or other, and every other count is the same, so the gate passes as
 before. The count does see them: on a made file with `đ5 học5 học4 t5 ab52` it finds three marked tokens, two with 5
 and one with 4. `test/chat` has 93,464 words with marks, and a pattern search over it finds none right before a digit.
+
+## 2026-12-03 · Forgetting learned words the box shows and nobody takes
+
+Question: Mozc drops a learned word once it was shown five times out of a hundred or less without being
+picked (`MaybeRemoveUnselectedHistory` in `src/prediction/user_history_predictor.cc` at google/mozc
+26a0f5ee). Would that clear slips the box learned, such as a doubled letter, without costing the real
+words the table lacks?
+
+Setup: `effort_eval` with `--rows 5 --after-one 3` (what Ngó Sen ships), the table `small-v3-nosubs`
+(sha256 `08210b6b9b1cc2df`), Ngó Sen's codes and lists at caff6930, and the chat set of the entries above
+rebuilt in RAM with `extract_messenger.py 40000 drop all filter-first exact`, its last 20,000 messages
+(24,020 runs, 123,082 words, sha256 `95af470585b6ae54` and `c47c55f5b9a3818b`, as before). New options:
+`--slips` draws slips left in the text, `--habits` makes them a habit of some words, `--forget TIMES,SHARE`
+adds the arm that forgets (`Personal::forgot`, hidden from the docs: only this tool calls it).
+
+Gate, fixed before any run (Ngó Sen's plan of the day), `--takes 0.5 --left 0.05 --slips 0.01
+--forget 10,0.05`, means of seeds 1 to 5, both typists: slips shown in the box per 1,000 words down by
+half or more; keys saved and restoring no more than 0.1 points lower; real learned words forgotten no
+more than 5% of those the box showed.
+
+Checks, before a scored run:
+
+1. without the new options, `--takes 1`, seed 1, picks a gap saves 23.08% and 34.07%, as in the entry on
+   digits: held, to the key;
+2. with `--forget 1000000,0` the arm that forgets equals picks a gap: held, to the key;
+3. with `--slips 0.01` the box shows slips: missed. It showed none, for either typist. Without the lists
+   (so no spelling rule), 0 and 7 in 123,082 words. A slip drawn by place is seldom typed the same way
+   three times, and the box offers a learned word the table lacks only from the third time; a marked
+   slip such as a doubled vowel is also hidden by the spelling rule unless it has only ASCII letters.
+
+As check 3 failed, the gate cannot be read as fixed. After it, not before: `--slips 0.02 --habits`, a
+habit on 2% of the different words, each slipped the same way in half of its times, seed 1. The box
+showed slips 10 times without marks and 11 with Telex (0.08 and 0.09 per 1,000 words), against 552 and
+507 showings of real learned words while another word was typed (23 and 15 words). With
+`--forget 10,0.05` besides: slips shown 8 and 12, none forgotten; 7 of 22 and 4 of 15 real words
+forgotten, and a forgotten word wanted again 6 times without marks; keys saved and restoring within
+0.02 points of picks a gap.
+
+Conclusion: not built. On what Ngó Sen ships, a slip reaches the box less than once per 10,000 words even
+when it is a habit, since the box waits for three learnings and the spelling rule hides marked slips;
+the rule then mostly forgets real words the typist uses (27% to 32% of those shown, against 5% asked).
+One seed only, no prediction written for the habit run, and one typist's chat: enough to close, not to
+quote as a size.

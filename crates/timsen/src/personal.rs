@@ -200,23 +200,36 @@ impl<'t> Personal<'t> {
         Some(self.halved(by))
     }
 
-    /// A copy with each n-gram that holds a word the table lacks divided by `2^by`, rounded down,
-    /// built by learning the counts that are left as loading a file does.
+    /// A copy without `word` and every n-gram that holds it, if it is a learned word the table
+    /// lacks; `None` otherwise. The table's words are never taken out one by one: restoring leans
+    /// on them, and they only fade with the rest. Only `effort_eval --forget` calls it.
+    #[doc(hidden)]
+    pub fn forgot(&self, word: &str) -> Option<Personal<'t>> {
+        let gone = self.new_id(word).filter(|id| self.uni.contains_key(id))?;
+        Some(self.rebuilt(|ids, c| (!ids.contains(&gone)).then_some(c)))
+    }
+
+    /// A copy with each n-gram that holds a word the table lacks divided by `2^by`, rounded down.
     fn halved(&self, by: u32) -> Personal<'t> {
+        self.rebuilt(|ids, c| {
+            if ids.iter().all(|&id| self.own(id)) {
+                return Some(c);
+            }
+            // Only what faded to 0 goes: a line loaded at 0 stays, as a reload keeps it.
+            Some(c.checked_shr(by).unwrap_or(0)).filter(|&c| c > 0)
+        })
+    }
+
+    /// A copy built by learning, as loading a file does, the count `keep` gives each n-gram; one it
+    /// gives none is left out.
+    fn rebuilt(&self, keep: impl Fn(&[u32], u64) -> Option<u64>) -> Personal<'t> {
         let mut p = Personal::empty(self.table.clone());
         let mut renamed: HashMap<u32, u32> = HashMap::new();
         'ngrams: for (ids, n, c) in self.ngrams() {
             let ids = &ids[..n];
-            let fades = ids.iter().any(|&id| !self.own(id));
-            let c = if fades {
-                c.checked_shr(by).unwrap_or(0)
-            } else {
-                c
-            };
-            // Only what faded to 0 goes: a line loaded at 0 stays, as a reload keeps it.
-            if fades && c == 0 {
+            let Some(c) = keep(ids, c) else {
                 continue;
-            }
+            };
             let mut to = [0; 3];
             for (to, &id) in to.iter_mut().zip(ids) {
                 *to = if self.own(id) {
