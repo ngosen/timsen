@@ -6589,7 +6589,7 @@ Against the predictions:
   held, and +6.16, missed high by 0.16;
 - letters then 4, 5 or 6: 28 tokens, missed low (30 to 200), 25 taken, over half, held.
 
-Conclusion: the box lowers the keys of correction, by 23% for a typist without marks who takes half the
+Conclusion, replaced by the second run below: the box lowers the keys of correction, by 23% for a typist without marks who takes half the
 chances. But with picks a gap, the more the box is used the worse restoring gets: 86.25% right with no
 box, 85.66% with half the chances taken and 85.01% with all. Learning picks turns that round, to 86.59%
 and 87.08%, and passes the gate even when one pick in twenty is a wrong row left in the text. More rows
@@ -6672,3 +6672,64 @@ Predictions for the second run, against picks a gap:
   seldom learned beside its typed words; so this arm fails the gate and the other could go either way;
 - restoring +0.5 to +1.5 points in both arms; correction lower in both for the typist without marks;
 - the five seeds differ by under 0.1 points of keys saved within an arm.
+
+Second run. Checks: 1, the same set. 2, 102,402 right and 33,005 wrong; the keys typed in place of wrong text
+go from 104,467 to 104,617, so the `ươ` fix is seen. 3, the script and the program both give 93,464 words,
+185,898 letters and 319,334 keys; the key count was declared to rise and did not, because a word typed without
+marks differs from `ươ` at the `u`, so the old count was right there. The Telex typist's wrong words and
+`rule_eval`'s are both 2,006. 4, 388,985 and 202,291 keys. 5, the four arms are equal. 6, same and different.
+
+Commands as for the first run, with `--takes 0.5 --left 0.05 --seed 1` to `5`, and `--takes 1 --rows 3`, `5`
+and `6`. Means of the five seeds, chat, whole text; points and keys against picks a gap:
+
+| Typist | Arm | Keys | Saved | Correction | Restoring right |
+| --- | --- | --- | --- | --- | --- |
+| no marks | no box | 496,734 | | 1,225.2 | 85.391% |
+| no marks | a gap | 445,940 | 10.23% | 953.4 | 85.116% |
+| no marks | learned with the typed words | 444,451 | 10.53% (+0.30) | 931.8 (-21.7) | 85.890% (+0.77) |
+| no marks | learned with the guesses | 443,838 | 10.65% (+0.42) | 939.1 (-14.3) | 85.683% (+0.57) |
+| Telex | no box | 621,884 | | 123.6 | 86.804% |
+| Telex | a gap | 520,944 | 16.23% | 110.2 | 86.124% |
+| Telex | learned with the typed words | 517,928 | 16.72% (+0.48) | 107.4 (-2.8) | 87.106% (+0.98) |
+| Telex | learned with the guesses | 519,744 | 16.42% (+0.19) | 109.9 (-0.3) | 86.267% (+0.14) |
+
+Against the gate: both arms that learn picks fail it. Neither saves 0.5 points more keys for either typist;
+the nearest is 0.485, for Telex with the typed words. The other two parts hold in both arms and for both
+typists. The first run passed on pairs of words Ngó Sen does not learn, on a key not counted, and on one
+schedule of choices.
+
+Every chance taken and no wrong row left, seed 1; saved and correction for a gap and for picks learned with
+the typed words:
+
+| Rows | Typist | Saved, a gap | Saved, learned | Correction, a gap | Correction, learned |
+| --- | --- | --- | --- | --- | --- |
+| 3 | no marks | 20.59% | 22.19% | 672.8 | 629.7 |
+| 5 | no marks | 24.66% | 26.77% | 550.1 | 502.3 |
+| 6 | no marks | 26.10% | 28.35% | 506.0 | 461.6 |
+| 3 | Telex | 31.39% | 33.97% | 93.7 | 90.2 |
+| 5 | Telex | 35.70% | 38.47% | 91.4 | 83.4 |
+| 6 | Telex | 37.24% | 40.06% | 87.2 | 80.7 |
+
+With `--rows 5 --takes 0.5 --left 0.05`, seed 1, a gap saves 12.28% without marks and 18.45% with Telex, against
+10.26% and 16.28% for 3 rows with the same seed.
+
+Against the predictions of the second run:
+
+- keys saved falls by 0.5 to 2 points: held at half the chances (1.0 to 1.5), missed with all of them taken
+  (2.5 without marks and 2.2 with Telex for a gap);
+- with the typed words: +0.2997 without marks, missed low by a hair (+0.3 to +0.6); +0.485 with Telex, missed
+  low (+0.5 to +0.9);
+- with the guesses: +0.42 without marks and +0.19 with Telex, both held, and the arm fails as predicted;
+- restoring +0.5 to +1.5 points: held but for Telex with the guesses (+0.14); correction lower without marks,
+  held;
+- seeds within 0.1 points: held without marks, missed with Telex (0.11 to 0.16).
+
+Conclusion: by the gate fixed before either run, learning picked words does not pay enough in keys. What it
+does is undo a harm: with picks a gap, a typist who takes half the chances gets 0.28 (no marks) and 0.68
+(Telex) points fewer words restored right than with no box, and with all taken 0.70 and 2.07. Learned with the
+typed words, restoring is 0.50 and 0.30 points above no box at half the chances. Whether that is worth building
+is not what the gate asked, and a new gate for it must be read on text not scored here. Five and six rows save
+more keys than three and lower correction, at no cost counted for reading them.
+
+Limits: those of the first run, and those in the correction above. Cursor movement, Cứu dấu and noticing a
+wrong word late are not in correction. The chat set was deleted before the second review.
