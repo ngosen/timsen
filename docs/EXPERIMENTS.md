@@ -7111,3 +7111,49 @@ Predictions:
   `--takes 0.5` and at 1;
 - the gate passes; 5 rows with the rule against 3: +1.2 to +2.0 points without marks and +1.0 to +2.0 with Telex;
 - `--after-one 1` costs 1 to 3 points more than `--after-one 3` for either typist.
+
+Checks: 1, the same set. The first count read all the messages kept instead of the sentences of `test/chat` that the
+earlier one read, and gave 35 tokens and 32 taken; on `test/chat` it is 28 and 25, as declared. 2, the same, both. 3,
+20,487, 25,315 and 25,884 words taken without marks for `--after-one` 0, 3 and 5, and 22,971, 28,126 and 28,606 with
+Telex.
+
+Letters then a digit on `test/chat` (tokens; taken by a box of six; taken with one letter):
+
+| First digit | One digit | More digits (`a52`) |
+| --- | --- | --- |
+| 2 | 50; 48; 45 | 50; 11; 7 |
+| 3 | 31; 24; 23 | 25; 6; 3 |
+| 4 | 12; 12; 12 | 18; 1; 0 |
+| 5 | 10; 9; 9 | 8; 0; 0 |
+| 6 | 6; 4; 4 | 13; 1; 1 |
+
+Picks a gap, no marks then Telex; keys saved against no box, and keys of correction per 1,000 words. Half is
+`--takes 0.5 --left 0.05`, means of 5 seeds; all is `--takes 1`, seed 1:
+
+| Rows, `--after-one` | Half: saved | Half: correction | All: saved |
+| --- | --- | --- | --- |
+| 3 | 10.14%; 16.15% | 982.8; 128.9 | 20.53%; 31.33% |
+| 5, no rule | 12.19%; 18.37% | 919.7; 125.1 | 24.62%; 35.67% |
+| 5, 3 | 11.37%; 17.51% | 927.0; 125.4 | 23.08%; 34.07% |
+| 5, 1 | 10.01%; 15.99% | 933.5; 125.7 | 20.35%; 31.13% |
+| 6, no rule | 12.94%; 19.15% | 895.7; 122.3 | 26.06%; 37.22% |
+| 6, 3 | 11.82%; 17.98% | 905.3; 122.5 | 23.98%; 35.07% |
+
+The numbers of 3, 5 and 6 rows without marks differ from those of the entry on learning picks, since the simulated
+typist was put right after it; 3 rows here are the same to the key as "picks a gap" in the entry on phrases.
+
+Against the gate, it passes:
+
+- the rule gives back all 25 of the 25 one-digit tokens a box of six takes;
+- 5 rows with the rule save 1.23 points more than 3 without marks and 1.36 with Telex;
+- correction is 55.8 lower and 3.5 lower.
+
+Against the predictions: one letter in at least 60% of those taken held (100%). The rule costs 0.82 and 0.86 points at
+half, held, and 1.54 and 1.60 with every chance taken, missed (under 1 and under 1.5). 5 rows with the rule against 3
+held, without marks at the low end. `--after-one 1` costs 1.36 and 1.52 points more at half and 2.73 and 2.94 at all,
+held: with it 5 rows save no more than 3 do now, though it would also give back 68 of the 72 tokens with 2 or 3.
+
+Conclusion: 4, 5 and 6 pick only from two letters on; 2 and 3 stay as they are. The default of 5 rows stands.
+
+Limits: one person's chat, with few such tokens; the typist has no mouse and loses nothing by reading more words; a
+digit pressed by habit for a row that does not take it is not drawn.
