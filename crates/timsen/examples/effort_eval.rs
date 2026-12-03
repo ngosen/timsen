@@ -4,7 +4,7 @@
 //! usage: cargo run --release --example effort_eval TABLE RUNS TRUTH CODES [LIST...]
 //!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
 //!        [--learn none] [--guess off] [--seed N] [--seen K] [--follows SHARE]
-//!        [--raw FILE]
+//!        [--oracle] [--pairs-of-text] [--raw FILE]
 //! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
 //! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
 //! not in `--junk`.
@@ -28,7 +28,9 @@
 //! With `--seen K` a box also offers a phrase in its last row: the first of its words that was
 //! followed by another among the learned words K times or more, and in `--follows` (0.5) of the times
 //! it was followed by a learned word. Then the arms are no box, picks a gap, and phrases with picks a
-//! gap; the phrase is taken when both its words are the ones wanted next.
+//! gap; the phrase is taken when both its words are the ones wanted next. `--oracle` shows a phrase
+//! only where it is wanted, beside the words and not in place of one, and `--pairs-of-text` learns
+//! the pairs of all the text, picks included: with both, the most that such phrases could save.
 //!
 //! Slips of the finger are not drawn: with a slip in a share of the keys, each costs a Backspace and
 //! a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
@@ -100,6 +102,10 @@ struct Options {
     /// A phrase of two is offered when its second word was learned after the first this many times
     /// and in this share of the times.
     phrases: Option<(usize, f64)>,
+    /// The phrase is shown only where it is wanted and takes no row: the most any box could do.
+    oracle: bool,
+    /// Pairs are learned from all the text wanted, not only from what Ngó Sen learns.
+    pairs_of_text: bool,
 }
 
 /// How a word of a run got there.
@@ -127,8 +133,9 @@ struct Totals {
     /// Looks at a box with something in it, and those with what is wanted in it.
     looks: usize,
     looks_right: usize,
-    /// Phrases seen, those whose two words are both wanted, and those taken.
+    /// Phrases seen, those whose first word is wanted, whose two words are, and those taken.
     phrases: usize,
+    phrases_first: usize,
     phrases_right: usize,
     phrases_taken: usize,
 }
@@ -147,6 +154,7 @@ impl Totals {
         self.looks += o.looks;
         self.looks_right += o.looks_right;
         self.phrases += o.phrases;
+        self.phrases_first += o.phrases_first;
         self.phrases_right += o.phrases_right;
         self.phrases_taken += o.phrases_taken;
     }
@@ -173,6 +181,14 @@ impl Pairs {
                 *after.entry(b.clone()).or_default() += 1;
             }
         }
+    }
+
+    fn count(&self, a: &str, b: &str) -> usize {
+        self.0
+            .get(a)
+            .and_then(|after| after.get(b))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// The word learned most often after `word`, if that was at least `seen` times and `share` of
@@ -284,7 +300,18 @@ impl Pass<'_> {
             let phrase = self.options.phrases.and_then(|(seen, share)| {
                 (offered.iter()).find_map(|w| Some((w.clone(), self.pairs.next(w, seen, share)?)))
             });
-            if phrase.is_some() && offered.len() == rows {
+            let phrase = if self.options.oracle {
+                let next = truth.get(at + 1).map(String::as_str);
+                let learned = |&(seen, _): &(usize, f64)| {
+                    next.is_some_and(|next| self.pairs.count(want, next) >= seen)
+                };
+                (self.options.phrases.filter(learned))
+                    .filter(|_| offered.contains(want))
+                    .and(next.map(|next| (want.clone(), next)))
+            } else {
+                phrase
+            };
+            if phrase.is_some() && offered.len() == rows && !self.options.oracle {
                 offered.pop();
             }
             let row = offered.iter().position(|w| w == want);
@@ -294,6 +321,7 @@ impl Pass<'_> {
             t.looks += usize::from(phrase.is_some() || !offered.is_empty());
             t.looks_right += usize::from(both || row.is_some());
             t.phrases += usize::from(phrase.is_some());
+            t.phrases_first += usize::from(phrase.as_ref().is_some_and(|(a, _)| a == want));
             t.phrases_right += usize::from(both);
             if declined || !both && row.is_none() {
                 continue;
@@ -486,6 +514,10 @@ impl Pass<'_> {
                 t.learned += self.teach(personal, &run);
             }
         }
+        if self.options.pairs_of_text {
+            let text: Vec<_> = truth.iter().cloned().map(Some).collect();
+            self.pairs.learn(&text);
+        }
         self.run += 1;
     }
 
@@ -496,7 +528,9 @@ impl Pass<'_> {
         if let Some(faded) = personal.faded(NEW_WORDS_CAP) {
             *personal = faded;
         }
-        self.pairs.learn(run);
+        if !self.options.pairs_of_text {
+            self.pairs.learn(run);
+        }
         words.iter().flatten().count()
     }
 }
@@ -603,11 +637,13 @@ fn report(name: &str, half: &str, t: &Totals, base: &Totals) {
     );
     let share = |n: usize, of: usize| 100.0 * n as f64 / of.max(1) as f64;
     println!(
-        "  box, {half}: looks {}  right {} ({:.2}%)  phrases {}  both right {} ({:.2}%)  taken {}",
+        "  box, {half}: looks {}  right {} ({:.2}%)  phrases {}  first right {}  \
+         both right {} ({:.2}%)  taken {}",
         t.looks,
         t.looks_right,
         share(t.looks_right, t.looks),
         t.phrases,
+        t.phrases_first,
         t.phrases_right,
         share(t.phrases_right, t.phrases),
         t.phrases_taken,
@@ -646,6 +682,12 @@ fn off(args: &mut Vec<String>, name: &str, word: &str) -> Result<bool, String> {
     }
 }
 
+fn flag(args: &mut Vec<String>, name: &str) -> bool {
+    let before = args.len();
+    args.retain(|a| a != name);
+    args.len() < before
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let options = Options {
@@ -657,6 +699,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         guesses: !off(&mut args, "--guess", "off")?,
         seed: option(&mut args, "--seed")?.map_or(Ok(1), |v| v.parse())?,
         phrases: None,
+        oracle: flag(&mut args, "--oracle"),
+        pairs_of_text: flag(&mut args, "--pairs-of-text"),
     };
     let seen = option(&mut args, "--seen")?
         .map(|v| v.parse())

@@ -6904,3 +6904,43 @@ Predictions:
 - second half: both right 30 to 50%, +0.2 to +1.0 points of keys, the box right 0 to 2 points less often, and
   correction a little lower since fewer words are typed;
 - the gate fails on both words right.
+
+Checks, all as declared: 1, the same set. 2, 102,402 and 33,005. 3, the same numbers, and no phrase shown with
+`--learn none`. 4, phrases at 92% of the looks. 5, 832 phrases of 832 both right for either typist. 6, 1,183.
+
+The first half, seed 1, against picks a gap (K, S; phrases shown and both words right; keys saved in points; for the
+typist without marks, then Telex):
+
+| K, S | Shown | Both right | Keys saved |
+| --- | --- | --- | --- |
+| 2, 0.3 | 23,494; 28,647 | 2.29%; 2.68% | -0.061; -0.052 |
+| 2, 0.5 | 13,920; 17,079 | 2.41%; 3.26% | -0.030; +0.038 |
+| 2, 0.7 | 5,258; 6,396 | 3.33%; 3.66% | +0.008; +0.052 |
+| 3, 0.3 | 11,377; 16,244 | 3.55%; 3.80% | +0.047; +0.070 |
+| 3, 0.5 | 5,911; 8,772 | 4.09%; 4.92% | +0.046; +0.113 |
+| 3, 0.7 | 2,850; 3,208 | 4.84%; 5.80% | +0.020; +0.067 |
+| 5, 0.3 | 4,245; 7,243 | 5.94%; 5.34% | +0.061; +0.087 |
+| 5, 0.5 | 1,843; 3,701 | 6.89%; 8.02% | +0.036; +0.097 |
+| 5, 0.7 | 1,081; 1,080 | 6.94%; 9.91% | +0.010; +0.048 |
+| 8, 0.3 | 2,458; 3,314 | 5.74%; 6.85% | +0.036; +0.066 |
+| 8, 0.5 | 969; 1,843 | 7.95%; 10.63% | +0.021; +0.064 |
+| 8, 0.7 | 571; 563 | 9.11%; 10.30% | +0.008; +0.026 |
+
+No values reach 50%. By the rule, K 8 and S 0.7 go to the second half. The prediction of both words right (25 to
+55%) missed by far: the box offers the phrase on its first word that has a next one, sure or not, and that word is
+seldom the one wanted.
+
+Before the second half is read: this way to show phrases asks nothing of the first word, so failing with it does
+not say that no way could do. `--oracle` gives the most any way could: a phrase is shown only where both its words
+are wanted and the first is in the box, and takes no row. K 2, so any pair of words learned twice counts, whatever
+else was learned after the first. It has nothing to choose, so it is read on both halves, seed 1, `--takes 0.5
+--left 0.05`, with the pairs Ngó Sen learns and with `--pairs-of-text`, those of all the text. The second half is
+scored for K 8 and S 0.7 only after that.
+
+Decision, written before the run: if the oracle with the pairs Ngó Sen learns saves under 0.5 points more keys on
+the second half for either typist, phrases of two words are closed, whatever filter. Otherwise one design with a
+condition on the first word is written, its thresholds chosen on the first half, and scored once.
+
+Predictions: with the pairs Ngó Sen learns, +0.4 to +0.9 points on the second half without marks and +0.5 to
++1.0 with Telex; with those of all the text, 1.3 to 2.5 times that; both words right for 100% of the phrases shown,
+by construction.
