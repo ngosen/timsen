@@ -692,3 +692,17 @@ fn a_boost_lifts_a_word_its_count_leaves_out() {
         ["chúc"]
     );
 }
+
+#[test]
+fn a_boost_keyed_by_stored_spelling_reaches_the_word_offered() {
+    let t = table();
+    let c = Completer::new(&t);
+    let p = Personal::new(&t);
+    let plain = c.complete_learned(&p, &[], "h", "h", 2, ToneStyle::Old);
+    assert_eq!(plain, ["hòa", "hà"]);
+    // Every word but Hòa is lifted, so Hòa drops only if its lift is looked up by its stored spelling.
+    let kept = timsen::stored_spelling("Hòa");
+    let lift = |w: &str| if w == kept { 0.0 } else { 50.0 };
+    let boosted = c.complete_boosted(&p, &[], "h", "h", 2, ToneStyle::Old, &lift);
+    assert_eq!(boosted, ["hà", "hòa"]);
+}

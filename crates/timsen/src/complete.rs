@@ -510,7 +510,7 @@ impl<'a> Source<'a> {
             let known = id_of(self.table(), w);
             match self {
                 Source::Learned(p) if known == UNK => {
-                    p.new_id(&tone::to_new(&w.to_lowercase())).unwrap_or(UNK)
+                    p.new_id(&tone::stored_spelling(w)).unwrap_or(UNK)
                 }
                 _ => known,
             }
@@ -546,7 +546,7 @@ fn context_ids(table: &Table, context: &[&str]) -> (u32, u32) {
 
 /// The id of a restored word, or `<unk>` for a word the table does not know.
 fn id_of(table: &Table, word: &str) -> u32 {
-    let low = tone::to_new(&word.to_lowercase());
+    let low = tone::stored_spelling(word);
     table
         .options(&tone::strip(&low))
         .and_then(|mut ids| ids.find(|&id| table.word(id) == low))
