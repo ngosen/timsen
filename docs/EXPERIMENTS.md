@@ -6944,3 +6944,40 @@ condition on the first word is written, its thresholds chosen on the first half,
 Predictions: with the pairs Ngó Sen learns, +0.4 to +0.9 points on the second half without marks and +0.5 to
 +1.0 with Telex; with those of all the text, 1.3 to 2.5 times that; both words right for 100% of the phrases shown,
 by construction.
+
+The oracle, seed 1, against picks a gap:
+
+| Pairs | Typist | Whole: shown, taken | Whole: keys saved | Second half: keys saved |
+| --- | --- | --- | --- | --- |
+| learned | no marks | 6,167, 2,524 | +1.45 | +2.10 |
+| learned | Telex | 9,425, 3,533 | +2.01 | +2.83 |
+| all the text | no marks | 24,740, 9,497 | +5.59 | +7.06 |
+| all the text | Telex | 28,684, 10,336 | +5.63 | +7.07 |
+
+Correction falls by 4.3 and 0.3 on the second half with the pairs learned, and by 33.6 and 10.3 with those of the
+text. The predictions were low: +0.4 to +0.9 and +0.5 to +1.0 for the pairs learned, and 1.3 to 2.5 times that for
+the text, against 3.4 and 2.5 times. By the decision written before the run, phrases are not closed and one design
+with a condition on the first word follows.
+
+The design: `--sure P`. From the pairs and words learned, and nothing else, a word's sureness is its share of the
+learned words that begin with the letters typed, after the word before, with two more sightings shared by how often
+each was learned anywhere. The phrase is the row of the box whose word, times the share of its most common next word,
+is the surest, if that next word was learned there K times or more and the two are sure by P or more.
+
+Choosing: on the first half, seed 1, K of 2, 3 and 5 and P of 0.2, 0.3, 0.4, 0.5 and 0.6, with the pairs Ngó Sen
+learns, by the rule above; then that one pair of values is scored on the second half, seeds 1 to 5, against the gate
+above, unchanged. The values that the first design left for the second half, K 8 and S 0.7, are scored there too,
+as declared, for information. The same grid runs with `--pairs-of-text`, whose own best values by the same rule are
+also scored, for information only: keeping the pairs of picked words is something Ngó Sen does not do now, and
+whether it should is for the maintainer. Nothing in this second source can pass the gate.
+
+Checks: with `--sure 1.1` the numbers equal picks a gap on `forum-3`; on the 400 made runs, `--seen 3 --sure 0.5`,
+both right for more than 80% of the phrases shown in the second half.
+
+Predictions:
+
+- first half, pairs learned: both words right 35 to 65% at P 0.5, 15 to 40% at P 0.2, and 100 to 1,500 phrases
+  shown at P 0.5; no more than +0.5 points of keys for either typist with both right at 50%;
+- second half, the values chosen: both right 40 to 60%, +0.2 to +0.8 points; the gate fails on keys saved for the
+  typist without marks;
+- pairs of the text, second half: both right 40 to 60%, +0.8 to +2.5 points.

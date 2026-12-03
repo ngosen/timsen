@@ -4,7 +4,7 @@
 //! usage: cargo run --release --example effort_eval TABLE RUNS TRUTH CODES [LIST...]
 //!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
 //!        [--learn none] [--guess off] [--seed N] [--seen K] [--follows SHARE]
-//!        [--oracle] [--pairs-of-text] [--raw FILE]
+//!        [--sure P] [--oracle] [--pairs-of-text] [--raw FILE]
 //! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
 //! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
 //! not in `--junk`.
@@ -28,7 +28,8 @@
 //! With `--seen K` a box also offers a phrase in its last row: the first of its words that was
 //! followed by another among the learned words K times or more, and in `--follows` (0.5) of the times
 //! it was followed by a learned word. Then the arms are no box, picks a gap, and phrases with picks a
-//! gap; the phrase is taken when both its words are the ones wanted next. `--oracle` shows a phrase
+//! gap; the phrase is taken when both its words are the ones wanted next. `--sure P` offers instead
+//! the phrase whose two words are the surest together, by the learned words alone, if by P or more. `--oracle` shows a phrase
 //! only where it is wanted, beside the words and not in place of one, and `--pairs-of-text` learns
 //! the pairs of all the text, picks included: with both, the most that such phrases could save.
 //!
@@ -38,7 +39,7 @@
 //! With `--raw`, the tokens of `FILE` that are letters then one digit from 2 to 6 (`t5`) are counted
 //! by digit, with those a box of six would take for a pick.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use bamboo_core::Mode;
 use timsen::{
@@ -104,6 +105,8 @@ struct Options {
     phrases: Option<(usize, f64)>,
     /// The phrase is shown only where it is wanted and takes no row: the most any box could do.
     oracle: bool,
+    /// A phrase is offered only if its two words are this sure together, instead of `--follows`.
+    sure: Option<f64>,
     /// Pairs are learned from all the text wanted, not only from what Ngó Sen learns.
     pairs_of_text: bool,
 }
@@ -171,30 +174,82 @@ struct Lesson {
 
 /// The learned words by the learned word right before them. Unlike what Ngó Sen learns, it never fades.
 #[derive(Default)]
-struct Pairs(HashMap<String, HashMap<String, usize>>);
+struct Pairs {
+    after: HashMap<String, HashMap<String, usize>>,
+    /// Times each word was learned, by the word without marks and then the word.
+    words: BTreeMap<(String, String), usize>,
+}
 
 impl Pairs {
     fn learn(&mut self, run: &[Option<String>]) {
+        for word in run.iter().flatten() {
+            let key = (without_marks(word), word.clone());
+            *self.words.entry(key).or_default() += 1;
+        }
         for pair in run.windows(2) {
             if let [Some(a), Some(b)] = pair {
-                let after = self.0.entry(a.clone()).or_default();
+                let after = self.after.entry(a.clone()).or_default();
                 *after.entry(b.clone()).or_default() += 1;
             }
         }
     }
 
     fn count(&self, a: &str, b: &str) -> usize {
-        self.0
+        self.after
             .get(a)
             .and_then(|after| after.get(b))
             .copied()
             .unwrap_or(0)
     }
 
+    /// How sure `word` is among the learned words that begin with the letters `plain`, after `before`:
+    /// its share there, with its share among all learned words for two more sightings.
+    fn sure(&self, before: Option<&str>, plain: &str, word: &str) -> f64 {
+        let (mut all, mut this) = (0, 0);
+        let from = (plain.to_string(), String::new());
+        for ((bare, learned), &count) in self.words.range(from..) {
+            if !bare.starts_with(plain) {
+                break;
+            }
+            all += count;
+            this += if learned == word { count } else { 0 };
+        }
+        let share = this as f64 / all.max(1) as f64;
+        let (mut all, mut this) = (0, 0);
+        for (learned, &count) in before.and_then(|b| self.after.get(b)).into_iter().flatten() {
+            if without_marks(learned).starts_with(plain) {
+                all += count;
+                this += if learned == word { count } else { 0 };
+            }
+        }
+        (this as f64 + 2.0 * share) / (all as f64 + 2.0)
+    }
+
+    /// Of the words `rows`, the one that is surest together with the word learned most often after
+    /// it, which was learned there at least `seen` times, if the two are at least `sure`.
+    fn surest(
+        &self,
+        before: Option<&str>,
+        plain: &str,
+        rows: &[String],
+        (seen, sure): (usize, f64),
+    ) -> Option<(String, &str)> {
+        let both = |word: &String| {
+            let next = self.next(word, seen, 0.0)?;
+            let all: usize = self.after.get(word)?.values().sum();
+            let share = self.count(word, next) as f64 / all as f64;
+            Some((share * self.sure(before, plain, word), word.clone(), next))
+        };
+        (rows.iter().filter_map(both))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|best| best.0 >= sure)
+            .map(|(_, word, next)| (word, next))
+    }
+
     /// The word learned most often after `word`, if that was at least `seen` times and `share` of
     /// the times a learned word followed it.
     fn next(&self, word: &str, seen: usize, share: f64) -> Option<&str> {
-        let after = self.0.get(word)?;
+        let after = self.after.get(word)?;
         let all: usize = after.values().sum();
         let (next, &count) = after.iter().max_by_key(|&(w, &count)| (count, w))?;
         (count >= seen && count as f64 >= share * all as f64).then_some(next)
@@ -298,6 +353,11 @@ impl Pass<'_> {
             let mut offered =
                 (self.completer).complete_learned(personal, context, shown, pressed, rows, STYLE);
             let phrase = self.options.phrases.and_then(|(seen, share)| {
+                if let Some(sure) = self.options.sure {
+                    let before = context.last().copied();
+                    let plain = without_marks(shown);
+                    return (self.pairs).surest(before, &plain, &offered, (seen, sure));
+                }
                 (offered.iter()).find_map(|w| Some((w.clone(), self.pairs.next(w, seen, share)?)))
             });
             let phrase = if self.options.oracle {
@@ -700,6 +760,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         seed: option(&mut args, "--seed")?.map_or(Ok(1), |v| v.parse())?,
         phrases: None,
         oracle: flag(&mut args, "--oracle"),
+        sure: option(&mut args, "--sure")?
+            .map(|v| v.parse())
+            .transpose()?,
         pairs_of_text: flag(&mut args, "--pairs-of-text"),
     };
     let seen = option(&mut args, "--seen")?
