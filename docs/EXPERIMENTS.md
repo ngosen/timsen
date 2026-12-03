@@ -7030,3 +7030,31 @@ half, once, seeds 1 to 5.
 
 Predictions of the first half: both right at P 0.5 missed by far with the pairs learned (35 to 65% against 7 to 29%), and
 at P 0.2 (15 to 40% against 5 to 9%). Phrases shown at P 0.5 are 18 to 240, against 100 to 1,500, missed but for K 2.
+
+The second half, means of seeds 1 to 5, `--takes 0.5 --left 0.05`, 3 rows, against picks a gap; no marks, then Telex:
+
+| Values | Shown | Both right | Keys saved | Box right | Correction |
+| --- | --- | --- | --- | --- | --- |
+| pairs learned, K 3, P 0.3 (the gate) | 812; 877 | 7.46%; 20.91% | +0.000; +0.037 | -0.08; -0.06 | +0.2; 0.0 |
+| pairs learned, K 8, S 0.7 (first design) | 1,862; 2,716 | 5.45%; 8.78% | +0.029; +0.096 | -0.14; -0.16 | +0.2; 0.0 |
+| pairs of all the text, K 2, P 0.5 | 301; 397 | 67.42%; 66.43% | +0.075; +0.069 | -0.03; -0.05 | -0.4; -0.4 |
+
+With a box of 5 rows, seed 1: +0.015 and +0.040 with the pairs learned, +0.094 and +0.073 with those of the text.
+
+Against the gate: it fails on both words right and on keys saved, for both typists, and on correction without marks
+by 0.2. The box right rate holds.
+
+Against the predictions of the second half: both right 40 to 60% missed by far with the pairs learned; +0.2 to +0.8
+points missed low; the gate does fail on keys saved without marks, as predicted, but on both right too. With the pairs
+of the text, both right is above the 40 to 60% predicted and keys saved, +0.8 to +2.5 points predicted, missed low by
+ten times.
+
+Conclusion: phrases of two words are closed, by the rule written before. The oracle says there is room, 2 to 3 points
+with the pairs learned and 7 with all of them, but it knows what will be typed. What was tried to tell right phrases
+from wrong ones finds only a small part of it: with the pairs Ngó Sen learns it is seldom right, and with those of all
+the text it is right two times in three but shown a few hundred times in 12,010 runs. Keeping the pairs of picked words
+would not make phrases worth it, going by these designs.
+
+Limits: the simulated typist of the entry above, with its limits; one person's chat; the pairs do not fade; sureness
+weighs the word before and not the two before. A phrase in the row beside a wrong pick counts as its first word only.
+Only one design with a condition was tried after the first, so this does not rule out better ones, only these.
