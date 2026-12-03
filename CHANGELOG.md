@@ -6,6 +6,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- Suggestion box: `Completer::complete_boosted` adds a lift the caller gives for each word to its
+  score, so the box can rank words used lately first. On one user's chat, a lift of
+  `ln(1 + 4·e^(−d/500))`, `d` counting words learned since the word was last used, saves 0.92 points
+  more keys without marks and 0.85 with Telex than the same box without it, both learning the words
+  picked (`docs/EXPERIMENTS.md`, "Words used lately first, with picked words learned").
 - Suggestion box: `Completer::with_twins` takes pairs of words that are two spellings of one (`lý`,
   `lí`) and offers the better of the two, filling the box with the next word if there is one. Without
   it nothing changes.
