@@ -7169,17 +7169,19 @@ and one with 4. `test/chat` has 93,464 words with marks, and a pattern search ov
 
 ## 2026-12-03 · Forgetting learned words the box shows and nobody takes
 
-Question: Mozc drops a learned word once it was shown five times out of a hundred or less without being
-picked (`MaybeRemoveUnselectedHistory` in `src/prediction/user_history_predictor.cc` at google/mozc
-26a0f5ee). Would that clear slips the box learned, such as a doubled letter, without costing the real
-words the table lacks?
+Question: Mozc drops a learned word once it was picked in less than 5% of the times it was shown
+(`MaybeRemoveUnselectedHistory` in `src/prediction/user_history_predictor.cc` at google/mozc 26a0f5ee).
+Would that clear slips the box learned, such as a doubled letter, without costing the real words the
+table lacks?
 
 Setup: `effort_eval` with `--rows 5 --after-one 3` (what Ngó Sen ships), the table `small-v3-nosubs`
 (sha256 `08210b6b9b1cc2df`), Ngó Sen's codes and lists at caff6930, and the chat set of the entries above
 rebuilt in RAM with `extract_messenger.py 40000 drop all filter-first exact`, its last 20,000 messages
 (24,020 runs, 123,082 words, sha256 `95af470585b6ae54` and `c47c55f5b9a3818b`, as before). New options:
 `--slips` draws slips left in the text, `--habits` makes them a habit of some words, `--forget TIMES,SHARE`
-adds the arm that forgets (`Personal::forgot`, hidden from the docs: only this tool calls it).
+adds the arm that forgets (`Personal::forgot`, hidden from the docs: only this tool calls it). A slip onto
+a word of the text, or one Telex cannot type as it stands, is not drawn. A word typed by a code counts as
+neither shown nor wanted.
 
 Gate, fixed before any run (Ngó Sen's plan of the day), `--takes 0.5 --left 0.05 --slips 0.01
 --forget 10,0.05`, means of seeds 1 to 5, both typists: slips shown in the box per 1,000 words down by
@@ -7198,14 +7200,17 @@ Checks, before a scored run:
 
 As check 3 failed, the gate cannot be read as fixed. After it, not before: `--slips 0.02 --habits`, a
 habit on 2% of the different words, each slipped the same way in half of its times, seed 1. The box
-showed slips 10 times without marks and 11 with Telex (0.08 and 0.09 per 1,000 words), against 552 and
-507 showings of real learned words while another word was typed (23 and 15 words). With
-`--forget 10,0.05` besides: slips shown 8 and 12, none forgotten; 7 of 22 and 4 of 15 real words
-forgotten, and a forgotten word wanted again 6 times without marks; keys saved and restoring within
-0.02 points of picks a gap.
+showed slips while another word was typed 12 times without marks and 21 with Telex (0.10 and 0.17 per
+1,000 words), against 605 and 123 such showings of real learned words (25 and 15 words). With
+`--forget 10,0.05` besides, nothing is forgotten, slips nor real words: every arm is the same to the key.
 
-Conclusion: not built. On what Ngó Sen ships, a slip reaches the box less than once per 10,000 words even
-when it is a habit, since the box waits for three learnings and the spelling rule hides marked slips;
-the rule then mostly forgets real words the typist uses (27% to 32% of those shown, against 5% asked).
-One seed only, no prediction written for the habit run, and one typist's chat: enough to close, not to
-quote as a size.
+A first run counted a word's uses only from its first showing, and so forgot 7 of 22 and 4 of 15 real
+words; a review found that and four smaller faults (a slip landing on a real word, code words counted as
+shown, a kept line bringing a forgotten word back, and this entry's wording), all fixed before the run
+above.
+
+Conclusion: not built. On what Ngó Sen ships, a learned slip is offered while the typist wants another
+word less than twice per 10,000 words even as a habit, since the box waits for three learnings and the
+spelling rule hides marked slips, and Mozc's rule then forgets nothing. A slip offered while the typist
+wants that very spelling is not counted. One seed, no prediction written for the habit run, one typist's
+chat: enough to close, not to quote as a size.

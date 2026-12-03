@@ -528,7 +528,11 @@ impl Pass<'_> {
             let mut rows_seen = Vec::new();
             let seen = (&mut rows_seen, &mut *t);
             let picked = self.pick(personal, &context, &keys, (i, truth), (base, next), seen);
-            self.note_shown(personal, rows_seen, want, t);
+            // A typist who types a code instead sees no box for the word's own letters.
+            let by_code = picked.is_none() && code.is_some_and(|c| c < keys.len());
+            if !by_code {
+                self.note_shown(personal, rows_seen, want, t);
+            }
             t.keys += picked.as_ref().map_or(base, |p| p.keys);
             if let Some(taken) = picked {
                 for word in taken.words {
@@ -569,8 +573,9 @@ impl Pass<'_> {
         if self.forgotten.contains(want) && !self.slip_words.contains(want) {
             t.wanted_forgotten += 1;
         }
-        if let Some(counts) = self.shown_unwanted.get_mut(want) {
-            counts.1 += 1;
+        // Every use counts toward the share, from the first one the box could have shown.
+        if self.forgets && known.learned_only(want) {
+            self.shown_unwanted.entry(want.to_string()).or_default().1 += 1;
         }
         rows.sort_unstable();
         rows.dedup();
@@ -992,6 +997,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Whether Telex keys compose `word` as it is written.
+fn telex_types(word: &str) -> bool {
+    let mut engine = telex_engine();
+    let mut last = String::new();
+    for key in telex_keys(word).chars() {
+        last = engine.process(&key.to_string(), Mode::Vietnamese);
+    }
+    last == word
+}
+
 /// Keys next to each letter on a QWERTY keyboard.
 const NEAR: [&str; 26] = [
     "qwsz", "vghn", "xdfv", "serfcx", "wsdr", "drtgvc", "ftyhbv", "gyujnb", "ujko", "huikmn",
@@ -1003,6 +1018,7 @@ const NEAR: [&str; 26] = [
 /// twice, or one taken for a key next to it. Gives the words the slips made.
 fn slip(options: &Options, runs: &mut [Vec<String>], truth: &mut [Vec<String>]) -> HashSet<String> {
     let mut made = HashSet::new();
+    let real: HashSet<String> = truth.iter().flatten().cloned().collect();
     for (r, (plain, want)) in runs.iter_mut().zip(truth.iter_mut()).enumerate() {
         for (w, (plain, want)) in plain.iter_mut().zip(want.iter_mut()).enumerate() {
             // A habit is drawn by the word, so it comes back each time the word is typed.
@@ -1036,7 +1052,12 @@ fn slip(options: &Options, runs: &mut [Vec<String>], truth: &mut [Vec<String>]) 
                 slipped[i] =
                     near[(pick * 7.0 % 1.0 * near.len() as f64) as usize % near.len()] as char;
             }
-            *want = slipped.into_iter().collect();
+            let slipped: String = slipped.into_iter().collect();
+            // A slip onto a word of the text, or one Telex cannot type as it stands, is not drawn.
+            if real.contains(&slipped) || !telex_types(&slipped) {
+                continue;
+            }
+            *want = slipped;
             *plain = without_marks(want);
             made.insert(want.clone());
         }
