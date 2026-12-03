@@ -7162,3 +7162,7 @@ The review found that the tokens counted are of letters without marks, so `đ5` 
 learned words. Learned words cannot turn the gate: were all 28 tokens taken, 25 would still be given back. Marked ones
 could, so they are counted too, apart. Predictions, before the run: no more than 10 marked tokens for 4 to 6, the first
 gate passes with them, and the other counts stay the same but for `a52` ones with marks.
+
+Run: no marked token has a digit after it, 4 to 6 or other, and every other count is the same, so the gate passes as
+before. The count does see them: on a made file with `đ5 học5 học4 t5 ab52` it finds three marked tokens, two with 5
+and one with 4. `test/chat` has 93,464 words with marks, and a pattern search over it finds none right before a digit.
