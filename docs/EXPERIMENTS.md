@@ -7167,6 +7167,115 @@ Run: no marked token has a digit after it, 4 to 6 or other, and every other coun
 before. The count does see them: on a made file with `đ5 học5 học4 t5 ab52` it finds three marked tokens, two with 5
 and one with 4. `test/chat` has 93,464 words with marks, and a pattern search over it finds none right before a digit.
 
+## 2026-12-03 · Forgetting learned words the box shows and nobody takes
+
+Question: Mozc drops a learned word once it was picked in less than 5% of the times it was shown
+(`MaybeRemoveUnselectedHistory` in `src/prediction/user_history_predictor.cc` at google/mozc 26a0f5ee).
+Would that clear slips the box learned, such as a doubled letter, without costing the real words the
+table lacks?
+
+Setup: `effort_eval` with `--rows 5 --after-one 3` (what Ngó Sen ships), the table `small-v3-nosubs`
+(sha256 `08210b6b9b1cc2df`), Ngó Sen's codes and lists at caff6930, and the chat set of the entries above
+rebuilt in RAM with `extract_messenger.py 40000 drop all filter-first exact`, its last 20,000 messages
+(24,020 runs, 123,082 words, sha256 `95af470585b6ae54` and `c47c55f5b9a3818b`, as before). New options:
+`--slips` draws slips left in the text, `--habits` makes them a habit of some words, `--forget TIMES,SHARE`
+adds the arm that forgets (`Personal::forgot`, hidden from the docs: only this tool calls it). A slip onto
+a word of the text, or one Telex cannot type as it stands, is not drawn. A word typed by a code counts as
+neither shown nor wanted.
+
+Gate, fixed before any run (Ngó Sen's plan of the day), `--takes 0.5 --left 0.05 --slips 0.01
+--forget 10,0.05`, means of seeds 1 to 5, both typists: slips shown in the box per 1,000 words down by
+half or more; keys saved and restoring no more than 0.1 points lower; real learned words forgotten no
+more than 5% of those the box showed.
+
+Checks, before a scored run:
+
+1. without the new options, `--takes 1`, seed 1, picks a gap saves 23.08% and 34.07%, as in the entry on
+   digits: held, to the key;
+2. with `--forget 1000000,0` the arm that forgets equals picks a gap: held, to the key;
+3. with `--slips 0.01` the box shows slips: missed. It showed none, for either typist. Without the lists
+   (so no spelling rule), 0 and 7 in 123,082 words. A slip drawn by place is seldom typed the same way
+   three times, and the box offers a learned word the table lacks only from the third time; a marked
+   slip such as a doubled vowel is also hidden by the spelling rule unless it has only ASCII letters.
+
+As check 3 failed, the gate cannot be read as fixed. After it, not before: `--slips 0.02 --habits`, a
+habit on 2% of the different words, each slipped the same way in half of its times, seed 1. The box
+showed slips while another word was typed 12 times without marks and 21 with Telex (0.10 and 0.17 per
+1,000 words), against 605 and 123 such showings of real learned words (25 and 15 words). With
+`--forget 10,0.05` besides, nothing is forgotten, slips nor real words: every arm is the same to the key.
+
+A first run counted a word's uses only from its first showing, and so forgot 7 of 22 and 4 of 15 real
+words; a review found that and four smaller faults (a slip landing on a real word, code words counted as
+shown, a kept line bringing a forgotten word back, and this entry's wording), all fixed before the run
+above.
+
+Conclusion: not built. On what Ngó Sen ships, a learned slip is offered while the typist wants another
+word less than twice per 10,000 words even as a habit, since the box waits for three learnings and the
+spelling rule hides marked slips, and Mozc's rule then forgets nothing. A slip offered while the typist
+wants that very spelling is not counted. One seed, no prediction written for the habit run, one typist's
+chat: enough to close, not to quote as a size.
+
+## 2026-12-03 · Learning picked words for restoring, on chat not scored before
+
+Question: the entry "Keys spent putting text right, and learning the words picked from the box" closed
+learning picks as a way to save keys, but found picks a gap make restoring worse than no box, and left
+open whether to learn picks for restoring, "whose gate has to be written first and read on chat not
+scored here". This is that gate.
+
+Setup: `effort_eval` unchanged from `main`, with `--rows 5 --after-one 3 --takes 0.5 --left 0.05` (the box
+Ngó Sen ships), the table `small-v3-nosubs` (sha256 `08210b6b9b1cc2df`), Ngó Sen's codes and lists at
+caff6930. Text: the 20,000 messages before those of the chat set, from the same export, filtered the same
+way (`extract_messenger.py 40000 drop all filter-first exact`, the first 20,000 lines): 18,227 sentences
+in 24,887 runs and 116,299 words, sha256 of runs and truth `cfdd3b958832538a` and `f853e4acd24cb523`.
+Nothing was run on it before this entry. It is older text than the chat set, by up to three years.
+
+Arms as in that entry: no box, picks a gap, picks learned with the typed words (A), with the guesses (B).
+A third way, picks learned as sure words with the pairs they make with guesses learned later, is left
+out: Ngó Sen learns no pair across a sure word and a guess for typed words either, so it needs its own
+change.
+
+Known differences from Ngó Sen kept, as that entry lists them: a plain word left as typed is counted as
+with typo fixing on (the maintainer's setting). The other two are gone or do not apply: the last word of a
+run is shown once since #123, and Ngó Sen too teaches a word put right alone in a run of its length.
+
+Gate, read once, means of seeds 1 to 5, for an arm against picks a gap, both typists: restoring right at
+least 0.3 points higher and not lower than with no box; keys saved not lower; correction not higher. A is
+built if it passes; else B if it passes, which needs Ngó Sen to learn guesses left alone first.
+
+Predictions: picks a gap restores 0.1 to 0.5 points below no box without marks and 0.4 to 1.0 with Telex.
+A against a gap: +0.15 to +0.45 without marks, +0.7 to +1.3 with Telex. B: +0.5 to +1.0 and +0.05 to +0.4.
+Keys saved +0.2 to +0.6 for A and both typists. So A passes with Telex, and without marks it could go
+either way; B fails with Telex.
+
+Result, the unscored text, means of seeds 1 to 5; in brackets, against picks a gap:
+
+| Typist | Arm | Saved | Correction | Restoring right |
+| --- | --- | --- | --- | --- |
+| no marks | no box | | 1,311.8 | 83.211% |
+| no marks | picks a gap | 10.81% | 962.7 | 83.066% |
+| no marks | A, with the typed words | 11.26% (+0.45) | 954.7 (-8.0) | 83.563% (+0.50) |
+| no marks | B, with the guesses | 11.45% (+0.63) | 940.1 (-22.6) | 84.079% (+1.01) |
+| Telex | no box | | 159.1 | 85.023% |
+| Telex | picks a gap | 16.79% | 136.0 | 84.357% |
+| Telex | A, with the typed words | 17.44% (+0.65) | 133.2 (-2.8) | 85.538% (+1.18) |
+| Telex | B, with the guesses | 17.13% (+0.34) | 134.0 (-2.0) | 84.645% (+0.29) |
+
+Against the gate: A passes for both typists: restoring +0.50 and +1.18 points, above no box in both
+(83.56% against 83.21%, 85.54% against 85.02%), more keys saved and less correction. B fails with Telex:
++0.29 points, and below no box. So A is built.
+
+Against the predictions: picks a gap below no box by 0.15 and 0.67, held. A +0.50 without marks, missed
+high (0.15 to 0.45), and +1.18 with Telex, held. B +1.01, missed high by 0.01, and +0.29, held. Keys saved
+by A +0.45, held, and +0.65 with Telex, missed high (0.2 to 0.6).
+
+Limits: one typist's messages, older than the chat set; the typist who takes half the chances is set,
+not observed. The time a pick takes is not counted.
+
+Correction to the setup, found in review: "the last word of a run is shown once since #123" holds only
+when a mark ends a typed word. The tool still shows a final pick twice, as the pick types a space first,
+and Ngó Sen shows a typed word twice when Enter commits it, where the tool shows it once. Neither was
+measured on its own; both touch the last word of a run only.
+
 ## 2026-12-03 · Ranking words used lately first in the box
 
 Question: Rime weighs each learned entry by a count that decays with every later learning (`formula_d`

@@ -5,7 +5,7 @@
 //!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
 //!        [--learn none] [--guess off] [--seed N] [--seen K] [--follows SHARE]
 //!        [--sure P] [--oracle] [--pairs-of-text] [--after-one N] [--raw FILE]
-//!        [--recency H,BETA]
+//!        [--slips SHARE] [--habits] [--forget TIMES,SHARE] [--recency H,BETA]
 //! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
 //! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
 //! not in `--junk`.
@@ -34,8 +34,13 @@
 //! only where it is wanted, beside the words and not in place of one, and `--pairs-of-text` learns
 //! the pairs of all the text, picks included: with both, the most that such phrases could save.
 //!
-//! Slips of the finger are not drawn: with a slip in a share of the keys, each costs a Backspace and
-//! a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
+//! Slips put right at once are not drawn: with a slip in a share of the keys, each costs a Backspace
+//! and a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
+//! `--slips SHARE` draws slips left in the text, a letter doubled or taken for a key next to it, in
+//! that share of the words; with `--habits`, in that share of the different words, each slipped the
+//! same way in half of the times it is typed. `--forget TIMES,SHARE` adds an arm that forgets a learned
+//! word the table lacks once a box showed it TIMES times while another word was typed, if it was
+//! wanted in less than SHARE of the times it was shown or wanted.
 //!
 //! With `--recency H,BETA` an arm adds `ln(1 + BETA·e^(−d/H))` to the score of each word the box
 //! offers that was learned or picked before, `d` words learned or picked ago.
@@ -76,6 +81,8 @@ enum Draw {
     Takes,
     Left,
     Unfixed,
+    Slip,
+    SlipAt,
 }
 
 /// A number from 0 to 1 for word `word` of run `run`, by the splitmix64 mix: each arm then makes the
@@ -120,6 +127,13 @@ struct Options {
     pairs_of_text: bool,
     /// The rows that can be taken while the word shown has one letter.
     after_one: usize,
+    /// Share of the words typed with one slip of the finger and left so; with `habits`, the share of
+    /// the words the typist slips on by habit, always the same way, in half of the times typed.
+    slips: f64,
+    habits: bool,
+    /// A learned word the table lacks is forgotten once shown this many times without being wanted,
+    /// if it was wanted in less than this share of the times it was shown or wanted.
+    forget: Option<(usize, f64)>,
     /// The words learned or picked lately rank higher, by `H` and `BETA` of `--recency`.
     recency: Option<(f64, f64)>,
 }
@@ -154,6 +168,14 @@ struct Totals {
     phrases_first: usize,
     phrases_right: usize,
     phrases_taken: usize,
+    /// Learned words the table lacks shown in a box while another word is typed, once per word typed;
+    /// those that are slips; words forgotten, those that are not slips, and words wanted that were
+    /// forgotten before and are not slips.
+    new_shown: usize,
+    slips_shown: usize,
+    forgets: usize,
+    forgets_real: usize,
+    wanted_forgotten: usize,
 }
 
 impl Totals {
@@ -173,6 +195,11 @@ impl Totals {
         self.phrases_first += o.phrases_first;
         self.phrases_right += o.phrases_right;
         self.phrases_taken += o.phrases_taken;
+        self.new_shown += o.new_shown;
+        self.slips_shown += o.slips_shown;
+        self.forgets += o.forgets;
+        self.forgets_real += o.forgets_real;
+        self.wanted_forgotten += o.wanted_forgotten;
     }
 }
 
@@ -289,6 +316,15 @@ struct Pass<'a> {
     /// The run being typed, and what was left of the one before, to be learned when this ends.
     run: usize,
     held: Vec<Option<String>>,
+    /// The words the slips made, and whether this arm forgets learned words shown and not wanted.
+    slip_words: &'a HashSet<String>,
+    forgets: bool,
+    /// Per learned word the table lacks: times shown without being wanted, and times wanted.
+    shown_unwanted: HashMap<String, (usize, usize)>,
+    forgotten: HashSet<String>,
+    /// Learned words the table lacks, not slips, that a box showed, and those forgotten.
+    real_shown: HashSet<String>,
+    real_forgotten: HashSet<String>,
     /// Words learned or picked so far, and when each last was.
     clock: usize,
     last_used: HashMap<String, usize>,
@@ -415,7 +451,7 @@ impl Pass<'_> {
         keys: &[(String, String)],
         (at, truth): (usize, &[String]),
         bases: (usize, Option<usize>),
-        t: &mut Totals,
+        (rows_seen, t): (&mut Vec<String>, &mut Totals),
     ) -> Option<Taken> {
         let want = &truth[at];
         let ending = |words: usize| usize::from(at + words == truth.len());
@@ -442,6 +478,7 @@ impl Pass<'_> {
             if phrase.is_some() && offered.len() == rows && !self.options.oracle {
                 offered.pop();
             }
+            rows_seen.extend(offered.iter().cloned());
             let row = offered.iter().position(|w| w == want);
             let both = (phrase.as_ref()).is_some_and(|(a, b)| a == want && next == Some(*b));
             t.looks += usize::from(phrase.is_some() || !offered.is_empty());
@@ -508,7 +545,14 @@ impl Pass<'_> {
             let base = self.base(&plain[i], want);
             let next = truth.get(i + 1).map(|next| self.base(&plain[i + 1], next));
             let context: Vec<&str> = run.shown().iter().map(String::as_str).collect();
-            let picked = self.pick(personal, &context, &keys, (i, truth), (base, next), t);
+            let mut rows_seen = Vec::new();
+            let seen = (&mut rows_seen, &mut *t);
+            let picked = self.pick(personal, &context, &keys, (i, truth), (base, next), seen);
+            // A typist who types a code instead sees no box for the word's own letters.
+            let by_code = picked.is_none() && code.is_some_and(|c| c < keys.len());
+            if !by_code {
+                self.note_shown(personal, rows_seen, want, t);
+            }
             t.keys += picked.as_ref().map_or(base, |p| p.keys);
             if let Some(taken) = picked {
                 for word in taken.words {
@@ -535,6 +579,63 @@ impl Pass<'_> {
         }
         self.show(&mut run, true);
         (entries, run.shown().to_vec())
+    }
+
+    /// Counts the learned words the table lacks among `rows`, shown while `want` is typed.
+    fn note_shown(
+        &mut self,
+        personal: &Personal,
+        mut rows: Vec<String>,
+        want: &str,
+        t: &mut Totals,
+    ) {
+        let known = new_run(personal);
+        if self.forgotten.contains(want) && !self.slip_words.contains(want) {
+            t.wanted_forgotten += 1;
+        }
+        // Every use counts toward the share, from the first one the box could have shown.
+        if self.forgets && known.learned_only(want) {
+            self.shown_unwanted.entry(want.to_string()).or_default().1 += 1;
+        }
+        rows.sort_unstable();
+        rows.dedup();
+        for word in rows.iter().filter(|w| *w != want && known.learned_only(w)) {
+            t.new_shown += 1;
+            if self.slip_words.contains(word) {
+                t.slips_shown += 1;
+            } else {
+                self.real_shown.insert(word.clone());
+            }
+            if self.forgets {
+                self.shown_unwanted.entry(word.clone()).or_default().0 += 1;
+            }
+        }
+    }
+
+    /// Forgets the learned words shown often enough and wanted seldom enough.
+    fn forget(&mut self, personal: &mut Personal, t: &mut Totals) {
+        let Some((times, share)) = self.options.forget.filter(|_| self.forgets) else {
+            return;
+        };
+        let due: Vec<String> = (self.shown_unwanted.iter())
+            .filter(|&(_, &(shown, wanted))| {
+                shown >= times && (wanted as f64) < share * (shown + wanted) as f64
+            })
+            .map(|(w, _)| w.clone())
+            .collect();
+        for word in due {
+            self.shown_unwanted.remove(&word);
+            let Some(forgot) = personal.forgot(&word) else {
+                continue;
+            };
+            *personal = forgot;
+            t.forgets += 1;
+            if !self.slip_words.contains(&word) {
+                t.forgets_real += 1;
+                self.real_forgotten.insert(word.clone());
+            }
+            self.forgotten.insert(word);
+        }
     }
 
     fn show(&self, run: &mut Run, ended: bool) {
@@ -621,6 +722,7 @@ impl Pass<'_> {
                 run[at] = Some(word);
                 t.learned += self.teach(personal, &run);
             }
+            self.forget(personal, t);
         }
         if self.options.pairs_of_text {
             let text: Vec<_> = truth.iter().cloned().map(Some).collect();
@@ -777,6 +879,17 @@ fn report(name: &str, half: &str, t: &Totals, base: &Totals) {
         share(t.phrases_right, t.phrases),
         t.phrases_taken,
     );
+    println!(
+        "  learned new words, {half}: shown unwanted {} ({:.2} per 1,000 words)  slips {} ({:.2})  \
+         forgotten {} ({} not slips)  wanted after forgotten {}",
+        t.new_shown,
+        per_thousand(t.new_shown),
+        t.slips_shown,
+        per_thousand(t.slips_shown),
+        t.forgets,
+        t.forgets_real,
+        t.wanted_forgotten,
+    );
 }
 
 /// Takes `name VALUE` out of the arguments.
@@ -834,7 +947,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .transpose()?,
         pairs_of_text: flag(&mut args, "--pairs-of-text"),
         after_one: option(&mut args, "--after-one")?.map_or(Ok(usize::MAX), |v| v.parse())?,
+        slips: share(&mut args, "--slips", 0.0)?,
+        habits: flag(&mut args, "--habits"),
+        forget: None,
         recency: None,
+    };
+    let forget = match option(&mut args, "--forget")? {
+        None => None,
+        Some(v) => {
+            let (times, share) = v.split_once(',').ok_or("--forget takes TIMES,SHARE")?;
+            Some((times.parse()?, share.parse()?))
+        }
     };
     let recency = match option(&mut args, "--recency")? {
         None => None,
@@ -853,9 +976,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let follows = share(&mut args, "--follows", 0.5)?;
     let options = Options {
         phrases: seen.map(|seen| (seen, follows)),
+        forget,
+        recency,
         ..options
     };
-    if options.phrases.is_some() && recency.is_some() {
+    if options.phrases.is_some() && options.forget.is_some() {
+        return Err("--forget does not go with phrases".into());
+    }
+    if options.phrases.is_some() && options.recency.is_some() {
         return Err("--recency does not go with phrases".into());
     }
     if options.phrases.is_some() && options.after_one != usize::MAX {
@@ -867,10 +995,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("usage: effort_eval TABLE RUNS TRUTH CODES [LIST...] [OPTIONS]".into());
     };
     let table = Table::open(table)?;
-    let (runs, truth, codes) = (read_runs(runs)?, read_runs(truth)?, read_codes(codes)?);
+    let (mut runs, mut truth) = (read_runs(runs)?, read_runs(truth)?);
+    let codes = read_codes(codes)?;
     if runs.len() != truth.len() || runs.iter().zip(&truth).any(|(r, t)| r.len() != t.len()) {
         return Err("RUNS and TRUTH must hold the same runs, word for word".into());
     }
+    let slip_words = slip(&options, &mut runs, &mut truth);
     let mut listed = HashSet::new();
     for path in lists {
         listed.extend(read_words(path)?);
@@ -907,11 +1037,79 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &table,
         &completer,
         &codes,
-        (&options, recency),
-        &runs,
-        &truth,
+        &options,
+        (&runs, &truth),
+        &slip_words,
     );
     Ok(())
+}
+
+/// Whether Telex keys compose `word` as it is written.
+fn telex_types(word: &str) -> bool {
+    let mut engine = telex_engine();
+    let mut last = String::new();
+    for key in telex_keys(word).chars() {
+        last = engine.process(&key.to_string(), Mode::Vietnamese);
+    }
+    last == word
+}
+
+/// Keys next to each letter on a QWERTY keyboard.
+const NEAR: [&str; 26] = [
+    "qwsz", "vghn", "xdfv", "serfcx", "wsdr", "drtgvc", "ftyhbv", "gyujnb", "ujko", "huikmn",
+    "jiolm", "kop", "njk", "bhjm", "iklp", "ol", "wa", "edft", "awedxz", "rfgy", "yhji", "cfgb",
+    "qase", "zsdc", "tghu", "asx",
+];
+
+/// Puts a slip of the finger into `--slips` of the words, the same in every arm: a letter typed
+/// twice, or one taken for a key next to it. Gives the words the slips made.
+fn slip(options: &Options, runs: &mut [Vec<String>], truth: &mut [Vec<String>]) -> HashSet<String> {
+    let mut made = HashSet::new();
+    let real: HashSet<String> = truth.iter().flatten().cloned().collect();
+    for (r, (plain, want)) in runs.iter_mut().zip(truth.iter_mut()).enumerate() {
+        for (w, (plain, want)) in plain.iter_mut().zip(want.iter_mut()).enumerate() {
+            // A habit is drawn by the word, so it comes back each time the word is typed.
+            let by_word = want
+                .bytes()
+                .fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b.into()));
+            let (slips, pick) = if options.habits {
+                let habit = draw(options.seed, Draw::Slip, by_word, 0) < options.slips;
+                let now = draw(options.seed, Draw::Slip, r, w) < 0.5;
+                (habit && now, draw(options.seed, Draw::SlipAt, by_word, 0))
+            } else {
+                let now = draw(options.seed, Draw::Slip, r, w) < options.slips;
+                (now, draw(options.seed, Draw::SlipAt, r, w))
+            };
+            if !slips {
+                continue;
+            }
+            let chars: Vec<char> = want.chars().collect();
+            let at: Vec<usize> = (0..chars.len())
+                .filter(|&i| chars[i].is_ascii_lowercase())
+                .collect();
+            if chars.len() < 2 || at.is_empty() {
+                continue;
+            }
+            let i = at[((pick * at.len() as f64) as usize).min(at.len() - 1)];
+            let mut slipped = chars.clone();
+            if pick * 2.0 % 1.0 < 0.5 {
+                slipped.insert(i, chars[i]);
+            } else {
+                let near = NEAR[(chars[i] as u8 - b'a') as usize].as_bytes();
+                slipped[i] =
+                    near[(pick * 7.0 % 1.0 * near.len() as f64) as usize % near.len()] as char;
+            }
+            let slipped: String = slipped.into_iter().collect();
+            // A slip onto a word of the text, or one Telex cannot type as it stands, is not drawn.
+            if real.contains(&slipped) || !telex_types(&slipped) {
+                continue;
+            }
+            *want = slipped;
+            *plain = without_marks(want);
+            made.insert(want.clone());
+        }
+    }
+    made
 }
 
 /// Runs every typist with and without the box, at once, and prints each.
@@ -919,19 +1117,35 @@ fn run_all(
     table: &Table,
     completer: &Completer,
     codes: &Codes,
-    (options, recency): (&Options, Option<(f64, f64)>),
-    runs: &[Vec<String>],
-    truth: &[Vec<String>],
+    options: &Options,
+    (runs, truth): (&[Vec<String>], &[Vec<String>]),
+    slip_words: &HashSet<String>,
 ) {
     let mut arms = vec![
-        ("no box", 0, Picks::Gap, None, None),
-        ("picks a gap", options.rows, Picks::Gap, None, None),
+        ("no box", 0, Picks::Gap, None, false, None),
+        ("picks a gap", options.rows, Picks::Gap, None, false, None),
     ];
     if options.phrases.is_some() {
-        arms.push(("phrases", options.rows, Picks::Gap, options.phrases, None));
-    } else if recency.is_some() {
+        arms.push((
+            "phrases",
+            options.rows,
+            Picks::Gap,
+            options.phrases,
+            false,
+            None,
+        ));
+    } else if options.forget.is_some() {
+        arms.push((
+            "picks a gap, shown words forgotten",
+            options.rows,
+            Picks::Gap,
+            None,
+            true,
+            None,
+        ));
+    } else if options.recency.is_some() {
         let name = "picks a gap, recent first";
-        arms.push((name, options.rows, Picks::Gap, None, recency));
+        arms.push((name, options.rows, Picks::Gap, None, false, options.recency));
     } else {
         arms.extend([
             (
@@ -939,6 +1153,7 @@ fn run_all(
                 options.rows,
                 Picks::WithTyped,
                 None,
+                false,
                 None,
             ),
             (
@@ -946,12 +1161,13 @@ fn run_all(
                 options.rows,
                 Picks::WithGuesses,
                 None,
+                false,
                 None,
             ),
         ]);
     }
     for telex in [false, true] {
-        let pass = |rows, picks, phrases, recency| {
+        let pass = |rows, picks, phrases, forgets, recency| {
             let mut pass = Pass {
                 table,
                 completer,
@@ -969,6 +1185,12 @@ fn run_all(
                 pairs: Pairs::default(),
                 run: 0,
                 held: Vec::new(),
+                slip_words,
+                forgets,
+                shown_unwanted: HashMap::new(),
+                forgotten: HashSet::new(),
+                real_shown: HashSet::new(),
+                real_forgotten: HashSet::new(),
                 clock: 0,
                 last_used: HashMap::new(),
             };
@@ -978,12 +1200,13 @@ fn run_all(
                 let half = usize::from(2 * i >= runs.len());
                 pass.go(&mut personal, plain, truth, &mut halves[half]);
             }
-            halves
+            let real = (pass.real_shown.len(), pass.real_forgotten.len());
+            (halves, real)
         };
-        let done: Vec<[Totals; 2]> = std::thread::scope(|scope| {
+        let done: Vec<([Totals; 2], (usize, usize))> = std::thread::scope(|scope| {
             let threads: Vec<_> = (arms.iter())
-                .map(|&(_, rows, picks, phrases, recency)| {
-                    scope.spawn(move || pass(rows, picks, phrases, recency))
+                .map(|&(_, rows, picks, phrases, forgets, recency)| {
+                    scope.spawn(move || pass(rows, picks, phrases, forgets, recency))
                 })
                 .collect();
             threads.into_iter().map(|t| t.join().unwrap()).collect()
@@ -994,9 +1217,10 @@ fn run_all(
             t
         };
         println!("{}", if telex { "Telex" } else { "no marks" });
-        for ((name, ..), halves) in arms.iter().zip(&done) {
-            report(name, "whole", &whole(halves), &whole(&done[0]));
-            report(name, "second half", &halves[1], &done[0][1]);
+        for ((name, ..), (halves, (shown, forgotten))) in arms.iter().zip(&done) {
+            report(name, "whole", &whole(halves), &whole(&done[0].0));
+            report(name, "second half", &halves[1], &done[0].0[1]);
+            println!("  learned new words not slips: {shown} shown, {forgotten} of them forgotten");
         }
     }
 }
