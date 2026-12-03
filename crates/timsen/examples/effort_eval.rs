@@ -1,0 +1,569 @@
+//! The keys a typist presses and the keys spent putting wrong text right, with and without the
+//! suggestion box, and with and without learning the words picked from it.
+//!
+//! usage: cargo run --release --example effort_eval TABLE RUNS TRUTH CODES [LIST...]
+//!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
+//!        [--learn none] [--guess off] [--raw FILE]
+//! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
+//! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
+//! not in `--junk`.
+//!
+//! One typist types no marks, the other Telex through bamboo-core. Both glance at a box of N words
+//! (3) after each of the first three keys and take the word wanted the first time it is there, for
+//! one key that also types the space, in SHARE of the chances (`--takes`, 1). Of the picks, the
+//! share `--left` (0) takes the row beside it, unnoticed. Every word costs its keys and one more, or
+//! a code's. Each typist goes through the text three times, learning as it goes: with no box, with
+//! picked words a gap in what is learned, and with picked words learned as they stand.
+//!
+//! The run is shown as Ngó Sen shows it: restored, with no marks added to a first word that was
+//! typed. A word shown wrong costs the letters from the first that differs, deleted, and the Telex
+//! keys of what replaces them. `--unfixed` (0.25) of those words is left wrong, which only changes
+//! what is learned: each is still counted as owed. The rest is learned as Ngó Sen learns it, fading
+//! included. `--learn none` learns nothing; with `--guess off` words are shown as typed.
+//!
+//! Slips of the finger are not drawn: with a slip in a share of the keys, each costs a Backspace and
+//! a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
+//!
+//! With `--raw`, the tokens of `FILE` that are letters then one digit from 2 to 6 (`t5`) are counted
+//! by digit, with those a box of six would take for a pick.
+
+use std::collections::{HashMap, HashSet};
+
+use bamboo_core::Mode;
+use timsen::{Completer, FIX_MARGIN, Personal, RAW_CONFIDENCE, Run, Table, ToneStyle, Typing};
+
+#[path = "shared/telex.rs"]
+mod telex;
+use telex::{letter, telex_engine, telex_keys};
+
+const GLANCES: usize = 3;
+const STYLE: ToneStyle = ToneStyle::New;
+/// Ngó Sen's: times a plain word nothing knows is left alone, or a marked one put back, before it is
+/// learned, and the cap on learned words the table lacks.
+const MEANT_AFTER: usize = 3;
+const NEW_WORDS_CAP: u64 = 260;
+/// The most words a box can be asked to show for `--raw`.
+const MOST_ROWS: usize = 6;
+
+type Codes = HashMap<Vec<String>, usize>;
+
+/// Picks out a share of events, spread evenly.
+struct Share {
+    thousandths: u32,
+    due: u32,
+}
+
+impl Share {
+    fn new(share: f64) -> Share {
+        Share {
+            thousandths: (share * 1000.0).round() as u32,
+            due: 0,
+        }
+    }
+
+    fn next(&mut self) -> bool {
+        self.due += self.thousandths;
+        let hit = self.due >= 1000;
+        if hit {
+            self.due -= 1000;
+        }
+        hit
+    }
+}
+
+#[derive(Clone)]
+struct Options {
+    rows: usize,
+    takes: f64,
+    left: f64,
+    unfixed: f64,
+    learns: bool,
+    guesses: bool,
+}
+
+/// How a word of a run got there.
+enum Entry {
+    /// Typed, as these letters.
+    Typed(String),
+    Code,
+    Picked(String),
+}
+
+#[derive(Default, Clone, Copy)]
+struct Totals {
+    words: usize,
+    keys: usize,
+    picks: usize,
+    /// Picks of the row beside the word wanted, left in the text.
+    left: usize,
+    /// Words shown wrong, the letters deleted for them and the keys typed in their place.
+    wrong: usize,
+    deleted: usize,
+    retyped: usize,
+    /// Words the whole run restored without a box gets right.
+    restored: usize,
+    learned: usize,
+}
+
+impl Totals {
+    fn add(&mut self, o: &Totals) {
+        self.words += o.words;
+        self.keys += o.keys;
+        self.picks += o.picks;
+        self.left += o.left;
+        self.wrong += o.wrong;
+        self.deleted += o.deleted;
+        self.retyped += o.retyped;
+        self.restored += o.restored;
+        self.learned += o.learned;
+    }
+}
+
+/// One typist going through the text once.
+struct Pass<'a> {
+    table: &'a Table,
+    completer: &'a Completer,
+    codes: &'a Codes,
+    options: Options,
+    telex: bool,
+    learns_picks: bool,
+    takes: Share,
+    left: Share,
+    unfixed: Share,
+    left_alone: HashMap<String, usize>,
+    put_back: HashMap<String, usize>,
+}
+
+fn without_marks(word: &str) -> String {
+    word.chars().map(|c| letter(c).1).collect()
+}
+
+/// Letters deleted from `shown` and Telex keys typed to make it `want`.
+fn repair(shown: &str, want: &str) -> (usize, usize) {
+    let common = (shown.chars().zip(want.chars()))
+        .take_while(|(a, b)| a == b)
+        .count();
+    let kept: String = want.chars().take(common).collect();
+    let retyped = telex_keys(want)
+        .len()
+        .saturating_sub(telex_keys(&kept).len());
+    (shown.chars().count() - common, retyped)
+}
+
+/// Counts `word`; true at every `MEANT_AFTER`th time.
+fn often_enough(counts: &mut HashMap<String, usize>, word: &str) -> bool {
+    let count = counts.entry(word.to_string()).or_default();
+    *count += 1;
+    let enough = *count >= MEANT_AFTER;
+    if enough {
+        counts.remove(word);
+    }
+    enough
+}
+
+impl Pass<'_> {
+    /// The keys of a word and what they have composed after each.
+    fn composed(&self, plain: &str, want: &str) -> Vec<(String, String)> {
+        let keys = if self.telex {
+            telex_keys(want)
+        } else {
+            plain.to_string()
+        };
+        let mut engine = telex_engine();
+        (keys.char_indices())
+            .map(|(at, key)| {
+                let pressed = &keys[..at + key.len_utf8()];
+                let typed = if self.telex {
+                    engine.process(&key.to_string(), Mode::Vietnamese)
+                } else {
+                    pressed.to_string()
+                };
+                (typed, pressed.to_string())
+            })
+            .collect()
+    }
+
+    /// The word taken from the box and the keys pressed before it, if the typist takes one.
+    fn pick(
+        &mut self,
+        personal: &Personal,
+        context: &[&str],
+        keys: &[(String, String)],
+        want: &str,
+        base: usize,
+        t: &mut Totals,
+    ) -> Option<(String, usize)> {
+        let last = keys.len().min(GLANCES + 1);
+        for (typed, (shown, pressed)) in keys.iter().enumerate().take(last.saturating_sub(1)) {
+            let offered = (self.completer).complete_learned(
+                personal,
+                context,
+                shown,
+                pressed,
+                self.options.rows,
+                STYLE,
+            );
+            let Some(row) = offered.iter().position(|w| w == want) else {
+                continue;
+            };
+            let cost = typed + 2;
+            if cost >= base || !self.takes.next() {
+                return None;
+            }
+            t.picks += 1;
+            if offered.len() > 1 && self.left.next() {
+                t.left += 1;
+                let beside = if row + 1 < offered.len() {
+                    row + 1
+                } else {
+                    row - 1
+                };
+                return Some((offered[beside].clone(), cost));
+            }
+            return Some((want.to_string(), cost));
+        }
+        None
+    }
+
+    /// Types a run: how each word got there, and the run as typing shows it at its end.
+    fn type_run(
+        &mut self,
+        personal: &Personal,
+        plain: &[String],
+        truth: &[String],
+        t: &mut Totals,
+    ) -> (Vec<Entry>, Vec<String>) {
+        let mut typing = Typing::with_personal(personal);
+        let mut entries: Vec<Entry> = Vec::with_capacity(plain.len());
+        let longest = self.codes.keys().map(Vec::len).max().unwrap_or(1);
+        while entries.len() < plain.len() {
+            let i = entries.len();
+            let group = (2..=longest.min(plain.len() - i))
+                .rev()
+                .find_map(|n| self.codes.get(&truth[i..i + n]).map(|&c| (n, c)));
+            if let Some((n, code)) = group {
+                t.keys += code + 1;
+                for w in &truth[i..i + n] {
+                    typing.push_either(w, w);
+                    entries.push(Entry::Code);
+                }
+                continue;
+            }
+            let want = &truth[i];
+            let keys = self.composed(&plain[i], want);
+            let code = self.codes.get(std::slice::from_ref(want)).copied();
+            let base = code.map_or(keys.len(), |c| c.min(keys.len())) + 1;
+            let shown = as_shown(typing.guess(STYLE), &entries);
+            let context: Vec<&str> = shown.iter().map(String::as_str).collect();
+            let picked = self.pick(personal, &context, &keys, want, base, t);
+            t.keys += picked.as_ref().map_or(base, |p| p.1);
+            if let Some((word, _)) = picked {
+                typing.push_either(&word, &word);
+                entries.push(Entry::Picked(word));
+            } else if code.is_some_and(|c| c < keys.len()) {
+                typing.push_either(want, want);
+                entries.push(Entry::Code);
+            } else {
+                let typed = if self.telex { want } else { &plain[i] };
+                typing.push(typed);
+                entries.push(Entry::Typed(typed.clone()));
+            }
+        }
+        let shown = if self.options.guesses {
+            typing.finish(STYLE)
+        } else {
+            as_typed(&entries, truth)
+        };
+        let shown = as_shown(shown, &entries);
+        (entries, shown)
+    }
+
+    /// What Ngó Sen learns of a typed word that is wanted as `want` and shown as `shown`.
+    fn learned(
+        &mut self,
+        personal: &Personal,
+        typed: &str,
+        shown: &str,
+        want: &str,
+    ) -> Option<String> {
+        if without_marks(typed) != typed {
+            return (shown == typed).then(|| typed.to_string());
+        }
+        let left = shown == want || self.unfixed.next();
+        if left && shown != typed {
+            return Some(shown.to_string());
+        }
+        if !left {
+            let meant = typed != want || often_enough(&mut self.put_back, want);
+            return meant.then(|| want.to_string());
+        }
+        let run =
+            Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).fixing(Some(FIX_MARGIN));
+        let could_be_meant = (2..=10).contains(&typed.len()) && typed.is_ascii();
+        let meant = run.learned_only(typed)
+            || run.may_fix(typed) && often_enough(&mut self.left_alone, typed);
+        (could_be_meant && meant).then(|| typed.to_string())
+    }
+
+    /// Types a run, counts it and teaches it.
+    fn go(&mut self, personal: &mut Personal, plain: &[String], truth: &[String], t: &mut Totals) {
+        let (entries, shown) = self.type_run(personal, plain, truth, t);
+        let mut typing = Typing::with_personal(personal);
+        plain.iter().for_each(|p| typing.push(p));
+        let restored = typing.finish(STYLE);
+        t.restored += restored.iter().zip(truth).filter(|(r, w)| r == w).count();
+        let mut run: Vec<Option<String>> = Vec::with_capacity(truth.len());
+        for ((entry, shown), want) in entries.into_iter().zip(&shown).zip(truth) {
+            t.words += 1;
+            run.push(match entry {
+                Entry::Code => None,
+                Entry::Picked(word) => self.learns_picks.then_some(word),
+                Entry::Typed(typed) => {
+                    if shown != want {
+                        let (deleted, retyped) = repair(shown, want);
+                        t.wrong += 1;
+                        t.deleted += deleted;
+                        t.retyped += retyped;
+                    }
+                    self.learned(personal, &typed, shown, want)
+                }
+            });
+        }
+        if self.options.learns {
+            t.learned += run.iter().flatten().count();
+            let run: Vec<Option<&str>> = run.iter().map(Option::as_deref).collect();
+            personal.learn(&run);
+            if let Some(faded) = personal.faded(NEW_WORDS_CAP) {
+                *personal = faded;
+            }
+        }
+    }
+}
+
+/// A run as restoring gives it, but with a typed first word as typed.
+fn as_shown(mut shown: Vec<String>, entries: &[Entry]) -> Vec<String> {
+    if let (Some(first), Some(Entry::Typed(typed))) = (shown.first_mut(), entries.first()) {
+        typed.clone_into(first);
+    }
+    shown
+}
+
+fn as_typed(entries: &[Entry], truth: &[String]) -> Vec<String> {
+    (entries.iter().zip(truth))
+        .map(|(e, w)| match e {
+            Entry::Typed(word) | Entry::Picked(word) => word.clone(),
+            Entry::Code => w.clone(),
+        })
+        .collect()
+}
+
+fn read_runs(path: &str) -> std::io::Result<Vec<Vec<String>>> {
+    let text = std::fs::read_to_string(path)?;
+    let words = |l: &str| l.split(' ').map(str::to_lowercase).collect();
+    Ok(text.lines().map(words).collect())
+}
+
+/// Codes by the words they spell, each with its cost in Telex keys (đ is two).
+fn read_codes(path: &str) -> std::io::Result<Codes> {
+    let mut codes = Codes::new();
+    for line in std::fs::read_to_string(path)?.lines() {
+        if let Some((key, expansion)) = line.split_once('\t') {
+            let words = expansion.split(' ').map(str::to_lowercase).collect();
+            let keys = key.chars().count() + key.matches('đ').count();
+            let best = codes.entry(words).or_insert(keys);
+            *best = (*best).min(keys);
+        }
+    }
+    Ok(codes)
+}
+
+/// The words of a list, one a line; `#` starts a comment line.
+fn read_words(path: &str) -> std::io::Result<HashSet<String>> {
+    let text = std::fs::read_to_string(path)?;
+    let words = text.lines().map(|l| l.trim().to_lowercase());
+    Ok(words
+        .filter(|w| !w.is_empty() && !w.starts_with('#'))
+        .collect())
+}
+
+/// Tokens of letters then one digit from 2 to 6, and those a box of six would take, by digit.
+fn digit_tokens(
+    completer: &Completer,
+    table: &Table,
+    text: &str,
+) -> [(usize, usize); MOST_ROWS + 1] {
+    let mut found = [(0, 0); MOST_ROWS + 1];
+    for token in text.split_whitespace() {
+        let token = token
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase();
+        let Some(digit) = token.chars().last().and_then(|c| c.to_digit(10)) else {
+            continue;
+        };
+        let (letters, digit) = (&token[..token.len() - 1], digit as usize);
+        if letters.is_empty()
+            || !letters.bytes().all(|b| b.is_ascii_lowercase())
+            || !(2..=MOST_ROWS).contains(&digit)
+        {
+            continue;
+        }
+        let rows = completer.complete(table, &[], letters, letters, MOST_ROWS, STYLE);
+        found[digit].0 += 1;
+        found[digit].1 += usize::from(rows.len() >= digit);
+    }
+    found
+}
+
+fn report(name: &str, half: &str, t: &Totals, base: &Totals) {
+    let per_thousand = |n: usize| 1000.0 * n as f64 / t.words as f64;
+    println!(
+        "{name}, {half}: words {}  keys {} ({:.2}% saved)  picks {} ({} left wrong)  wrong {}  \
+         deleted {} retyped {} ({:.1} keys per 1,000 words)  restored {} ({:.3}%)  learned {}",
+        t.words,
+        t.keys,
+        100.0 * (base.keys as f64 - t.keys as f64) / base.keys as f64,
+        t.picks,
+        t.left,
+        t.wrong,
+        t.deleted,
+        t.retyped,
+        per_thousand(t.deleted + t.retyped),
+        t.restored,
+        per_thousand(t.restored) / 10.0,
+        t.learned,
+    );
+}
+
+/// Takes `name VALUE` out of the arguments.
+fn option(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
+    let Some(at) = args.iter().position(|a| a == name) else {
+        return Ok(None);
+    };
+    if at + 1 >= args.len() {
+        return Err(format!("{name} takes a value"));
+    }
+    Ok(args.drain(at..at + 2).nth(1))
+}
+
+fn share(
+    args: &mut Vec<String>,
+    name: &str,
+    default: f64,
+) -> Result<f64, Box<dyn std::error::Error>> {
+    let value = option(args, name)?.map_or(Ok(default), |v| v.parse())?;
+    if (0.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        Err(format!("{name} takes a share from 0 to 1").into())
+    }
+}
+
+fn off(args: &mut Vec<String>, name: &str, word: &str) -> Result<bool, String> {
+    match option(args, name)? {
+        None => Ok(false),
+        Some(v) if v == word => Ok(true),
+        Some(_) => Err(format!("{name} takes {word}")),
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let options = Options {
+        rows: option(&mut args, "--rows")?.map_or(Ok(3), |v| v.parse())?,
+        takes: share(&mut args, "--takes", 1.0)?,
+        left: share(&mut args, "--left", 0.0)?,
+        unfixed: share(&mut args, "--unfixed", 0.25)?,
+        learns: !off(&mut args, "--learn", "none")?,
+        guesses: !off(&mut args, "--guess", "off")?,
+    };
+    let junk = option(&mut args, "--junk")?.map_or(Ok(HashSet::new()), |f| read_words(&f))?;
+    let raw = option(&mut args, "--raw")?;
+    let [table, runs, truth, codes, lists @ ..] = &args[..] else {
+        return Err("usage: effort_eval TABLE RUNS TRUTH CODES [LIST...] [OPTIONS]".into());
+    };
+    let table = Table::open(table)?;
+    let (runs, truth, codes) = (read_runs(runs)?, read_runs(truth)?, read_codes(codes)?);
+    if runs.len() != truth.len() || runs.iter().zip(&truth).any(|(r, t)| r.len() != t.len()) {
+        return Err("RUNS and TRUTH must hold the same runs, word for word".into());
+    }
+    let mut listed = HashSet::new();
+    for path in lists {
+        listed.extend(read_words(path)?);
+    }
+    let has = |words: &HashSet<String>, a: &str, b: &str| words.contains(a) || words.contains(b);
+    let completer = if lists.is_empty() {
+        Completer::new(&table)
+    } else {
+        let shows = |new: &str, old: &str| has(&listed, new, old) && !has(&junk, new, old);
+        // The typists make no slips, so a learned word is never one.
+        Completer::with_rule(&table, shows, |_, _| true)
+    };
+    if let Some(raw) = raw {
+        let text = std::fs::read_to_string(raw)?;
+        let found = digit_tokens(&completer, &table, &text);
+        for (digit, (tokens, taken)) in found.iter().enumerate().skip(2) {
+            println!("letters then {digit}: {tokens} tokens, {taken} taken by the box");
+        }
+    }
+    run_all(&table, &completer, &codes, &options, &runs, &truth);
+    Ok(())
+}
+
+/// Runs every typist with and without the box, at once, and prints each.
+fn run_all(
+    table: &Table,
+    completer: &Completer,
+    codes: &Codes,
+    options: &Options,
+    runs: &[Vec<String>],
+    truth: &[Vec<String>],
+) {
+    let arms = [
+        ("no box", 0, false),
+        ("picks a gap", options.rows, false),
+        ("picks learned", options.rows, true),
+    ];
+    for telex in [false, true] {
+        let pass = |rows, learns_picks| {
+            let mut pass = Pass {
+                table,
+                completer,
+                codes,
+                options: Options {
+                    rows,
+                    ..options.clone()
+                },
+                telex,
+                learns_picks,
+                takes: Share::new(options.takes),
+                left: Share::new(options.left),
+                unfixed: Share::new(options.unfixed),
+                left_alone: HashMap::new(),
+                put_back: HashMap::new(),
+            };
+            let mut personal = Personal::new(pass.table);
+            let mut halves = [Totals::default(); 2];
+            for (i, (plain, truth)) in runs.iter().zip(truth).enumerate() {
+                let half = usize::from(2 * i >= runs.len());
+                pass.go(&mut personal, plain, truth, &mut halves[half]);
+            }
+            halves
+        };
+        let done: Vec<[Totals; 2]> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (arms.iter())
+                .map(|&(_, rows, learns)| scope.spawn(move || pass(rows, learns)))
+                .collect();
+            threads.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        let whole = |halves: &[Totals; 2]| {
+            let mut t = halves[0];
+            t.add(&halves[1]);
+            t
+        };
+        println!("{}", if telex { "Telex" } else { "no marks" });
+        for ((name, ..), halves) in arms.iter().zip(&done) {
+            report(name, "whole", &whole(halves), &whole(&done[0]));
+            report(name, "second half", &halves[1], &done[0][1]);
+        }
+    }
+}

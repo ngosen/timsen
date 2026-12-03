@@ -6471,3 +6471,53 @@ interval; counting foreign and site names as losses too it is 96 and 41 of 300. 
 frozen lists, one reader and these two typists. It says how often a hidden row is a right word, not how
 often it is the word being typed. Two rows alike but for y and i are 0.05% to 0.10% of boxes; a checked
 pair list can remove those that are one word, which `hy` and `hi` are not.
+
+## 2026-12-03 · Keys spent putting text right, and learning the words picked from the box
+
+Two questions. Keys saved says nothing of the keys a typist spends deleting and retyping, so a change
+could save keys and cost more corrections: how many are there per 1,000 words, and does the box lower
+them? And Ngó Sen never learns a word picked from the box, nor any pair across it, so the more the box
+is used the less it learns: does learning picked words pay?
+
+Setup: `examples/effort_eval`, described at its top. The table is the small one (`small-v3-nosubs`,
+sha256 `08210b6b9b1cc2df`), the codes and the lists are Ngó Sen's on `next` at caff6930
+(`chat-shorthand.tsv`, `vietnamese.cm.dict`, `suggest-keep.txt`, junk `suggest-junk.txt`), without its
+pairs of spellings. The chat set is rebuilt in RAM as in the entries above and read in the order it was
+written, each run scored before it is learned. Two typists, one without marks and one of Telex; three
+arms each: no box, picks a gap (Ngó Sen now), picks learned. Cost of correction: for each typed word
+shown wrong at the end of its run, the letters deleted from the first that differs and the Telex keys
+of what replaces them. Moving the cursor there, Cứu dấu and Backspace taking a guess back are not
+modelled, nor are slips of the finger and Ngó Sen's fixes of them.
+
+Checks, before a scored run:
+
+1. the set has 24,020 runs and 123,082 words and its sha256 starts `95af470585b6ae54` and
+   `c47c55f5b9a3818b`;
+2. with `--learn none` and an empty code file, the arm with no box and no marks restores 102,402 words
+   right and shows 33,004 words wrong (123,082 less the 73.185% the entry "Learning the words restoring
+   marked and the typist left alone" shows right, give or take one for its rounding);
+3. with `--guess off` the letters deleted and keys typed for the typist without marks equal a count
+   by a separate script from RUNS and TRUTH (with an empty code file and no box), and the Telex typist
+   has none;
+4. with `--learn none`, no LIST, the first word read as restoring marks it (a change made for this
+   check only), the typist without marks has the keys of `completion_eval ... --sure both`, Tab or
+   digit;
+5. with `--rows 0` the three arms give the same numbers;
+6. `rule_eval` prints the same counts on `forum-3` after its Telex typist moved to a shared file.
+
+Gate for learning picks, fixed before the run: with `--takes 0.5 --left 0.05`, for both typists over the
+whole text, picks learned against picks a gap: at least 0.5 points more keys saved against no box;
+restoring right no more than 0.1 points lower; no more keys of correction per 1,000 words.
+
+Predictions, chat, `--takes 0.5 --left 0.05`, whole text:
+
+- correction with no box, no marks: 700 to 1,100 keys per 1,000 words; Telex 20 to 150;
+- the box as it is (a gap) lowers that by 15% to 35% for the typist without marks;
+- picks learned against a gap: +0.3 to +1.0 points of keys saved without marks, +0.2 to +0.8 with Telex;
+  restoring +0.2 to +1.0 points; correction lower by 5 to 40 keys per 1,000 words without marks;
+- with `--takes 1` the gain of learning is larger: +0.8 to +2.5 points of keys saved without marks;
+- so the gate could go either way at half the chances taken.
+
+Rows, `--takes 1 --left 0`, picks a gap, against 3 rows: 5 rows save 3 to 5 points more keys without marks
+and 2 to 4.5 with Telex; 6 rows 4 to 6.5 and 3 to 6. With `--raw`, the tokens of letters then 4, 5 or 6
+are 30 to 200 in all, and the box takes over half of them.
