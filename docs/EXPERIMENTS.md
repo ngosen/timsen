@@ -7275,3 +7275,57 @@ Correction to the setup, found in review: "the last word of a run is shown once 
 when a mark ends a typed word. The tool still shows a final pick twice, as the pick types a space first,
 and Ngó Sen shows a typed word twice when Enter commits it, where the tool shows it once. Neither was
 measured on its own; both touch the last word of a run only.
+
+## 2026-12-03 · Ranking words used lately first in the box
+
+Question: Rime weighs each learned entry by a count that decays with every later learning (`formula_d`
+in `src/rime/algo/dynamics.h` at rime/librime 492eec0f: `d + da·e^((ta−t)/200)`), and Mozc's history
+predictor ranks by the time of last use alone. Ngó Sen's box ranks by counts only. Does lifting the words
+used lately save keys?
+
+Setup: `effort_eval --recency H,BETA` adds an arm, picks a gap, where each word the box offers that was
+learned or picked before gets `ln(1 + BETA·e^(−d/H))` added to its score, `d` counting the words learned
+or picked since. `Completer::complete_boosted` (hidden from the docs: only this tool calls it) adds the
+lift and widens the words scored by their own count alone fourfold, so a word used lately but seldom can
+enter. The box Ngó Sen ships (`--rows 5 --after-one 3`), `--takes 0.5 --left 0.05`, the table
+`small-v3-nosubs` and Ngó Sen's lists at caff6930.
+
+Steps, fixed now: on the chat set (the last 20,000 messages, scored many times), seeds 1 and 2, the four
+arms H in {500, 2000} and BETA in {1, 4}; the one that saves the most keys, both typists averaged, is
+then read once on the 20,000 messages before those (the text of the entry "Learning picked words for
+restoring, on chat not scored before"), seeds 1 to 5.
+
+Gate, on that text: at least 0.5 points more keys saved than picks a gap for both typists; correction not
+higher; restoring no more than 0.1 points lower.
+
+Checks before the four arms: with BETA 0 the arm equals picks a gap to the key (the wider cut changes
+nothing by itself); with BETA 4 it differs.
+
+Predictions: the best arm saves 0.2 to 0.8 points more on the chat set; on the unscored text 0.1 to 0.6,
+so the gate more likely fails than passes. Learning in order already came close to five folds in "Should
+the suggestion box use the learned words?", so counts catch most of what recency would.
+
+Checks: BETA 0 equals picks a gap to the key, for both typists; BETA 4 differs. Both held.
+
+The four arms on the chat set, seeds 1 and 2, keys saved against picks a gap (no marks; Telex): H 500,
+BETA 1 +0.43; +0.41. H 500, BETA 4 +0.83; +0.80. H 2000, BETA 1 +0.39; +0.36. H 2000, BETA 4 +0.72; +0.67.
+Restoring 0.01 to 0.07 points lower in all. H 500, BETA 4 is read on the unscored text.
+
+Result, the unscored text, means of seeds 1 to 5; in brackets, against picks a gap:
+
+| Typist | Arm | Saved | Correction | Restoring right |
+| --- | --- | --- | --- | --- |
+| no marks | picks a gap | 10.81% | 962.7 | 83.066% |
+| no marks | recent first | 11.71% (+0.89) | 934.5 (-28.2) | 83.057% (-0.01) |
+| Telex | picks a gap | 16.79% | 136.0 | 84.357% |
+| Telex | recent first | 17.67% (+0.88) | 134.7 (-1.4) | 84.297% (-0.06) |
+
+Against the gate: passes for both typists. Against the predictions: on the chat set +0.83 without marks missed high
+(0.2 to 0.8) and +0.80 with Telex held; +0.89 and +0.88 on the unscored text missed high (0.1 to 0.6), so counts
+alone miss more than "learning in order came close to five folds" suggested.
+
+Limits: one typist's messages; the lift counts words learned or picked, so a typist who picks more ages
+words faster. Only the largest lift and the shortest H were tried; a stronger one might do more. Picks here
+are a gap, as Ngó Sen now has them; with picks learned the two changes were not run together. A word's
+last use is noted when its run is learned, as Ngó Sen learns, so a word picked twice in one run gets no
+lift the second time; noting each pick at once was not measured.

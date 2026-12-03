@@ -121,7 +121,7 @@ impl Completer {
         n: usize,
         style: ToneStyle,
     ) -> Vec<String> {
-        self.offer(Source::Table(table), context, typed, keys, n, style)
+        self.offer(Source::Table(table), context, typed, keys, n, style, None)
     }
 
     /// [`Completer::complete`] with the learned counts on top of the table's: words learned after
@@ -138,7 +138,33 @@ impl Completer {
         n: usize,
         style: ToneStyle,
     ) -> Vec<String> {
-        self.offer(Source::Learned(personal), context, typed, keys, n, style)
+        self.offer(
+            Source::Learned(personal),
+            context,
+            typed,
+            keys,
+            n,
+            style,
+            None,
+        )
+    }
+
+    /// [`Completer::complete_learned`] with `boost` added to each word's score, for measuring a box
+    /// that ranks words by what the caller knows of them, such as when they were last used.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn complete_boosted(
+        &self,
+        personal: &Personal,
+        context: &[&str],
+        typed: &str,
+        keys: &str,
+        n: usize,
+        style: ToneStyle,
+        boost: &dyn Fn(&str) -> f64,
+    ) -> Vec<String> {
+        let source = Source::Learned(personal);
+        self.offer(source, context, typed, keys, n, style, Some(boost))
     }
 
     /// The word the table saw most often after the last word of `context` and then `word`, with
@@ -165,6 +191,7 @@ impl Completer {
         Some((table.word(x).to_string(), (count / seen).min(1.0)))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn offer(
         &self,
         source: Source,
@@ -173,6 +200,7 @@ impl Completer {
         keys: &str,
         n: usize,
         style: ToneStyle,
+        boost: Option<&dyn Fn(&str) -> f64>,
     ) -> Vec<String> {
         let table = source.table();
         if n == 0 || typed.is_empty() || self.plain.len() != table.len() {
@@ -222,6 +250,12 @@ impl Completer {
         } else {
             n.saturating_mul(2)
         };
+        // A boost can lift a word that its count alone leaves out.
+        let most = if boost.is_some() {
+            most.saturating_mul(4)
+        } else {
+            most
+        };
         let mut others: Vec<(f64, u32)> = Vec::new();
         let second = if keys == first { "" } else { keys.as_str() };
         for prefix in [first.as_str(), second] {
@@ -255,7 +289,14 @@ impl Completer {
         let mut scored: Vec<(f64, f64, u32)> = followers
             .into_iter()
             .chain(others.into_iter().map(|(_, id)| id))
-            .map(|id| (source.logp(u, v, id), source.uni(id).max(MIN_COUNT), id))
+            .map(|id| {
+                let lift = boost.map_or(0.0, |b| b(source.word(id)));
+                (
+                    source.logp(u, v, id) + lift,
+                    source.uni(id).max(MIN_COUNT),
+                    id,
+                )
+            })
             .collect();
         scored.sort_by(|a, b| {
             (b.0.total_cmp(&a.0))

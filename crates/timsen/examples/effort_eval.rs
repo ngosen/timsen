@@ -5,7 +5,7 @@
 //!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
 //!        [--learn none] [--guess off] [--seed N] [--seen K] [--follows SHARE]
 //!        [--sure P] [--oracle] [--pairs-of-text] [--after-one N] [--raw FILE]
-//!        [--slips SHARE] [--habits] [--forget TIMES,SHARE]
+//!        [--slips SHARE] [--habits] [--forget TIMES,SHARE] [--recency H,BETA]
 //! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
 //! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
 //! not in `--junk`.
@@ -41,6 +41,9 @@
 //! same way in half of the times it is typed. `--forget TIMES,SHARE` adds an arm that forgets a learned
 //! word the table lacks once a box showed it TIMES times while another word was typed, if it was
 //! wanted in less than SHARE of the times it was shown or wanted.
+//!
+//! With `--recency H,BETA` an arm adds `ln(1 + BETA·e^(−d/H))` to the score of each word the box
+//! offers that was learned or picked before, `d` words learned or picked ago.
 //!
 //! With `--after-one N` only the first N rows can be taken while the word shown has one letter, as if
 //! the digits of the others typed themselves there. Looks count every row.
@@ -131,6 +134,8 @@ struct Options {
     /// A learned word the table lacks is forgotten once shown this many times without being wanted,
     /// if it was wanted in less than this share of the times it was shown or wanted.
     forget: Option<(usize, f64)>,
+    /// The words learned or picked lately rank higher, by `H` and `BETA` of `--recency`.
+    recency: Option<(f64, f64)>,
 }
 
 /// How a word of a run got there.
@@ -320,6 +325,9 @@ struct Pass<'a> {
     /// Learned words the table lacks, not slips, that a box showed, and those forgotten.
     real_shown: HashSet<String>,
     real_forgotten: HashSet<String>,
+    /// Words learned or picked so far, and when each last was.
+    clock: usize,
+    last_used: HashMap<String, usize>,
 }
 
 fn without_marks(word: &str) -> String {
@@ -451,8 +459,20 @@ impl Pass<'_> {
         let mut declined = false;
         for (typed, (shown, pressed)) in keys.iter().enumerate().take(last.saturating_sub(1)) {
             let rows = self.options.rows;
-            let mut offered =
-                (self.completer).complete_learned(personal, context, shown, pressed, rows, STYLE);
+            let mut offered = match self.options.recency {
+                None => (self.completer)
+                    .complete_learned(personal, context, shown, pressed, rows, STYLE),
+                Some((h, beta)) => {
+                    let boost = |w: &str| {
+                        self.last_used.get(w).map_or(0.0, |&at| {
+                            let d = (self.clock - at) as f64;
+                            (beta * (-d / h).exp()).ln_1p()
+                        })
+                    };
+                    (self.completer)
+                        .complete_boosted(personal, context, shown, pressed, rows, STYLE, &boost)
+                }
+            };
             let next = truth.get(at + 1).map(String::as_str);
             let phrase = self.phrase(context, shown, &offered, (want, next));
             if phrase.is_some() && offered.len() == rows && !self.options.oracle {
@@ -675,7 +695,7 @@ impl Pass<'_> {
             t.words += 1;
             match entry {
                 Entry::Code => {}
-                Entry::Picked(word) => match self.picks {
+                Entry::Picked(word) => match self.used(&word) {
                     Picks::Gap => {}
                     Picks::WithTyped => known[at] = Some(word),
                     Picks::WithGuesses => guesses[at] = Some(word),
@@ -711,8 +731,19 @@ impl Pass<'_> {
         self.run += 1;
     }
 
+    /// Notes a word learned or picked, and gives how picks are learned.
+    fn used(&mut self, word: &str) -> Picks {
+        self.clock += 1;
+        self.last_used.insert(word.to_string(), self.clock);
+        self.picks
+    }
+
     /// Learns a run, fades as Ngó Sen does and gives how many words it learned.
     fn teach(&mut self, personal: &mut Personal, run: &[Option<String>]) -> usize {
+        for word in run.iter().flatten() {
+            self.clock += 1;
+            self.last_used.insert(word.clone(), self.clock);
+        }
         let words: Vec<Option<&str>> = run.iter().map(Option::as_deref).collect();
         personal.learn(&words);
         if let Some(faded) = personal.faded(NEW_WORDS_CAP) {
@@ -919,12 +950,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         slips: share(&mut args, "--slips", 0.0)?,
         habits: flag(&mut args, "--habits"),
         forget: None,
+        recency: None,
     };
     let forget = match option(&mut args, "--forget")? {
         None => None,
         Some(v) => {
             let (times, share) = v.split_once(',').ok_or("--forget takes TIMES,SHARE")?;
             Some((times.parse()?, share.parse()?))
+        }
+    };
+    let recency = match option(&mut args, "--recency")? {
+        None => None,
+        Some(v) => {
+            let (h, beta) = v.split_once(',').ok_or("--recency takes H,BETA")?;
+            let (h, beta): (f64, f64) = (h.parse()?, beta.parse()?);
+            if !(h > 0.0 && h.is_finite() && beta >= 0.0 && beta.is_finite()) {
+                return Err("--recency takes H above 0 and BETA not below 0".into());
+            }
+            Some((h, beta))
         }
     };
     let seen = option(&mut args, "--seen")?
@@ -934,10 +977,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = Options {
         phrases: seen.map(|seen| (seen, follows)),
         forget,
+        recency,
         ..options
     };
     if options.phrases.is_some() && options.forget.is_some() {
         return Err("--forget does not go with phrases".into());
+    }
+    if options.phrases.is_some() && options.recency.is_some() {
+        return Err("--recency does not go with phrases".into());
     }
     if options.phrases.is_some() && options.after_one != usize::MAX {
         return Err("--after-one does not hold for phrases".into());
@@ -1075,11 +1122,18 @@ fn run_all(
     slip_words: &HashSet<String>,
 ) {
     let mut arms = vec![
-        ("no box", 0, Picks::Gap, None, false),
-        ("picks a gap", options.rows, Picks::Gap, None, false),
+        ("no box", 0, Picks::Gap, None, false, None),
+        ("picks a gap", options.rows, Picks::Gap, None, false, None),
     ];
     if options.phrases.is_some() {
-        arms.push(("phrases", options.rows, Picks::Gap, options.phrases, false));
+        arms.push((
+            "phrases",
+            options.rows,
+            Picks::Gap,
+            options.phrases,
+            false,
+            None,
+        ));
     } else if options.forget.is_some() {
         arms.push((
             "picks a gap, shown words forgotten",
@@ -1087,7 +1141,11 @@ fn run_all(
             Picks::Gap,
             None,
             true,
+            None,
         ));
+    } else if options.recency.is_some() {
+        let name = "picks a gap, recent first";
+        arms.push((name, options.rows, Picks::Gap, None, false, options.recency));
     } else {
         arms.extend([
             (
@@ -1096,6 +1154,7 @@ fn run_all(
                 Picks::WithTyped,
                 None,
                 false,
+                None,
             ),
             (
                 "picks learned with the guesses",
@@ -1103,11 +1162,12 @@ fn run_all(
                 Picks::WithGuesses,
                 None,
                 false,
+                None,
             ),
         ]);
     }
     for telex in [false, true] {
-        let pass = |rows, picks, phrases, forgets| {
+        let pass = |rows, picks, phrases, forgets, recency| {
             let mut pass = Pass {
                 table,
                 completer,
@@ -1115,6 +1175,7 @@ fn run_all(
                 options: Options {
                     rows,
                     phrases,
+                    recency,
                     ..options.clone()
                 },
                 telex,
@@ -1130,6 +1191,8 @@ fn run_all(
                 forgotten: HashSet::new(),
                 real_shown: HashSet::new(),
                 real_forgotten: HashSet::new(),
+                clock: 0,
+                last_used: HashMap::new(),
             };
             let mut personal = Personal::new(pass.table);
             let mut halves = [Totals::default(); 2];
@@ -1142,8 +1205,8 @@ fn run_all(
         };
         let done: Vec<([Totals; 2], (usize, usize))> = std::thread::scope(|scope| {
             let threads: Vec<_> = (arms.iter())
-                .map(|&(_, rows, picks, phrases, forgets)| {
-                    scope.spawn(move || pass(rows, picks, phrases, forgets))
+                .map(|&(_, rows, picks, phrases, forgets, recency)| {
+                    scope.spawn(move || pass(rows, picks, phrases, forgets, recency))
                 })
                 .collect();
             threads.into_iter().map(|t| t.join().unwrap()).collect()
