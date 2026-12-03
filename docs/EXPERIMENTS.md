@@ -6981,3 +6981,52 @@ Predictions:
 - second half, the values chosen: both right 40 to 60%, +0.2 to +0.8 points; the gate fails on keys saved for the
   typist without marks;
 - pairs of the text, second half: both right 40 to 60%, +0.8 to +2.5 points.
+
+Checks: with `--sure 1.1` the numbers equal picks a gap, and on the made runs 832 phrases of 832 are right.
+
+The second design on the first half, seed 1, against picks a gap (shown, both words right, points of keys saved;
+no marks, then Telex):
+
+| K, P, pairs learned | Shown | Both right | Keys saved |
+| --- | --- | --- | --- |
+| 2, 0.2 | 2,062; 2,303 | 4.51%; 6.04% | -0.007; +0.022 |
+| 2, 0.3 | 757; 819 | 4.23%; 8.06% | -0.006; +0.012 |
+| 2, 0.4 | 394; 275 | 5.58%; 9.09% | -0.008; +0.003 |
+| 2, 0.5 | 240; 118 | 7.08%; 12.71% | -0.008; +0.002 |
+| 2, 0.6 | 150; 76 | 8.67%; 15.79% | -0.008; +0.002 |
+| 3, 0.2 | 1,021; 1,366 | 6.27%; 7.47% | -0.004; +0.018 |
+| 3, 0.3 | 327; 432 | 6.42%; 10.19% | -0.006; +0.005 |
+| 3, 0.4 | 168; 100 | 8.93%; 15.00% | -0.006; +0.002 |
+| 3, 0.5 | 99; 31 | 13.13%; 29.03% | -0.006; +0.001 |
+| 3, 0.6 | 79; 23 | 11.39%; 34.78% | -0.008; +0.001 |
+| 5, 0.2 | 669; 729 | 5.83%; 9.19% | +0.002; +0.016 |
+| 5, 0.3 | 223; 261 | 6.28%; 9.96% | -0.004; +0.005 |
+| 5, 0.4 | 135; 70 | 7.41%; 10.00% | -0.004; +0.002 |
+| 5, 0.5 | 77; 18 | 10.39%; 22.22% | -0.004; +0.001 |
+| 5, 0.6 | 62; 10 | 6.45%; 30.00% | -0.008; +0.001 |
+
+| K, P, pairs of all the text | Shown | Both right | Keys saved |
+| --- | --- | --- | --- |
+| 2, 0.2 | 2,716; 2,942 | 18.45%; 17.17% | +0.156; +0.159 |
+| 2, 0.3 | 1,136; 1,250 | 30.72%; 28.16% | +0.128; +0.115 |
+| 2, 0.4 | 621; 625 | 43.80%; 43.36% | +0.103; +0.090 |
+| 2, 0.5 | 361; 340 | 52.08%; 53.24% | +0.078; +0.076 |
+| 2, 0.6 | 184; 151 | 53.26%; 54.97% | +0.040; +0.035 |
+| 3, 0.2 | 2,193; 2,310 | 20.29%; 18.87% | +0.134; +0.133 |
+| 3, 0.3 | 910; 1,005 | 34.51%; 31.14% | +0.110; +0.095 |
+| 3, 0.4 | 501; 501 | 49.70%; 48.70% | +0.092; +0.079 |
+| 3, 0.5 | 285; 268 | 59.30%; 60.45% | +0.066; +0.065 |
+| 3, 0.6 | 139; 113 | 64.03%; 65.49% | +0.034; +0.028 |
+| 5, 0.2 | 1,709; 1,715 | 22.41%; 21.69% | +0.106; +0.108 |
+| 5, 0.3 | 689; 748 | 40.20%; 36.63% | +0.093; +0.076 |
+| 5, 0.4 | 404; 395 | 55.20%; 55.44% | +0.080; +0.067 |
+| 5, 0.5 | 233; 213 | 65.24%; 68.54% | +0.057; +0.057 |
+| 5, 0.6 | 110; 86 | 71.82%; 75.58% | +0.030; +0.024 |
+
+Pairs learned: no values have both words right for 50% of the phrases shown to both typists. Of those that show 200 or
+more to each, the worse typist's rate is highest at K 3 and P 0.3. Pairs of all the text: of the values with 50% for both,
+the highest sum of keys saved is at K 2 and P 0.5. These and K 8, S 0.7 of the first design are scored on the second
+half, once, seeds 1 to 5.
+
+Predictions of the first half: both right at P 0.5 missed by far with the pairs learned (35 to 65% against 7 to 29%), and
+at P 0.2 (15 to 40% against 5 to 9%). Phrases shown at P 0.5 are 18 to 240, against 100 to 1,500, missed but for K 2.
