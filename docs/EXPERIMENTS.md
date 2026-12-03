@@ -7166,3 +7166,32 @@ gate passes with them, and the other counts stay the same but for `a52` ones wit
 Run: no marked token has a digit after it, 4 to 6 or other, and every other count is the same, so the gate passes as
 before. The count does see them: on a made file with `đ5 học5 học4 t5 ab52` it finds three marked tokens, two with 5
 and one with 4. `test/chat` has 93,464 words with marks, and a pattern search over it finds none right before a digit.
+
+## 2026-12-03 · Ranking words used lately first in the box
+
+Question: Rime weighs each learned entry by a count that decays with every later learning (`formula_d`
+in `src/rime/algo/dynamics.h` at rime/librime 492eec0f: `d + da·e^((ta−t)/200)`), and Mozc's history
+predictor ranks by the time of last use alone. Ngó Sen's box ranks by counts only. Does lifting the words
+used lately save keys?
+
+Setup: `effort_eval --recency H,BETA` adds an arm, picks a gap, where each word the box offers that was
+learned or picked before gets `ln(1 + BETA·e^(−d/H))` added to its score, `d` counting the words learned
+or picked since. `Completer::complete_boosted` (hidden from the docs: only this tool calls it) adds the
+lift and widens the words scored by their own count alone fourfold, so a word used lately but seldom can
+enter. The box Ngó Sen ships (`--rows 5 --after-one 3`), `--takes 0.5 --left 0.05`, the table
+`small-v3-nosubs` and Ngó Sen's lists at caff6930.
+
+Steps, fixed now: on the chat set (the last 20,000 messages, scored many times), seeds 1 and 2, the four
+arms H in {500, 2000} and BETA in {1, 4}; the one that saves the most keys, both typists averaged, is
+then read once on the 20,000 messages before those (the text of the entry "Learning picked words for
+restoring, on chat not scored before"), seeds 1 to 5.
+
+Gate, on that text: at least 0.5 points more keys saved than picks a gap for both typists; correction not
+higher; restoring no more than 0.1 points lower.
+
+Checks before the four arms: with BETA 0 the arm equals picks a gap to the key (the wider cut changes
+nothing by itself); with BETA 4 it differs.
+
+Predictions: the best arm saves 0.2 to 0.8 points more on the chat set; on the unscored text 0.1 to 0.6,
+so the gate more likely fails than passes. Learning in order already came close to five folds in "Should
+the suggestion box use the learned words?", so counts catch most of what recency would.

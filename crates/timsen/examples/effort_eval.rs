@@ -5,6 +5,7 @@
 //!        [--junk FILE] [--rows N] [--takes SHARE] [--left SHARE] [--unfixed SHARE]
 //!        [--learn none] [--guess off] [--seed N] [--seen K] [--follows SHARE]
 //!        [--sure P] [--oracle] [--pairs-of-text] [--after-one N] [--raw FILE]
+//!        [--recency H,BETA]
 //! RUNS and TRUTH come from `research.crosscheck`, oldest first; CODES is Ngó Sen's
 //! `chat-shorthand.tsv`. With a LIST the box offers a word of the table only if it is in a list and
 //! not in `--junk`.
@@ -35,6 +36,9 @@
 //!
 //! Slips of the finger are not drawn: with a slip in a share of the keys, each costs a Backspace and
 //! a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
+//!
+//! With `--recency H,BETA` an arm adds `ln(1 + BETA·e^(−d/H))` to the score of each word the box
+//! offers that was learned or picked before, `d` words learned or picked ago.
 //!
 //! With `--after-one N` only the first N rows can be taken while the word shown has one letter, as if
 //! the digits of the others typed themselves there. Looks count every row.
@@ -116,6 +120,8 @@ struct Options {
     pairs_of_text: bool,
     /// The rows that can be taken while the word shown has one letter.
     after_one: usize,
+    /// The words learned or picked lately rank higher, by `H` and `BETA` of `--recency`.
+    recency: Option<(f64, f64)>,
 }
 
 /// How a word of a run got there.
@@ -283,6 +289,9 @@ struct Pass<'a> {
     /// The run being typed, and what was left of the one before, to be learned when this ends.
     run: usize,
     held: Vec<Option<String>>,
+    /// Words learned or picked so far, and when each last was.
+    clock: usize,
+    last_used: HashMap<String, usize>,
 }
 
 fn without_marks(word: &str) -> String {
@@ -414,8 +423,20 @@ impl Pass<'_> {
         let mut declined = false;
         for (typed, (shown, pressed)) in keys.iter().enumerate().take(last.saturating_sub(1)) {
             let rows = self.options.rows;
-            let mut offered =
-                (self.completer).complete_learned(personal, context, shown, pressed, rows, STYLE);
+            let mut offered = match self.options.recency {
+                None => (self.completer)
+                    .complete_learned(personal, context, shown, pressed, rows, STYLE),
+                Some((h, beta)) => {
+                    let boost = |w: &str| {
+                        self.last_used.get(w).map_or(0.0, |&at| {
+                            let d = (self.clock - at) as f64;
+                            (beta * (-d / h).exp()).ln_1p()
+                        })
+                    };
+                    (self.completer)
+                        .complete_boosted(personal, context, shown, pressed, rows, STYLE, &boost)
+                }
+            };
             let next = truth.get(at + 1).map(String::as_str);
             let phrase = self.phrase(context, shown, &offered, (want, next));
             if phrase.is_some() && offered.len() == rows && !self.options.oracle {
@@ -573,7 +594,7 @@ impl Pass<'_> {
             t.words += 1;
             match entry {
                 Entry::Code => {}
-                Entry::Picked(word) => match self.picks {
+                Entry::Picked(word) => match self.used(&word) {
                     Picks::Gap => {}
                     Picks::WithTyped => known[at] = Some(word),
                     Picks::WithGuesses => guesses[at] = Some(word),
@@ -608,8 +629,19 @@ impl Pass<'_> {
         self.run += 1;
     }
 
+    /// Notes a word learned or picked, and gives how picks are learned.
+    fn used(&mut self, word: &str) -> Picks {
+        self.clock += 1;
+        self.last_used.insert(word.to_string(), self.clock);
+        self.picks
+    }
+
     /// Learns a run, fades as Ngó Sen does and gives how many words it learned.
     fn teach(&mut self, personal: &mut Personal, run: &[Option<String>]) -> usize {
+        for word in run.iter().flatten() {
+            self.clock += 1;
+            self.last_used.insert(word.clone(), self.clock);
+        }
         let words: Vec<Option<&str>> = run.iter().map(Option::as_deref).collect();
         personal.learn(&words);
         if let Some(faded) = personal.faded(NEW_WORDS_CAP) {
@@ -802,6 +834,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .transpose()?,
         pairs_of_text: flag(&mut args, "--pairs-of-text"),
         after_one: option(&mut args, "--after-one")?.map_or(Ok(usize::MAX), |v| v.parse())?,
+        recency: None,
+    };
+    let recency = match option(&mut args, "--recency")? {
+        None => None,
+        Some(v) => {
+            let (h, beta) = v.split_once(',').ok_or("--recency takes H,BETA")?;
+            Some((h.parse()?, beta.parse()?))
+        }
     };
     let seen = option(&mut args, "--seen")?
         .map(|v| v.parse())
@@ -811,6 +851,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         phrases: seen.map(|seen| (seen, follows)),
         ..options
     };
+    if options.phrases.is_some() && recency.is_some() {
+        return Err("--recency does not go with phrases".into());
+    }
     if options.phrases.is_some() && options.after_one != usize::MAX {
         return Err("--after-one does not hold for phrases".into());
     }
@@ -856,7 +899,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    run_all(&table, &completer, &codes, &options, &runs, &truth);
+    run_all(
+        &table,
+        &completer,
+        &codes,
+        (&options, recency),
+        &runs,
+        &truth,
+    );
     Ok(())
 }
 
@@ -865,16 +915,19 @@ fn run_all(
     table: &Table,
     completer: &Completer,
     codes: &Codes,
-    options: &Options,
+    (options, recency): (&Options, Option<(f64, f64)>),
     runs: &[Vec<String>],
     truth: &[Vec<String>],
 ) {
     let mut arms = vec![
-        ("no box", 0, Picks::Gap, None),
-        ("picks a gap", options.rows, Picks::Gap, None),
+        ("no box", 0, Picks::Gap, None, None),
+        ("picks a gap", options.rows, Picks::Gap, None, None),
     ];
     if options.phrases.is_some() {
-        arms.push(("phrases", options.rows, Picks::Gap, options.phrases));
+        arms.push(("phrases", options.rows, Picks::Gap, options.phrases, None));
+    } else if recency.is_some() {
+        let name = "picks a gap, recent first";
+        arms.push((name, options.rows, Picks::Gap, None, recency));
     } else {
         arms.extend([
             (
@@ -882,17 +935,19 @@ fn run_all(
                 options.rows,
                 Picks::WithTyped,
                 None,
+                None,
             ),
             (
                 "picks learned with the guesses",
                 options.rows,
                 Picks::WithGuesses,
                 None,
+                None,
             ),
         ]);
     }
     for telex in [false, true] {
-        let pass = |rows, picks, phrases| {
+        let pass = |rows, picks, phrases, recency| {
             let mut pass = Pass {
                 table,
                 completer,
@@ -900,6 +955,7 @@ fn run_all(
                 options: Options {
                     rows,
                     phrases,
+                    recency,
                     ..options.clone()
                 },
                 telex,
@@ -909,6 +965,8 @@ fn run_all(
                 pairs: Pairs::default(),
                 run: 0,
                 held: Vec::new(),
+                clock: 0,
+                last_used: HashMap::new(),
             };
             let mut personal = Personal::new(pass.table);
             let mut halves = [Totals::default(); 2];
@@ -920,7 +978,9 @@ fn run_all(
         };
         let done: Vec<[Totals; 2]> = std::thread::scope(|scope| {
             let threads: Vec<_> = (arms.iter())
-                .map(|&(_, rows, picks, phrases)| scope.spawn(move || pass(rows, picks, phrases)))
+                .map(|&(_, rows, picks, phrases, recency)| {
+                    scope.spawn(move || pass(rows, picks, phrases, recency))
+                })
                 .collect();
             threads.into_iter().map(|t| t.join().unwrap()).collect()
         });
