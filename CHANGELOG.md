@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `research.prune --marked-words FILE` writes a table with only the marked words of a list. With Ngó
+  Sen's spelling list the small table holds 6,873 marked words in place of 30,812 and the same unmarked
+  ones; it restores within 0.12 points of the old one on edited, forum and story text and 0.32 worse on
+  comments with chat spellings (`docs/EXPERIMENTS.md`, "A table with only standard marked words").
 - `Personal::knows` tells whether a word is the table's or still has a learned count, so a caller
   keeping its own data by word can drop the words a fade forgot.
 - `stored_spelling` gives a word lowercased with the table's tone placement (`Hòa` → `hoà`), the

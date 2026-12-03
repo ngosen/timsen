@@ -2,7 +2,7 @@
 most frequent ones, at a fixed number of n-grams or file size.
 
 usage: python -m research.prune MODEL.npz OUT.timsen --entries N|--bytes N [--min-plain N] [--min-candidate N]
-                                [--random SEED] [--drop-typos N]
+                                [--random SEED] [--drop-typos N] [--marked-words FILE]
 
 An n-gram's weight is its count times how far its own log score is from the score restore would use
 without it (the next shorter n-gram, with the backoff penalty), after Stolcke (1998). A bigram that is
@@ -11,6 +11,7 @@ the context of a kept trigram is always kept, since the trigram's score divides 
 n-grams chosen at random, to show the weights matter. --min-candidate raises how often a spelling must
 be seen to be offered; a larger corpus brings more rare spellings than a table has word ids for.
 --drop-typos leaves out rare spellings that are typos of a common syllable (see table.drop_typos).
+--marked-words keeps only the marked words of FILE, one per line (see table.keep_marked).
 """
 
 import argparse
@@ -20,6 +21,7 @@ import numpy as np
 from . import model as model_mod
 from . import table
 from .model import BOS, EOS, SHIFT, UNK, Model
+from .text import normalize
 
 MASK = np.int64((1 << SHIFT) - 1)
 
@@ -110,10 +112,14 @@ def main():
     ap.add_argument("--min-candidate", type=int, default=model_mod.MIN_CANDIDATE)
     ap.add_argument("--random", type=int, default=None, metavar="SEED")
     ap.add_argument("--drop-typos", type=int, default=0, metavar="N", help="see table.drop_typos")
+    ap.add_argument("--marked-words", metavar="FILE", help="see table.keep_marked")
     a = ap.parse_args()
     model_mod.MIN_CANDIDATE = a.min_candidate
     m = Model(a.model)
     print(f"dropped {table.drop_typos(m, a.drop_typos):,} typo spellings", flush=True)
+    if a.marked_words:
+        with open(a.marked_words, encoding="utf-8") as f:
+            print(f"dropped {table.keep_marked(m, normalize(f.read()).split()):,} unlisted spellings", flush=True)
     select(m, a.entries, a.min_plain, a.random, a.bytes)
     print(f"kept {len(m.bk):,} bigrams and {len(m.tk):,} trigrams", flush=True)
     table.write(m, a.out, a.min_plain)
