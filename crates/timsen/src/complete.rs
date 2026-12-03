@@ -149,9 +149,10 @@ impl Completer {
         )
     }
 
-    /// [`Completer::complete_learned`] with `boost` added to each word's score, for measuring a box
-    /// that ranks words by what the caller knows of them, such as when they were last used.
-    #[doc(hidden)]
+    /// [`Completer::complete_learned`] with `boost` of each word added to its score, a log
+    /// probability, so the caller can rank words by what it knows of them, such as when each was
+    /// last used. A boost that is not finite counts as none. Words that score by their count alone
+    /// are looked for four times as far down, so a boost can lift one the count leaves out.
     #[allow(clippy::too_many_arguments)]
     pub fn complete_boosted(
         &self,
@@ -291,6 +292,7 @@ impl Completer {
             .chain(others.into_iter().map(|(_, id)| id))
             .map(|id| {
                 let lift = boost.map_or(0.0, |b| b(source.word(id)));
+                let lift = if lift.is_finite() { lift } else { 0.0 };
                 (
                     source.logp(u, v, id) + lift,
                     source.uni(id).max(MIN_COUNT),

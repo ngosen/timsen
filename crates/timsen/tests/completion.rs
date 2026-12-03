@@ -660,3 +660,35 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_boost_that_is_not_finite_counts_as_none() {
+    let t = table();
+    let c = Completer::new(&t);
+    let p = Personal::new(&t);
+    let plain = c.complete_learned(&p, &[], "c", "c", 3, ToneStyle::New);
+    let second = plain[1].clone();
+    for boost in [0.0, f64::NAN, f64::INFINITY] {
+        let lift = |w: &str| if w == second { boost } else { 0.0 };
+        assert_eq!(
+            c.complete_boosted(&p, &[], "c", "c", 3, ToneStyle::New, &lift),
+            plain,
+            "{boost}"
+        );
+    }
+}
+
+#[test]
+fn a_boost_lifts_a_word_its_count_leaves_out() {
+    let t = table();
+    let c = Completer::new(&t);
+    let p = Personal::new(&t);
+    let four = c.complete_learned(&p, &[], "c", "c", 4, ToneStyle::New);
+    assert_eq!(four.len(), 4, "{four:?}");
+    let last = four[3].clone();
+    let lift = |w: &str| if w == last { 50.0 } else { 0.0 };
+    assert_eq!(
+        c.complete_boosted(&p, &[], "c", "c", 1, ToneStyle::New, &lift),
+        std::slice::from_ref(&last)
+    );
+}
