@@ -7077,3 +7077,37 @@ What the review found, kept as it was in the runs above; none of it can turn the
 Two long functions of the example were split after the runs. Its output on `forum-3` is the same to the byte before and
 after, with the arms that learn picks, `--seen 3 --follows 0.5`, `--seen 2 --sure 0.2 --pairs-of-text` and `--seen 2
 --oracle`.
+
+## 2026-12-03 · Digits that pick rows 4 to 6 of the suggestion box
+
+The box of Ngó Sen is to show 5 words by default, 3 or 6 by choice. The digits 2 and 3 already pick a row after any
+letter. With more rows, 4, 5 and 6 would too, and `t5` or `q5` would turn into a word. The rule proposed: 4, 5 and 6
+pick only once the word shown has two letters or more; 2 and 3 stay as they are.
+
+Setup: `effort_eval --after-one N`, where only the first N rows can be taken while the word shown has one letter, on
+the chat set of the entries above, the arm "picks a gap" (how Ngó Sen learns). The typist has no mouse. `--raw` now
+also counts the tokens of one letter, and apart from them those with more digits after the first (`a52`), which the
+earlier count left out.
+
+Gate, means of seeds 1 to 5, `--takes 0.5 --left 0.05`, for both typists. If any fails, no code is written for the app
+before the maintainer has seen the numbers:
+
+- of the tokens of letters then one digit from 4 to 6 that a box of six takes, the rule gives back at least half;
+- 5 rows with `--after-one 3` save at least 1 point more keys than 3 rows;
+- and spend no more keys on correction.
+
+For information: the same with `--takes 1`; 6 rows; and `--after-one 1`, the rule for 2 and 3 too.
+
+Checks before, on `forum-3`, `--takes 0.5 --left 0.05`:
+
+1. the chat set has the same sha256 as above, and the one-digit tokens are 28 for 4 to 6, 25 of them taken;
+2. `--rows 5 --after-one 5` prints the same as `--rows 5`, and `--rows 3 --after-one 3` the same as `--rows 3`;
+3. `--rows 5 --after-one 0` takes fewer words than `--after-one 3`, and that fewer than `--after-one 5`.
+
+Predictions:
+
+- at least 60% of the 25 taken have one letter;
+- the rule costs under 1 point of keys without marks and under 1.5 with Telex, against 5 rows without it, at
+  `--takes 0.5` and at 1;
+- the gate passes; 5 rows with the rule against 3: +1.2 to +2.0 points without marks and +1.0 to +2.0 with Telex;
+- `--after-one 1` costs 1 to 3 points more than `--after-one 3` for either typist.
