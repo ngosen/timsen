@@ -6748,8 +6748,8 @@ for this gate, whatever it gives.
 - The text shown now comes from `Run`, as in Ngó Sen: the keys of a Telex word replace what it composed only
   when sure, and the reading is fixed once the word is four words back. The box reads what `Run` shows.
 - A run is learned as it ends, wrong words with marks included, and the typist puts wrong words right after
-  that. A word put right is learned alone, next to nothing, not with the words around it. A plain word typed
-  is counted toward being learned only if it is what was typed and Đoán dấu had changed it.
+  that. A word put right is learned alone, next to nothing, not with the words around it. A word put
+  right that has no marks counts toward being learned only if it is what was typed and Đoán dấu had changed it.
 - Codes and picked words are kept as written, not weighed as two readings.
 - A learned word in the junk list no longer comes back into the box.
 - Seeds shared draws: the choices of rows in seed 1 were those of taking in seed 2. Now the seed is mixed
@@ -6831,8 +6831,22 @@ Conclusion: learning picked words is closed as a way to save keys; two runs that
 gate. The harm of picks a gap stays: at half the chances taken, restoring is 0.17 (no marks) and 0.63 (Telex)
 points below no box. Learned with the typed words it is 0.09 and 0.35 above no box; with the guesses, 0.58
 above and 0.44 below. Whether to build it for restoring is a different question, whose gate has to be written
-first and read on chat not scored here. A box of 5 or 6 rows saves more keys than one of 3 and needs less
-correction, in every arm; the time to read more rows is not counted.
+first and read on chat not scored here. With every chance taken, a box of 5 or 6 rows saves more keys than one
+of 3 and needs less correction in all three arms; with the guesses, for 3, 5 and 6 rows, 21.57%, 26.35% and
+28.07% without marks and 32.84%, 37.50% and 39.17% with Telex, and correction 781.0, 627.1 and 564.9, and 108.6,
+100.7 and 97.3. With picks a gap, more rows also restore a little fewer words. The time to read more rows is not
+counted.
+
+Known differences from Ngó Sen that the third review found and this run keeps, to be put right before the next
+measurement with these typists:
+
+- the last word of a run is first shown as if the run went on, then as ended; Ngó Sen does only the second when
+  a mark ends the word, so a raw reading gets one more chance here;
+- a plain word left as typed is counted as with typo fixing and that counting on, whatever the settings;
+- a word put right is taught with gaps around it, also where it stood first or last in the run.
+
+What they do to the numbers was not measured. They bear most on Telex with the typed words, which is over the
+0.5 points by 59 keys; the typist without marks is far enough under them that the verdict is not expected to turn.
 
 Limits: those of the first run and of both corrections. Cursor movement, Cứu dấu and noticing a wrong word late
 are not in correction. The chat set was deleted before the review.
