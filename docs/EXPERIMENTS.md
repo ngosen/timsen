@@ -7270,3 +7270,8 @@ by A +0.45, held, and +0.65 with Telex, missed high (0.2 to 0.6).
 
 Limits: one typist's messages, older than the chat set; the typist who takes half the chances is set,
 not observed. The time a pick takes is not counted.
+
+Correction to the setup, found in review: "the last word of a run is shown once since #123" holds only
+when a mark ends a typed word. The tool still shows a final pick twice, as the pick types a space first,
+and Ngó Sen shows a typed word twice when Enter commits it, where the tool shows it once. Neither was
+measured on its own; both touch the last word of a run only.
