@@ -27,6 +27,9 @@ def quad_key(t, u, v, w):
 
 
 class Model:
+    stays = frozenset()  # plain forms a table keeps even below min_plain; see table.keep_marked
+    gone = frozenset()  # plain forms keep_marked left with no spelling
+
     def __init__(self, path, min_tri=1, min_bi=1):
         z = np.load(path)
         self.words = list(z["words"])
@@ -59,7 +62,7 @@ class Model:
         kept = np.add.reduceat(self.tc, start) if len(start) else np.zeros(0)
         tri_sum = np.zeros(len(self.bk))
         pos = np.minimum(np.searchsorted(self.bk, ctx), max(len(self.bk) - 1, 0))
-        found = self.bk[pos] == ctx
+        found = self.bk[pos] == ctx if len(self.bk) else np.zeros(len(ctx), dtype=bool)
         np.add.at(tri_sum, pos[found], kept[found])
         bi_sum = np.bincount(self.bk >> SHIFT, weights=self.bc, minlength=len(self.words))
         self.left_keys = self.bk

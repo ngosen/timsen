@@ -36,7 +36,7 @@ from collections import defaultdict
 import numpy as np
 
 from .model import BOS, EOS, FLOOR, SHIFT, UNK, Model
-from .text import MARKED, edits, is_syllable
+from .text import MARKED, canon, edits, is_syllable
 
 MAGIC = b"TIMSEN\0\0"
 VERSION = 3
@@ -77,14 +77,32 @@ def drop_typos(m, below):
     return dropped
 
 
+def keep_marked(m, listed):
+    """Takes the spellings with marks that are not in `listed` out of those offered. A plain form left
+    with no spelling restores as typed; one left with only itself stays in the table, however rare."""
+    listed = {canon(w) for w in listed}
+    dropped = 0
+    for p in list(m.cand):
+        kept = [i for i in m.cand[p] if not MARKED.search(m.words[i]) or m.words[i] in listed]
+        dropped += len(m.cand[p]) - len(kept)
+        if kept and len(kept) < len(m.cand[p]):
+            m.stays = m.stays | {p}
+        if kept:
+            m.cand[p] = kept
+        else:
+            del m.cand[p]
+            m.gone = m.gone | {p}
+    return dropped
+
+
 def options_table(m, min_plain=0):
     """Every plain form restore can look up, with the ids Model.options returns for it. A form whose
     only spelling is itself restores as typed even when missing, so below min_plain it is left out."""
     table = {p: list(ids) for p, ids in m.cand.items()}
     for i, w in enumerate(m.words[3:], 3):
-        if w not in table and w.isascii():
+        if w not in table and w.isascii() and w not in m.gone:
             table[w] = [i]
-    rare = [p for p, ids in table.items() if ids == [m.id.get(p)] and m.uni[ids[0]] < min_plain]
+    rare = [p for p, ids in table.items() if ids == [m.id.get(p)] and m.uni[ids[0]] < min_plain and p not in m.stays]
     for p in rare:
         del table[p]
     return dict(sorted(table.items(), key=lambda kv: kv[0].encode()))

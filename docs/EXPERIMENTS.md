@@ -7375,3 +7375,122 @@ Limits: as in the two entries before; one typist's messages, a typist who takes 
 Correction to the setup, found in review: a pick a gap notes its last use when its run ends, not when it is
 picked, as in the entry before. With `--learn none` the learned-picks arm notes nothing, as Ngó Sen with
 learning off would; this run had learning on.
+
+## 2026-12-03 · A table with only standard marked words
+
+Question: the version 2 tables offer marked spellings from 5 uses on, so they hold typos and chat
+spellings (`đuờng`, `nghiệ`, `đc`); 23,961 of 30,812 marked words are outside the list below. The maintainer wants the table to hold standard
+Vietnamese only. What does restoring lose without them?
+
+Setup: the version 2 model counted again (`research.train MODEL.npz wiki forum tech dialogue`, the
+saved corpora), then `research.prune` with `--bytes 12374504 --min-plain 1000`:
+
+- A: as released. It must give sha256 `08210b6b9b1cc2df` again, or the model is not the same one.
+- B: with `--marked-words`, the list being Ngó Sen's spelling list and the words its suggestion box
+  keeps, less those it calls junk, at 151be93b (`vietnamese.cm.dict`, `suggest-keep.txt`,
+  `suggest-junk.txt`). Unmarked words stay: English words in the table are what `raw_share` needs to
+  show the keys of an English word early, and what keeps the syllable fix off them.
+- C: B without the unmarked words the spelling list lacks either, only to see what it would cost.
+
+`research.evaluate` on the frozen `wiki`, `subs` and `dialogue`, on the held-out lines of forum files 1
+to 5 together (8,920 lines; the frozen `forum` file is not in the saved store), and, read from a local
+copy and not fetched here, social-media comments typed with marks: 1,500 of
+`huyleit/vietnamese-social-emotion` without its machine translations and 1,500 of ViHOS (train).
+The second two hold chat spellings, which B cannot give back.
+
+Prediction, before any of these tables exists:
+
+- A is the released file, byte for byte, and scores 95.89%, 94.98% and 92.47% on `wiki`, `subs`
+  and `dialogue`;
+- B holds 6,700 to 6,900 marked words (about 28,400 in A) and gives no marked word outside the list;
+- B against A: `wiki` and `subs` -0.10 to +0.10 points, `forum` -0.15 to +0.10, `dialogue` -0.30 to
+  +0.10, emotion comments -0.25 to +0.05, ViHOS -0.50 to -0.10;
+- C against B: within 0.15 points on every file.
+
+Added after the tables were scored, before the fix was measured on them: fewer known words means more
+fix targets, so the fixes could change words typed right. `research.typo --typing` on A and B at the
+crate's margin (4), and `research.telex_typo` on the same. Prediction:
+
+- `typo`, words typed right and changed, B over A: `forum` at most +0.05 points, emotion comments at
+  most +0.15, ViHOS at most +0.30; mistyped words put right: +0 to +6 points;
+- `telex_typo`, words typed right and changed, B over A: `forum` at most +0.05 points, emotion comments
+  at most +0.20, ViHOS at most +0.50.
+
+Added after B was built: it lost 6,245 unmarked words too (`tea`, `put`). Each was in A only because its
+plain form also had a marked spelling; alone and seen under 1,000 times it fell to `--min-plain`. The
+list also lacks some standard words. All 5,941 syllable-shaped marked words B lacks were listed by
+count and those seen 45 times or more read by one reader; 22 are words of a dictionary: ngoạ, trư,
+yển, miểu, giắc, hoóc, gioăng, alô, xiêng, phớ, rụp, dợt, pênh, iốt, dẹo, nhợn, lậm, khộp, dão, tễu,
+báp, roẹt. Prediction for D, which is B with both put right, and for the large table (`--bytes 50000000`):
+
+- D holds the unmarked words of A and no fewer, and 6,873 marked words;
+- D scores within 0.06 points of B on every file;
+- the fix changes no more words typed right than B does, at most 0.01 points more on any file;
+- the large D within 0.10 points of the large v2 table on `wiki`, `subs`, `forum` and `dialogue`.
+
+Added after D was scored: the list itself holds abbreviations (`đt`, `ưcv`), pieces of words (`ợc`, `ớng`,
+`ấ`) and spellings of speech (`rùi`, `mún`). The words of D that are no syllable, or whose rime or onset
+the orthography does not have, were read, with a few spellings of speech looked up; 59 were taken off
+the list (`drop-words.txt` beside the logs). Prediction for E, D without them, small and large:
+
+- at most 59 marked words fewer than D, the same unmarked words;
+- every file within 0.05 points of D, ViHOS 0 to 0.20 below it;
+- the fixes change no more words typed right than D's, at most 0.01 points more.
+
+Result. A is not the released file byte for byte: words with equal counts came out in another order, so
+7 plain forms list their spellings in another order (`toii` alone gives `tôii` in A, `toii` in the
+released file). The words, their counts and the 2- and 3-grams with their counts are the released ones,
+all of them, and A scores 95.89%, 94.98% and 92.47%. Words restored:
+
+| Table | Marked words | `wiki` | `subs` | `forum` | `dialogue` | emotion | ViHOS |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A, v2 rebuilt | 30,812 | 95.89% | 94.98% | 94.37% | 92.47% | 88.07% | 85.34% |
+| B | 6,851 | 95.85% | 95.08% | 94.44% | 92.57% | 88.05% | 85.02% |
+| C | 6,851 | 95.61% | 95.02% | 94.20% | 92.37% | 88.09% | 83.93% |
+| D | 6,873 | 95.82% | 95.06% | 94.43% | 92.59% | 88.06% | 85.02% |
+| **E** | 6,815 | 95.82% | 95.07% | 94.43% | 92.59% | 88.07% | 84.98% |
+| large v2, released | 30,812 | 96.95% | 95.63% | 95.14% | 93.71% | 89.34% | 86.79% |
+| D, large | 6,873 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.53% |
+| **E, large** | 6,815 | 96.84% | 95.67% | 95.13% | 93.66% | 89.20% | 86.47% |
+
+A, D and E hold the same 12,736 unmarked words. In the same byte budget E takes 47,373 more 2-grams and
+213,451 more 3-grams than A. B was built before `keep_marked` kept the unmarked words, so today's code
+does not give it again. C takes out every unmarked word that is not in `vietnamese.cm.dict`
+alone, so also 3,667 that `suggest-keep.txt` holds, such as `game`: it does not say what removing only
+the words outside the whole list would cost.
+
+The fixes at the crate's margin of 4, as a share of words typed right and changed, and of the slips the
+tool made that were put right (`typo --typing`; `telex_typo --ways one`, scale 2, the crate's). The
+second counts every slip the input method did not resolve, including forms that are no target. `typo`
+draws its slips from the forms a table knows; A, D and E got the same number on every file, B 5,437
+against 5,443 on `forum-5`, so its rows are no exact comparison:
+
+| | `forum-5` | emotion | ViHOS |
+| --- | --- | --- | --- |
+| `typo`, changed, A | 0.000% | 0.019% | 0.020% |
+| `typo`, changed, B | 0.004% | 0.038% | 0.051% |
+| `typo`, changed, E | 0.000% | 0.019% | 0.020% |
+| `typo`, put right, A | 14.6% | 8.2% | 7.0% |
+| `typo`, put right, E | 15.4% | 9.1% | 7.6% |
+| `telex_typo`, changed, A | 0.000% | 0.010% | 0.000% |
+| `telex_typo`, changed, B | 0.000% | 0.034% | 0.016% |
+| `telex_typo`, changed, E | 0.000% | 0.024% | 0.012% |
+| `telex_typo`, put right, A | 16.0% | 8.4% | 7.9% |
+| `telex_typo`, put right, E | 16.6% | 8.8% | 8.0% |
+
+Against the predictions. Missed: A is not the same bytes, and holds 30,812 marked words, not about 28,400;
+C is worse than B by more than 0.15 points on `wiki` (0.24), `forum` (0.24), `dialogue` (0.20) and ViHOS
+(1.09); D, large is 0.11 points below the large v2 table on `wiki`, with 0.10 allowed. The fixes were measured on the
+small tables only. The rest came out inside the ranges.
+
+Conclusion: a table with only the listed marked words restores as well on edited and forum text, and
+0.36 points worse on ViHOS, whose writers use `đc` and `đm`. The unmarked words stay. E is what the next
+version of both tables is built from.
+
+Limits: the list is Ngó Sen's, not a dictionary of record: it leaves out foreign names such as `méxico`,
+and not every word in it was checked. The 22 words added and the 59 taken off were picked by one reader.
+Chat and the personal dictionary were not scored. A word typed with marks that the table no longer holds
+(`zậy`) is now one it does not know, which the personal dictionary learns and can forget.
+
+Correction after review: `keep_marked` could add an unmarked word the table did not hold, when all marked
+spellings of its form went. Fixed; E and E, large come out byte for byte the same.

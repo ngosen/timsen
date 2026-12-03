@@ -121,3 +121,30 @@ def test_drop_typos_keeps_common_forms_and_does_nothing_at_zero():
     assert table.drop_typos(m, 0) == 0
     assert table.drop_typos(m, 1000) == 0
     assert m.cand["khogn"] == [m.id["khôgn"]]
+
+
+def test_keep_marked_takes_out_unlisted_marked_spellings_only():
+    m = stub({"đường": 900, "đuờng": 80, "duong": 70, "đc": 400, "dc": 300, "nghiệ": 20, "hoà": 50, "facebook": 60})
+    # The list may hold the old tone placement.
+    assert table.keep_marked(m, {"đường", "hòa"}) == 3
+    assert m.cand["duong"] == [m.id["đường"], m.id["duong"]]
+    assert m.cand["dc"] == [m.id["dc"]]
+    assert "nghie" not in m.cand
+    assert m.cand["hoa"] == [m.id["hoà"]]
+    assert m.cand["facebook"] == [m.id["facebook"]]
+
+
+def test_keep_marked_leaves_the_unmarked_words_a_table_would_hold():
+    m = stub({"tea": 60, "téa": 20, "word": 60, "đường": 900})
+    before = {p for p, ids in table.options_table(m, 1000).items() if m.id.get(p) in ids}
+    assert before == {"tea"}
+    table.keep_marked(m, {"đường"})
+    assert table.options_table(m, 1000) == {"duong": [m.id["đường"]], "tea": [m.id["tea"]]}
+
+
+def test_keep_marked_adds_no_unmarked_word():
+    m = stub({"go": 4, "gõ": 14, "đường": 900})
+    m.cand["go"] = [m.id["gõ"]]  # as Model leaves it: go is too rare beside gõ
+    assert table.options_table(m)["go"] == [m.id["gõ"]]
+    table.keep_marked(m, {"đường"})
+    assert "go" not in table.options_table(m)
