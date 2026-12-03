@@ -94,9 +94,11 @@ pub(crate) fn to_new(word: &str) -> String {
     chars.into_iter().collect()
 }
 
-/// The spelling the table and learned counts keep `word` under: lowercase, with the table's tone
-/// placement (`Hòa` → `hoà`). A caller keeping its own data by word keys it by this spelling to
-/// match the words [`crate::Completer`] offers and scores.
+/// `word` lowercased, with its tone moved as the table places it (`Hòa` → `hoà`): the spelling
+/// learned counts keep a word under, and the table too for words spelled as its training text
+/// spells them. A caller keeping its own data by word keys it by this spelling to match most words
+/// [`crate::Completer`] offers and scores; one the training text spelled otherwise (`qúy`, kept
+/// as `quý`) does not match.
 pub fn stored_spelling(word: &str) -> String {
     to_new(&word.to_lowercase())
 }
