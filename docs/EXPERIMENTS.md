@@ -7329,3 +7329,49 @@ words faster. Only the largest lift and the shortest H were tried; a stronger on
 are a gap, as Ngó Sen now has them; with picks learned the two changes were not run together. A word's
 last use is noted when its run is learned, as Ngó Sen learns, so a word picked twice in one run gets no
 lift the second time; noting each pick at once was not measured.
+
+## 2026-12-03 · Words used lately first, with picked words learned
+
+Question: "Ranking words used lately first in the box" passed its gate with picks a gap, and "Learning
+picked words for restoring" passed with picks learned with the typed words (A). Ngó Sen is to ship both.
+Learning picks already raises the counts of words the typist picks, so does ranking by recency still add
+enough on top of it?
+
+Setup: as in those two entries, on the unscored text (the 20,000 messages before the chat set), `--rows 5
+--after-one 3 --takes 0.5 --left 0.05 --recency 500,4`, seeds 1 to 5. The run with `--recency` now also has
+A and A with recency. A pick that is learned notes its last use once, when its run is taught, as Ngó Sen
+would; a pick a gap still notes it when picked, so the arms of the earlier entry do not change.
+
+Checks, from the same runs: picks a gap, recent first, equals that entry's logs to the key; A equals the
+logs of "Learning picked words for restoring" to the key.
+
+Gate, read once, means of seeds 1 to 5, A with recency against A, both typists: keys saved at least 0.5
+points higher, as for recency alone; correction not higher; restoring no more than 0.1 points lower.
+
+Predictions: keys saved +0.6 to +0.9 for both typists, a little below recency alone (+0.89 and +0.88),
+since learned picks lift the words the typist picks by count; correction lower; restoring -0.1 to +0.05.
+So the gate likely passes.
+
+Checks: both held. Picks a gap, recent first, and A equal the earlier logs to the key, for every seed.
+
+Result, the unscored text, means of seeds 1 to 5; in brackets, A with recency against A:
+
+| Typist | Arm | Saved | Correction | Restoring right |
+| --- | --- | --- | --- | --- |
+| no marks | picks a gap | 10.81% | 962.7 | 83.066% |
+| no marks | A | 11.26% | 954.7 | 83.563% |
+| no marks | A, recent first | 12.18% (+0.92) | 916.9 (-37.8) | 83.728% (+0.17) |
+| Telex | picks a gap | 16.79% | 136.0 | 84.357% |
+| Telex | A | 17.44% | 133.2 | 85.538% |
+| Telex | A, recent first | 18.29% (+0.85) | 132.1 (-1.1) | 85.606% (+0.07) |
+
+Against the gate: passes for both typists. Against the predictions: keys saved +0.92 without marks missed
+high (0.6 to 0.9) and +0.85 with Telex held; restoring +0.17 and +0.07 missed high (-0.1 to +0.05). The two
+changes add up nearly in full (+0.45 and +0.89 alone, +1.37 together, without marks), so counts from
+learned picks do not take recency's place. Why restoring rises is not measured.
+
+Limits: as in the two entries before; one typist's messages, a typist who takes half the chances is set.
+
+Correction to the setup, found in review: a pick a gap notes its last use when its run ends, not when it is
+picked, as in the entry before. With `--learn none` the learned-picks arm notes nothing, as Ngó Sen with
+learning off would; this run had learning on.
