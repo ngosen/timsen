@@ -7246,3 +7246,27 @@ Predictions: picks a gap restores 0.1 to 0.5 points below no box without marks a
 A against a gap: +0.15 to +0.45 without marks, +0.7 to +1.3 with Telex. B: +0.5 to +1.0 and +0.05 to +0.4.
 Keys saved +0.2 to +0.6 for A and both typists. So A passes with Telex, and without marks it could go
 either way; B fails with Telex.
+
+Result, the unscored text, means of seeds 1 to 5; in brackets, against picks a gap:
+
+| Typist | Arm | Saved | Correction | Restoring right |
+| --- | --- | --- | --- | --- |
+| no marks | no box | | 1,311.8 | 83.211% |
+| no marks | picks a gap | 10.81% | 962.7 | 83.066% |
+| no marks | A, with the typed words | 11.26% (+0.45) | 954.7 (-8.0) | 83.563% (+0.50) |
+| no marks | B, with the guesses | 11.45% (+0.63) | 940.1 (-22.6) | 84.079% (+1.01) |
+| Telex | no box | | 159.1 | 85.023% |
+| Telex | picks a gap | 16.79% | 136.0 | 84.357% |
+| Telex | A, with the typed words | 17.44% (+0.65) | 133.2 (-2.8) | 85.538% (+1.18) |
+| Telex | B, with the guesses | 17.13% (+0.34) | 134.0 (-2.0) | 84.645% (+0.29) |
+
+Against the gate: A passes for both typists: restoring +0.50 and +1.18 points, above no box in both
+(83.56% against 83.21%, 85.54% against 85.02%), more keys saved and less correction. B fails with Telex:
++0.29 points, and below no box. So A is built.
+
+Against the predictions: picks a gap below no box by 0.15 and 0.67, held. A +0.50 without marks, missed
+high (0.15 to 0.45), and +1.18 with Telex, held. B +1.01, missed high by 0.01, and +0.29, held. Keys saved
+by A +0.45, held, and +0.65 with Telex, missed high (0.2 to 0.6).
+
+Limits: one typist's messages, older than the chat set; the typist who takes half the chances is set,
+not observed. The time a pick takes is not counted.
