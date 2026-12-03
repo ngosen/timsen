@@ -380,7 +380,7 @@ impl<'t> Personal<'t> {
     /// The id of a word as typed, adding it if the table lacks it; `None` for a word that cannot be
     /// saved, once ids run out, or once its unmarked form has `MAX_SPELLINGS` spellings.
     fn intern(&mut self, word: &str) -> Option<u32> {
-        let word = tone::to_new(&word.to_lowercase());
+        let word = tone::stored_spelling(word);
         if !savable(&word) {
             return None;
         }

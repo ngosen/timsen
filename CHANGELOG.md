@@ -6,6 +6,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `stored_spelling` gives the spelling the table and learned counts keep a word under (`Hòa` →
+  `hoà`), for a caller that keys its own data by word, such as the lifts of
+  `Completer::complete_boosted`.
 - Suggestion box: `Completer::complete_boosted` adds a lift the caller gives for each word to its
   score, so the box can rank words used lately first. On one user's chat, a lift of
   `ln(1 + 4·e^(−d/500))`, `d` counting words learned since the word was last used, saves 0.92 points
