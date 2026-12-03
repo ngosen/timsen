@@ -7371,3 +7371,7 @@ changes add up nearly in full (+0.45 and +0.89 alone, +1.37 together, without ma
 learned picks do not take recency's place. Why restoring rises is not measured.
 
 Limits: as in the two entries before; one typist's messages, a typist who takes half the chances is set.
+
+Correction to the setup, found in review: a pick a gap notes its last use when its run ends, not when it is
+picked, as in the entry before. With `--learn none` the learned-picks arm notes nothing, as Ngó Sen with
+learning off would; this run had learning on.
