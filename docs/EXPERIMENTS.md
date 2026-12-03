@@ -7214,3 +7214,35 @@ word less than twice per 10,000 words even as a habit, since the box waits for t
 spelling rule hides marked slips, and Mozc's rule then forgets nothing. A slip offered while the typist
 wants that very spelling is not counted. One seed, no prediction written for the habit run, one typist's
 chat: enough to close, not to quote as a size.
+
+## 2026-12-03 · Learning picked words for restoring, on chat not scored before
+
+Question: the entry "Keys spent putting text right, and learning the words picked from the box" closed
+learning picks as a way to save keys, but found picks a gap make restoring worse than no box, and left
+open whether to learn picks for restoring, "whose gate has to be written first and read on chat not
+scored here". This is that gate.
+
+Setup: `effort_eval` unchanged from `main`, with `--rows 5 --after-one 3 --takes 0.5 --left 0.05` (the box
+Ngó Sen ships), the table `small-v3-nosubs` (sha256 `08210b6b9b1cc2df`), Ngó Sen's codes and lists at
+caff6930. Text: the 20,000 messages before those of the chat set, from the same export, filtered the same
+way (`extract_messenger.py 40000 drop all filter-first exact`, the first 20,000 lines): 18,227 sentences
+in 24,887 runs and 116,299 words, sha256 of runs and truth `cfdd3b958832538a` and `f853e4acd24cb523`.
+Nothing was run on it before this entry. It is older text than the chat set, by up to three years.
+
+Arms as in that entry: no box, picks a gap, picks learned with the typed words (A), with the guesses (B).
+A third way, picks learned as sure words with the pairs they make with guesses learned later, is left
+out: Ngó Sen learns no pair across a sure word and a guess for typed words either, so it needs its own
+change.
+
+Known differences from Ngó Sen kept, as that entry lists them: a plain word left as typed is counted as
+with typo fixing on (the maintainer's setting). The other two are gone or do not apply: the last word of a
+run is shown once since #123, and Ngó Sen too teaches a word put right alone in a run of its length.
+
+Gate, read once, means of seeds 1 to 5, for an arm against picks a gap, both typists: restoring right at
+least 0.3 points higher and not lower than with no box; keys saved not lower; correction not higher. A is
+built if it passes; else B if it passes, which needs Ngó Sen to learn guesses left alone first.
+
+Predictions: picks a gap restores 0.1 to 0.5 points below no box without marks and 0.4 to 1.0 with Telex.
+A against a gap: +0.15 to +0.45 without marks, +0.7 to +1.3 with Telex. B: +0.5 to +1.0 and +0.05 to +0.4.
+Keys saved +0.2 to +0.6 for A and both typists. So A passes with Telex, and without marks it could go
+either way; B fails with Telex.
