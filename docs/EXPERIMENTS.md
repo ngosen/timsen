@@ -6642,13 +6642,18 @@ The script of check 3, run as `python3 count.py RUNS TRUTH`:
 
 ```python
 import sys, unicodedata as u
+
 TONES = "̣̀́̃̉"
 nfd = lambda s: u.normalize("NFD", s)
+
+
 def telex(word):
     flat = u.normalize("NFC", "".join(c for c in nfd(word) if c not in TONES))
     keys = sum(2 if c == "đ" else len(nfd(c)) for c in flat)
-    keys -= sum(flat[i:i + 2] == "ươ" and i + 2 < len(flat) for i in range(len(flat)))
+    keys -= sum(flat[i : i + 2] == "ươ" and i + 2 < len(flat) for i in range(len(flat)))
     return keys + any(c in TONES for c in nfd(word))
+
+
 wrong = deleted = typed = 0
 for plain, truth in zip(open(sys.argv[1], encoding="utf-8"), open(sys.argv[2], encoding="utf-8")):
     for p, w in zip(plain.split(), truth.split()):
@@ -6733,3 +6738,42 @@ more keys than three and lower correction, at no cost counted for reading them.
 
 Limits: those of the first run, and those in the correction above. Cursor movement, Cứu dấu and noticing a
 wrong word late are not in correction. The chat set was deleted before the second review.
+
+Second correction after review, before a third run. The second run's verdict follows from its numbers, but
+the review found the simulation still unlike Ngó Sen, and one more run is worth it because the next
+measurements use the same typists. Which of the changes between the first two runs moved the numbers was not
+measured, so the second run's sentence on what the first one "passed on" is a guess. This third run is the last
+for this gate, whatever it gives.
+
+- The text shown now comes from `Run`, as in Ngó Sen: the keys of a Telex word replace what it composed only
+  when sure, and the reading is fixed once the word is four words back. The box reads what `Run` shows.
+- A run is learned as it ends, wrong words with marks included, and the typist puts wrong words right after
+  that. A word put right is learned alone, next to nothing, not with the words around it. A plain word typed
+  is counted toward being learned only if it is what was typed and Đoán dấu had changed it.
+- Codes and picked words are kept as written, not weighed as two readings.
+- A learned word in the junk list no longer comes back into the box.
+- Seeds shared draws: the choices of rows in seed 1 were those of taking in seed 2. Now the seed is mixed
+  before the rest.
+- Letters Telex does not have are counted as one key in `repair`.
+
+Not changed: a code of several words is typed wherever it is cheaper than typing the words, though picking them
+could be cheaper still; it is so in every arm. Slips are not drawn, so fixing typos stays off. Ngó Sen also
+shows a run over 200 words as two. How a word put right is learned when the typist does it at once, before the
+next word, is not modelled.
+
+Checks before the third run: 1, 2, 4, 5 and 6 as before the second, with check 4 made with `unmarked_first`
+returning every change; 3 as before, with the same numbers as then (93,464, 185,898 and 319,334, and 2,006);
+7, on `forum-3` without a box the Telex typist has more wrong words than the 1,056 of the second run, since a
+raw reading now needs confidence; 8, of the draws for 10,000
+places, worked out by a script with both ways of mixing, the row draws of seed 1 equal the taking draws of
+seed 2 at every place with the old one and at none with the new one.
+
+Gate: as for the second run.
+
+Predictions for the third run, against picks a gap:
+
+- with the typed words: +0.2 to +0.5 points of keys without marks, +0.3 to +0.6 with Telex;
+- with the guesses: +0.3 to +0.6 without marks, +0.1 to +0.3 with Telex; neither arm passes for both typists;
+- restoring +0.4 to +1.4 points with the typed words; correction lower for both typists in that arm;
+- restoring in every arm lower than in the second run by 0.3 to 2 points without marks, for want of the pairs
+  that words put right used to teach.

@@ -21,8 +21,8 @@
 //! The run is shown as Ngó Sen shows it: restored, with no marks added to a first word that was
 //! typed. A word shown wrong costs the letters from the first that differs, deleted, and the Telex
 //! keys of what replaces them. `--unfixed` (0.25) of those words is left wrong, which only changes
-//! what is learned: each is still counted as owed. The rest is learned as Ngó Sen learns it, fading
-//! included. `--learn none` learns nothing; with `--guess off` words are shown as typed.
+//! what is learned: each is still counted as owed. The rest is put right once the run has ended and
+//! learned alone; what else Ngó Sen learns is learned as it does, fading included. `--learn none` learns nothing; with `--guess off` words are shown as typed.
 //!
 //! Slips of the finger are not drawn: with a slip in a share of the keys, each costs a Backspace and
 //! a key, so their cost follows from the keys printed; so does that of picks seen to be wrong.
@@ -33,7 +33,9 @@
 use std::collections::{HashMap, HashSet};
 
 use bamboo_core::Mode;
-use timsen::{Completer, FIX_MARGIN, Personal, RAW_CONFIDENCE, Run, Table, ToneStyle, Typing};
+use timsen::{
+    Change, Completer, FIX_MARGIN, Personal, RAW_CONFIDENCE, Reach, Run, Table, ToneStyle, Typing,
+};
 
 #[path = "shared/telex.rs"]
 mod telex;
@@ -61,8 +63,8 @@ enum Draw {
 /// A number from 0 to 1 for word `word` of run `run`, by the splitmix64 mix: each arm then makes the
 /// same choice at the same place.
 fn draw(seed: u64, what: Draw, run: usize, word: usize) -> f64 {
-    let mut z = seed;
-    for part in [what as u64, run as u64, word as u64] {
+    let mut z = 0u64;
+    for part in [seed, what as u64, run as u64, word as u64] {
         z = z.wrapping_add(part).wrapping_add(0x9e37_79b9_7f4a_7c15);
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
@@ -129,6 +131,15 @@ impl Totals {
     }
 }
 
+/// What one typed word teaches: with the words known to be right, with the guesses left alone, or,
+/// typed again after its run was learned, alone.
+#[derive(Default)]
+struct Lesson {
+    known: Option<String>,
+    guess: Option<String>,
+    alone: Option<String>,
+}
+
 /// One typist going through the text once.
 struct Pass<'a> {
     table: &'a Table,
@@ -154,7 +165,10 @@ fn repair(shown: &str, want: &str) -> (usize, usize) {
         .take_while(|(a, b)| a == b)
         .count();
     let added: String = want.chars().skip(common).collect();
-    (shown.chars().count() - common, telex_keys(&added).len())
+    (
+        shown.chars().count() - common,
+        telex_keys(&added).chars().count(),
+    )
 }
 
 /// Counts `word`; true at every `MEANT_AFTER`th time.
@@ -246,7 +260,7 @@ impl Pass<'_> {
         truth: &[String],
         t: &mut Totals,
     ) -> (Vec<Entry>, Vec<String>) {
-        let mut typing = Typing::with_personal(personal);
+        let mut run = new_run(personal);
         let mut entries: Vec<Entry> = Vec::with_capacity(plain.len());
         let longest = self.codes.keys().map(Vec::len).max().unwrap_or(1);
         while entries.len() < plain.len() {
@@ -261,78 +275,82 @@ impl Pass<'_> {
             if let Some((n, code)) = group {
                 t.keys += code + 1;
                 for w in &truth[i..i + n] {
-                    typing.push_either(w, w);
+                    run.push_as_typed(w);
                     entries.push(Entry::Code);
                 }
+                self.show(&mut run, false);
                 continue;
             }
             let want = &truth[i];
             let keys = self.composed(&plain[i], want);
             let code = self.codes.get(std::slice::from_ref(want)).copied();
             let base = code.map_or(keys.len(), |c| c.min(keys.len())) + 1;
-            let shown = if self.options.guesses {
-                typing.guess(STYLE)
-            } else {
-                as_typed(&entries, truth)
-            };
-            let shown = as_shown(shown, &entries);
-            let context: Vec<&str> = shown.iter().map(String::as_str).collect();
+            let context: Vec<&str> = run.shown().iter().map(String::as_str).collect();
             let picked = self.pick(personal, &context, &keys, (i, truth), base, t);
             t.keys += picked.as_ref().map_or(base, |p| p.1);
             if let Some((word, _)) = picked {
-                typing.push_either(&word, &word);
+                run.push_as_typed(&word);
                 entries.push(Entry::Picked(word));
             } else if code.is_some_and(|c| c < keys.len()) {
-                typing.push_either(want, want);
+                run.push_as_typed(want);
                 entries.push(Entry::Code);
             } else {
                 // As Ngó Sen: keys that composed marks are the word's second reading.
                 let (typed, pressed) = keys.last().cloned().unwrap_or_default();
                 if without_marks(&typed) != typed {
-                    typing.push_either(&typed, &pressed);
+                    run.push_either(&typed, &pressed);
                 } else {
-                    typing.push(&typed);
+                    run.push(&typed);
                 }
                 entries.push(Entry::Typed(typed));
             }
+            self.show(&mut run, false);
         }
-        let shown = if self.options.guesses {
-            typing.finish(STYLE)
-        } else {
-            as_typed(&entries, truth)
-        };
-        let shown = as_shown(shown, &entries);
-        (entries, shown)
+        self.show(&mut run, true);
+        (entries, run.shown().to_vec())
     }
 
-    /// What Ngó Sen learns of a typed word that is wanted as `want` and shown as `shown`.
-    fn learned(
+    fn show(&self, run: &mut Run, ended: bool) {
+        let change = run
+            .change(ended, Reach::Run, STYLE)
+            .and_then(unmarked_first);
+        if let Some(change) = change.filter(|_| self.options.guesses) {
+            assert!(run.apply(&change));
+        }
+    }
+
+    /// What Ngó Sen learns of a typed word that is wanted as `want` and shown as `shown` when its
+    /// run ends. The typist puts a wrong word right after that.
+    fn lesson(
         &mut self,
         personal: &Personal,
         typed: &str,
         shown: &str,
         want: &str,
         at: usize,
-    ) -> Option<String> {
-        let left = shown == want || self.draw(Draw::Unfixed, at) < self.options.unfixed;
-        if without_marks(typed) != typed && left {
-            return (shown == typed).then(|| typed.to_string());
+    ) -> Lesson {
+        let plain = without_marks(typed) == typed;
+        let mut lesson = Lesson::default();
+        if shown == typed && (!plain || self.meant(personal, typed)) {
+            lesson.known = Some(typed.to_string());
         }
-        if left && shown != typed {
-            return Some(shown.to_string());
+        if shown == want || self.draw(Draw::Unfixed, at) < self.options.unfixed {
+            lesson.guess = (plain && shown != typed).then(|| shown.to_string());
+        } else if without_marks(want) != want
+            || typed == want && often_enough(&mut self.put_back, want)
+        {
+            lesson.alone = Some(want.to_string());
         }
-        if !left {
-            let marked = without_marks(want) != want;
-            let meant = marked || often_enough(&mut self.put_back, want);
-            return meant.then(|| want.to_string());
-        }
-        let run =
-            Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).fixing(Some(FIX_MARGIN));
-        let meant = (2..=10).contains(&typed.len())
+        lesson
+    }
+
+    /// Whether a word typed without marks and shown so was meant.
+    fn meant(&mut self, personal: &Personal, typed: &str) -> bool {
+        let run = new_run(personal).fixing(Some(FIX_MARGIN));
+        (2..=10).contains(&typed.len())
             && typed.is_ascii()
             && (run.learned_only(typed)
-                || run.may_fix(typed) && often_enough(&mut self.left_alone, typed));
-        meant.then(|| typed.to_string())
+                || run.may_fix(typed) && often_enough(&mut self.left_alone, typed))
     }
 
     /// Types a run, counts it and teaches it.
@@ -344,6 +362,7 @@ impl Pass<'_> {
         t.restored += restored.iter().zip(truth).filter(|(r, w)| r == w).count();
         let mut known: Vec<Option<String>> = vec![None; truth.len()];
         let mut guesses = known.clone();
+        let mut alone = Vec::new();
         for (at, (entry, want)) in entries.into_iter().zip(truth).enumerate() {
             t.words += 1;
             match entry {
@@ -361,17 +380,19 @@ impl Pass<'_> {
                         t.deleted += deleted;
                         t.retyped += retyped;
                     }
-                    let learned = self.learned(personal, &typed, shown, want, at);
-                    // A guess left alone waits for the next run to end.
-                    let guess = without_marks(&typed) == typed
-                        && learned.as_ref().is_some_and(|w| w == shown && *w != typed);
-                    (if guess { &mut guesses } else { &mut known })[at] = learned;
+                    let lesson = self.lesson(personal, &typed, shown, want, at);
+                    (known[at], guesses[at]) = (lesson.known, lesson.guess);
+                    alone.extend(lesson.alone);
                 }
             }
         }
         if self.options.learns {
             let held = std::mem::replace(&mut self.held, guesses);
             t.learned += teach(personal, &held) + teach(personal, &known);
+            for word in alone {
+                // With gaps around it: where it stood is not learned either.
+                t.learned += teach(personal, &[None, Some(word), None]);
+            }
         }
         self.run += 1;
     }
@@ -387,23 +408,22 @@ fn teach(personal: &mut Personal, run: &[Option<String>]) -> usize {
     words.iter().flatten().count()
 }
 
-/// A run as restoring gives it, but with no marks added to a typed first word.
-fn as_shown(mut shown: Vec<String>, entries: &[Entry]) -> Vec<String> {
-    if let (Some(first), Some(Entry::Typed(typed))) = (shown.first_mut(), entries.first())
-        && without_marks(typed) == *typed
-    {
-        typed.clone_into(first);
-    }
-    shown
+fn new_run<'t>(personal: &'t Personal<'t>) -> Run<'t> {
+    Run::new(Typing::with_personal(personal), RAW_CONFIDENCE).keeping_shown(true)
 }
 
-fn as_typed(entries: &[Entry], truth: &[String]) -> Vec<String> {
-    (entries.iter().zip(truth))
-        .map(|(e, w)| match e {
-            Entry::Typed(word) | Entry::Picked(word) => word.clone(),
-            Entry::Code => w.clone(),
-        })
-        .collect()
+/// As Ngó Sen's: `change` without the marks it would add to the first word of the run.
+fn unmarked_first(mut change: Change) -> Option<Change> {
+    let gives_marks = |old: &str, new: &str| without_marks(new) == old && new != old;
+    if change.first == 0 && gives_marks(&change.old[0], &change.new[0]) {
+        let same = (change.old.iter().zip(&change.new).skip(1))
+            .take_while(|(old, new)| old == new)
+            .count();
+        change.first = 1 + same;
+        change.old.drain(..change.first);
+        change.new.drain(..change.first);
+    }
+    (!change.old.is_empty()).then_some(change)
 }
 
 fn read_runs(path: &str) -> std::io::Result<Vec<Vec<String>>> {
@@ -552,9 +572,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Completer::new(&table)
     } else {
         let shows = |new: &str, old: &str| has(&listed, new, old) && !has(&junk, new, old);
-        let kept = listed.clone();
-        let keeps =
-            move |new: &str, old: &str| new.is_ascii() || kept.contains(new) || kept.contains(old);
+        let (kept, hidden) = (listed.clone(), junk.clone());
+        let keeps = move |new: &str, old: &str| {
+            new.is_ascii()
+                || (kept.contains(new) || kept.contains(old))
+                    && !(hidden.contains(new) || hidden.contains(old))
+        };
         Completer::with_rule(&table, shows, keeps)
     };
     if let Some(raw) = raw {
