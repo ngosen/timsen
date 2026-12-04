@@ -7494,3 +7494,62 @@ Chat and the personal dictionary were not scored. A word typed with marks that t
 
 Correction after review: `keep_marked` could add an unmarked word the table did not hold, when all marked
 spellings of its form went. Fixed; E and E, large come out byte for byte the same.
+
+## 2026-12-04 · Marks for a selected run, asking about the words the model is unsure of
+
+Ngó Sen's Cứu dấu is to take a selected run typed with some marks or none and give it its marks:
+change the words the model is sure of at once, offer at most three spellings for the others.
+`research.selection` is the rule; `Table::restore_selection` in the crate must pick the same way.
+
+Rule: every word may take any spelling with the same letters that keeps its typed letter marks (đ,
+â, ơ...). Keeping a word as typed is worth 4 nats for a plain word in a run at least half marked, 4
+for a marked word that only gains marks, and 10 for one whose typed marks change. A word is changed
+without asking when its best spelling holds at least 0.98 of the probability over its spellings,
+each scored by its best path through the run, and the change only adds marks; otherwise it is asked
+about. The box offers the three best spellings, with the word as typed in the third place when the
+model ranks it lower. The thresholds were chosen on the scoring sets below, so the numbers are not
+held out.
+
+Setup: the small table with standard marked words only (`small-v4-standard`, as Ngó Sen ships it),
+1,500 comments of `huyleit/vietnamese-social-emotion` without its machine translations and 1,500 of
+ViHOS (train), lines at least 60% marked, read from a local copy (the "emotion" and "ViHOS" files of
+the previous entry). Each comment is typed as one of the typists in `research.selection.TYPISTS`
+would type it. `python -m research.selection TABLE LINES TYPIST`.
+
+Prediction, before the crate has the rule:
+
+- `research.selection` gives the numbers the throwaway script that chose the rule gave, to the
+  last digit (on emotion comments, `1 wrong tone in 10`: sure 90.5%, right 98.98%, 2.05 right words
+  changed per 1,000, 1.32 asked per line, 97.4% of the asked mistyped words with the truth in the
+  best three, 10.4% of mistyped words kept without asking).
+- The crate's `selection` example gives the same picks as `research.selection --check` for every
+  word of both files and all five typists: 0 words differ.
+- Read by hand, the words of fully marked comments the rule changes without asking (2.15 and 4.53 per
+  1,000 above, all on emotion, 60 drawn at random on ViHOS): 40–60% are real harm; the rest are typos
+  in the comment that the change puts right, or two spellings that are both fine.
+
+Results (`research.selection`, both files, logs kept outside the repository):
+
+| Typist | Sure, right (emotion / ViHOS) | Asked per comment | Truth in the box when asked |
+| --- | --- | --- | --- |
+| every mark | 96.8%, 99.78% / 95.6%, 99.53% | 0.45 / 0.75 | 100% / 100% |
+| no marks | 69.1%, 97.16% / 66.6%, 95.58% | 4.31 / 5.66 | 89.3% / 87.7% |
+| tones only | 86.1%, 98.57% / 84.3%, 97.85% | 1.94 / 2.65 | 94.9% / 94.2% |
+| no breve or horn | 92.9%, 99.29% / 91.8%, 99.13% | 1.00 / 1.39 | 96.5% / 96.8% |
+| 1 wrong tone in 10 | 90.5%, 98.98% / 89.7%, 98.61% | 1.32 / 1.75 | 98.0% / 97.3% |
+
+"Truth in the box" counts the box as offered, with the word as typed in it. Of the mistyped tones, 89.6% /
+88.2% are asked about and 97.4% / 96.3% of those have the truth in the model's best three; 10.4% / 11.8%
+are kept as typed without asking, the model being sure of the wrong tone.
+
+- The selection module gives the throwaway script's numbers exactly, as predicted.
+- The crate's `selection` example and `research.selection --check` agree on every word of the ten runs
+  (231,765 words), as predicted, once scores apart only by rounding count as a tie that table order
+  breaks: before that, 48 words listed their second and third choices the other way round (`ma` and `mã`
+  after `mà` scored −31.506022050951874 and −31.50602205095187).
+- Missed: the words of fully marked comments changed without asking are mostly the comments' own
+  typos put right, not harm. On emotion 43 of 45 put a typo right (`trơi` → `trời`, `cánh của sắt` →
+  `cánh cửa sắt`); 2 are wrong or unclear. On ViHOS 53 of 60 put one right; 7 are wrong or unclear
+  (`sủa` → `sửa` of a barking dog, the interjection `ưi` → `ửi` twice, names and slang). Real harm is
+  about 0.10 and 0.53 per 1,000 words, not 40–60% of 2.15 and 4.53. The same typos in the comments
+  taken as the truth make every "right" figure here somewhat low.

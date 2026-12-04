@@ -6,6 +6,13 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Table::restore_selection` and `Personal::restore_selection` give marks for a run the user selected,
+  typed with some marks or none. A typed letter mark is never dropped and a typed tone never changed
+  without asking. Each word comes with whether it is `sure` (its best spelling holds at least
+  `SURE_CONFIDENCE`, 0.98, and only adds marks) and up to three spellings to offer, the word as typed
+  among them. On emotion and ViHOS comments typed without marks, 69.1% and 66.6% of the words are sure
+  and 97.16% and 95.58% of those right. Typed with every mark, 0.45 and 0.75 words a comment are asked
+  about (`docs/EXPERIMENTS.md`, "Marks for a selected run").
 - `research.prune --marked-words FILE` writes a table with only the marked words of a list. With Ngó
   Sen's spelling list, 22 words added and 59 entries taken off, the small table holds 6,815 marked words
   in place of 30,812 and the same unmarked ones. Against the version 2 small table counted again it
