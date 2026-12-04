@@ -21,15 +21,17 @@ pub const SURE_CONFIDENCE: f64 = 0.98;
 /// One word of a selected run, as [`Table::restore_selection`] leaves it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Selected {
-    /// What to write at once: the best spelling, or the word as typed when the best one would change
-    /// or drop a mark the user typed.
+    /// What to write at once, sure or not: the best spelling when it only adds marks, else the word
+    /// as typed, so a typed tone changes only when the user picks another.
     pub shown: String,
     pub best: String,
     /// Whether `shown` may stay without asking the user.
     pub sure: bool,
-    /// At most three spellings to offer, best first, the word as typed among them.
+    /// At most three spellings to offer, `best` first, the word as typed among them (in `style`'s
+    /// tone placement when the table holds it). None drops a typed letter mark.
     pub choices: Vec<String>,
-    /// The share of the probability the best spelling holds, each spelling scored by its best path.
+    /// The share of the probability the best spelling holds, each spelling scored by its best path;
+    /// 1 for a word kept as typed.
     pub confidence: f64,
 }
 
@@ -37,8 +39,10 @@ impl Table {
     /// Marks for a run the user selected and typed with some marks or none, such as the words between
     /// two punctuation marks. A letter mark the user typed (đ, â, ơ...) is never dropped. A word is
     /// `sure` when its best spelling holds at least [`SURE_CONFIDENCE`] and only adds marks; a typed
-    /// mark is never changed without asking. Words the table does not know stay as typed. Picks the
-    /// same as `research.selection`, which lowercases its input and reads no extras file.
+    /// mark is never changed without asking. A word with nothing to choose from (unknown to the table,
+    /// or no spelling keeps its typed letter marks) or with two tones stays as typed, sure. Words are
+    /// read precomposed (NFC), as the rest of the crate reads them. Picks the same as
+    /// `research.selection`, which lowercases its input and reads no extras file.
     pub fn restore_selection(&self, run: &[&str], style: ToneStyle) -> Vec<Selected> {
         select(Typing::new(self), run, style)
     }
@@ -70,88 +74,131 @@ fn only_adds(typed: &Shape, word: &Shape) -> bool {
     (typed.0 == 0 || typed.0 == word.0) && keeps_letters(&typed.1, &word.1)
 }
 
+/// How many tones a word carries; more than one makes it no Vietnamese word.
+fn tones(word: &str) -> usize {
+    (word.chars())
+        .filter(|c| tone::split_tone(&c.to_string()).0 != 0)
+        .count()
+}
+
+/// One word of the run as the lattice holds it.
+struct Word {
+    typed: Shape,
+    own: Vec<Shape>,
+    /// The candidates that keep the typed letter marks.
+    keeps: Vec<usize>,
+    /// Kept as typed without asking: nothing to choose from, or two tones.
+    as_typed: bool,
+}
+
 fn select(mut typing: Typing<'_>, run: &[&str], style: ToneStyle) -> Vec<Selected> {
     let lower: Vec<String> = run.iter().map(|w| w.to_lowercase()).collect();
-    let typed: Vec<Shape> = lower.iter().map(|w| tone::split_tone(w)).collect();
     let marked = lower.iter().filter(|w| is_marked(w)).count();
     let plain_bonus = if 2 * marked >= run.len() { PLAIN } else { 0.0 };
-    let mut shapes = Vec::with_capacity(run.len());
-    let mut as_typed = Vec::with_capacity(run.len());
-    for (i, word) in run.iter().enumerate() {
-        let plain = tone::strip(&lower[i]);
-        let o = typing.src.options(&plain).unwrap_or_else(|| vec![UNK]);
-        let own: Vec<Shape> = (o.iter())
-            .map(|&id| {
-                tone::split_tone(if id == UNK {
-                    &plain
-                } else {
-                    typing.src.word(id)
-                })
-            })
-            .collect();
-        let keeps: Vec<bool> = own
-            .iter()
-            .map(|s| keeps_letters(&typed[i].1, &s.1))
-            .collect();
-        // With nothing to choose from, the word is kept as typed and its candidates only give context.
-        let unknown = (o.len() == 1 && o[0] == UNK) || !keeps.contains(&true);
-        let bonus = (own.iter().zip(&keeps))
-            .map(|(s, &keep)| match () {
-                _ if unknown || *s == typed[i] => 0.0,
-                _ if !keep => DROPPED,
-                _ if !is_marked(&lower[i]) => -plain_bonus,
-                _ if only_adds(&typed[i], s) => -ADD,
-                _ => -CHANGE,
-            })
-            .collect();
-        typing.push_weighed(word, o, bonus);
-        shapes.push(own);
-        as_typed.push(unknown);
-    }
+    let words: Vec<Word> = (run.iter().zip(&lower))
+        .map(|(word, low)| push_word(&mut typing, word, low, plain_bonus))
+        .collect();
     let path = typing.best_path(true);
     let marginals = typing.max_marginals(0, true);
-    (marginals.iter().enumerate())
-        .map(|(i, mm)| {
-            let spelled = |k: usize| -> (Shape, String) {
-                if as_typed[i] {
-                    (typed[i].clone(), run[i].to_string())
-                } else {
-                    (shapes[i][k].clone(), typing.spell_one(i, k, style))
+    (words.iter().enumerate())
+        .map(|(i, w)| {
+            if w.as_typed {
+                let word = run[i].to_string();
+                let choices = vec![word.clone()];
+                Selected {
+                    shown: word.clone(),
+                    best: word,
+                    sure: true,
+                    choices,
+                    confidence: 1.0,
                 }
-            };
-            let (best_shape, best) = spelled(path[i]);
-            let mut order: Vec<usize> = (0..mm.len()).collect();
-            // Scores apart only by rounding are a tie, which table order breaks, as in research.selection.
-            let key: Vec<f64> = mm.iter().map(|m| (m * 1e9).round_ties_even()).collect();
-            order.sort_by(|&x, &y| key[y].total_cmp(&key[x]));
-            let top = mm[order[0]];
-            let confidence = 1.0 / mm.iter().map(|&m| (m - top).exp()).sum::<f64>();
-            let adds = only_adds(&typed[i], &best_shape);
-            let mut ranked: Vec<(Shape, String)> = Vec::new();
-            for s in order.iter().map(|&k| spelled(k)) {
-                if !ranked.iter().any(|r| r.0 == s.0) {
-                    ranked.push(s);
-                }
-            }
-            if ranked.iter().take(3).any(|r| r.0 == typed[i]) {
-                ranked.truncate(3);
             } else {
-                ranked.truncate(2);
-                ranked.push((typed[i].clone(), run[i].to_string()));
-            }
-            Selected {
-                shown: if adds {
-                    best.clone()
-                } else {
-                    run[i].to_string()
-                },
-                best,
-                sure: adds && confidence >= SURE_CONFIDENCE,
-                choices: ranked.into_iter().map(|r| r.1).collect(),
-                confidence,
+                pick(w, run[i], path[i], &marginals[i], |k| {
+                    typing.spell_one(i, k, style)
+                })
             }
         })
         .collect()
+}
+
+/// Pushes a word with the bonus each candidate takes for how it was typed.
+fn push_word(typing: &mut Typing<'_>, word: &str, low: &str, plain_bonus: f64) -> Word {
+    let typed = tone::split_tone(low);
+    let plain = tone::strip(low);
+    let o = typing.src.options(&plain).unwrap_or_else(|| vec![UNK]);
+    let own: Vec<Shape> = (o.iter())
+        .map(|&id| {
+            tone::split_tone(if id == UNK {
+                &plain
+            } else {
+                typing.src.word(id)
+            })
+        })
+        .collect();
+    let keeps: Vec<usize> = (0..own.len())
+        .filter(|&k| keeps_letters(&typed.1, &own[k].1))
+        .collect();
+    // With nothing to choose from, the candidates only give the other words context.
+    let unknown = (o.len() == 1 && o[0] == UNK) || keeps.is_empty();
+    let bonus = (0..own.len())
+        .map(|k| match &own[k] {
+            s if unknown || *s == typed => 0.0,
+            _ if !keeps.contains(&k) => DROPPED,
+            _ if !is_marked(low) => -plain_bonus,
+            s if only_adds(&typed, s) => -ADD,
+            _ => -CHANGE,
+        })
+        .collect();
+    typing.push_weighed(word, o, bonus);
+    let as_typed = unknown || tones(low) > 1;
+    Word {
+        typed,
+        own,
+        keeps,
+        as_typed,
+    }
+}
+
+/// The pick for a word with candidates to choose from, `best` its candidate on the best path and
+/// `mm` the best score through each candidate.
+fn pick(
+    w: &Word,
+    word: &str,
+    best: usize,
+    mm: &[f64],
+    spell: impl Fn(usize) -> String,
+) -> Selected {
+    // Scores apart only by rounding are a tie, which table order breaks, as in research.selection.
+    let key = |k: usize| (mm[k] * 1e9).round_ties_even();
+    let mut order = w.keeps.clone();
+    order.sort_by(|&x, &y| key(y).total_cmp(&key(x)));
+    // Each spelling counts once, by its best candidate: two placements of one tone are one choice.
+    let mut ranked: Vec<(usize, &Shape)> = vec![(best, &w.own[best])];
+    let mut spellings: Vec<(&Shape, f64)> = Vec::new();
+    for &k in &order {
+        if !ranked.iter().any(|r| *r.1 == w.own[k]) {
+            ranked.push((k, &w.own[k]));
+        }
+        if !spellings.iter().any(|s| *s.0 == w.own[k]) {
+            spellings.push((&w.own[k], mm[k]));
+        }
+    }
+    let lead = mm[order[0]];
+    let confidence = 1.0 / spellings.iter().map(|s| (s.1 - lead).exp()).sum::<f64>();
+    let mut choices: Vec<String> = ranked.iter().take(3).map(|r| spell(r.0)).collect();
+    if !ranked.iter().take(3).any(|r| *r.1 == w.typed) {
+        choices.truncate(2);
+        choices.push(word.to_string());
+    }
+    let adds = only_adds(&w.typed, &w.own[best]);
+    let best = spell(best);
+    Selected {
+        shown: if adds { best.clone() } else { word.to_string() },
+        best,
+        sure: adds && confidence >= SURE_CONFIDENCE,
+        choices,
+        confidence,
+    }
 }
 
 #[cfg(test)]
@@ -182,6 +229,37 @@ mod tests {
         let sure: Vec<bool> = picks.iter().map(|p| p.sure).collect();
         assert_eq!(sure, [true, true, false, true]);
         assert_eq!(picks[2].choices, ["gõ", "gỗ", "gỏ"]);
+    }
+
+    #[test]
+    fn the_box_never_drops_a_typed_letter_mark() {
+        let picked = table().restore_selection(&["gố"], ToneStyle::New);
+        let letters = |w: &str| tone::split_tone(w).1;
+        assert!(
+            picked[0].choices.iter().all(|c| letters(c) == "gô"),
+            "{:?}",
+            picked[0]
+        );
+    }
+
+    #[test]
+    fn a_word_with_nothing_to_choose_from_is_kept_without_asking() {
+        let picked = table().restore_selection(&["gơ", "go"], ToneStyle::New);
+        let want = Selected {
+            shown: "gơ".into(),
+            best: "gơ".into(),
+            sure: true,
+            choices: vec!["gơ".into()],
+            confidence: 1.0,
+        };
+        assert_eq!(picked[0], want);
+    }
+
+    #[test]
+    fn a_word_with_two_tones_is_kept_as_typed() {
+        let picked = table().restore_selection(&["Hòá"], ToneStyle::New);
+        assert_eq!((picked[0].shown.as_str(), picked[0].sure), ("Hòá", true));
+        assert_eq!(picked[0].choices, ["Hòá"]);
     }
 
     #[test]

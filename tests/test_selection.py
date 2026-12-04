@@ -45,3 +45,22 @@ def test_every_typist_spells_back_to_the_letters_typed():
         for word in ("người", "hoà", "đặng", "phím", "ta"):
             typed = typed_as(word, typist, rng)
             assert parts(spell(word, typed)) == typed
+
+
+def test_the_box_never_drops_a_typed_letter_mark():
+    pick = select(tiny(), ["gố"])[0]
+    assert all(c[1] == "gô" for c in pick.choices), pick.choices
+
+
+def test_a_word_with_nothing_to_choose_from_is_kept_without_asking():
+    pick = select(tiny(), ["gơ", "go"])[0]
+    assert (pick.shown, pick.sure, pick.choices, pick.confidence) == (parts("gơ"), True, [parts("gơ")], 1.0)
+
+
+def test_a_word_with_two_tones_is_kept_as_typed():
+    pick = select(tiny(), ["hòá"])[0]
+    assert (pick.sure, pick.choices, pick.confidence) == (True, [pick.shown], 1.0)
+
+
+def test_an_empty_run_gives_nothing():
+    assert select(tiny(), []) == []

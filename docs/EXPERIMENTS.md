@@ -7506,8 +7506,10 @@ Rule: every word may take any spelling with the same letters that keeps its type
 for a marked word that only gains marks, and 10 for one whose typed marks change. A word is changed
 without asking when its best spelling holds at least 0.98 of the probability over its spellings,
 each scored by its best path through the run, and the change only adds marks; otherwise it is asked
-about. The box offers the three best spellings, with the word as typed in the third place when the
-model ranks it lower. The thresholds were chosen on the scoring sets below, so the numbers are not
+about. An unsure word that only gains marks is written with its best spelling while it is asked about;
+one whose typed marks would change stays as typed until the user picks. The box offers the three best
+spellings that keep the typed letter marks, with the word as typed in the third place when the model
+ranks it lower. The thresholds were chosen on the scoring sets below, so the numbers are not
 held out.
 
 Setup: the small table with standard marked words only (`small-v4-standard`, as Ngó Sen ships it),
@@ -7536,7 +7538,7 @@ Results (`research.selection`, both files, logs kept outside the repository):
 | no marks | 69.1%, 97.16% / 66.6%, 95.58% | 4.31 / 5.66 | 89.3% / 87.7% |
 | tones only | 86.1%, 98.57% / 84.3%, 97.85% | 1.94 / 2.65 | 94.9% / 94.2% |
 | no breve or horn | 92.9%, 99.29% / 91.8%, 99.13% | 1.00 / 1.39 | 96.5% / 96.8% |
-| 1 wrong tone in 10 | 90.5%, 98.98% / 89.7%, 98.61% | 1.32 / 1.75 | 98.0% / 97.3% |
+| 1 wrong tone in 10 | 90.6%, 98.98% / 89.7%, 98.61% | 1.32 / 1.75 | 98.0% / 97.3% |
 
 "Truth in the box" counts the box as offered, with the word as typed in it. Of the mistyped tones, 89.6% /
 88.2% are asked about and 97.4% / 96.3% of those have the truth in the model's best three; 10.4% / 11.8%
@@ -7553,3 +7555,12 @@ are kept as typed without asking, the model being sure of the wrong tone.
   (`sủa` → `sửa` of a barking dog, the interjection `ưi` → `ửi` twice, names and slang). Real harm is
   about 0.10 and 0.53 per 1,000 words, not 40–60% of 2.15 and 4.53. The same typos in the comments
   taken as the truth make every "right" figure here somewhat low.
+
+Correction after review: the box could offer a spelling that drops a typed letter mark (`gố` offered
+`gõ`); a word no spelling could keep was asked about with only itself to offer (`gơ` at confidence
+0.625), and a word with two tones lost one (`hòá` came out `hoà`). Now the box holds only spellings that
+keep the typed letter marks, a spelling counts once in the confidence however many placements of its
+tone the table holds, those words stay as typed without asking, and the best spelling always comes
+first. Run again without a new prediction: the crate and `research.selection --check` still agree on all
+231,765 words; three figures move by 0.1 point (emotion, `1 wrong tone in 10`: sure 90.5% → 90.6%, asked
+9.5% → 9.4%; ViHOS, `no breve or horn`: truth in the best 3 92.6% → 92.5%), the rest are unchanged.

@@ -45,6 +45,10 @@ def parts(word):
     return tone, unicodedata.normalize("NFC", "".join(c for c in d if c not in TONES))
 
 
+def tones(word):
+    return sum(c in TONES for c in unicodedata.normalize("NFD", canon(word)))
+
+
 def is_marked(typed):
     return typed != ("", strip_marks(typed[1]))
 
@@ -125,27 +129,39 @@ def max_marginals(steps, end):
 
 def select(m, words):
     """A Pick for each lowercase word of a run as the user typed it."""
+    if not words:
+        return []
     typed = [parts(w) for w in words]
     opts, shapes, bonus = lattice(m, typed, [strip_marks(w) for w in words])
     steps, end = transitions(m, opts, bonus)
     path = best_path(steps, end)
     out = []
-    for t, o, own, k, mm in zip(typed, opts, shapes, path, max_marginals(steps, end)):
-        unknown = (len(o) == 1 and o[0] == UNK) or not any(keeps_letters(t[1], w[1]) for w in own)
-
-        def spelled(j, t=t, own=own, unknown=unknown):
-            return t if unknown else own[j]
-
-        best = spelled(k)
-        # Scores apart only by rounding are a tie, which table order breaks, so the crate offers the same.
-        order = np.argsort(-np.rint(mm * 1e9), kind="stable")
-        confidence = 1.0 / np.exp(mm - mm[order[0]]).sum()
-        sure = confidence >= SURE and only_adds(t, best)
-        ranked = list(dict.fromkeys(spelled(j) for j in order))
-        choices = ranked[:3] if t in ranked[:3] else ranked[:2] + [t]
-        shown = best if only_adds(t, best) else t
-        out.append(Pick(shown, best, sure, choices, confidence, {spelled(j) for j in order[:3]}))
+    for w, t, o, own, k, mm in zip(words, typed, opts, shapes, path, max_marginals(steps, end)):
+        keeps = [j for j, s in enumerate(own) if keeps_letters(t[1], s[1])]
+        # A word with nothing to choose from, or two tones, is kept as typed without asking.
+        if (len(o) == 1 and o[0] == UNK) or not keeps or tones(w) > 1:
+            out.append(Pick(t, t, True, [t], 1.0, {t}))
+            continue
+        out.append(pick(t, own, keeps, k, mm))
     return out
+
+
+def pick(t, own, keeps, k, mm):
+    """The Pick of a word with candidates own, of which keeps keep its typed letter marks."""
+    # Scores apart only by rounding are a tie, which table order breaks, so the crate offers the same.
+    order = sorted(keeps, key=lambda j: -np.rint(mm[j] * 1e9))
+    best = own[k]
+    # Each spelling counts once, by its best candidate: two placements of one tone are one choice.
+    ranked = list(dict.fromkeys([best] + [own[j] for j in order]))
+    top = {}
+    for j in order:
+        top.setdefault(own[j], mm[j])
+    lead = mm[order[0]]
+    confidence = 1.0 / sum(np.exp(v - lead) for v in top.values())
+    sure = confidence >= SURE and only_adds(t, best)
+    choices = ranked[:3] if t in ranked[:3] else ranked[:2] + [t]
+    shown = best if only_adds(t, best) else t
+    return Pick(shown, best, sure, choices, confidence, set(ranked[:3]))
 
 
 def typed_as(word, typist, rng):

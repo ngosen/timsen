@@ -61,7 +61,12 @@ fn word() -> impl Strategy<Value = String> {
         "toi", "da", "go", "phim", "Go", "Ban", "QUY", "hoa", "thuy", "co", "ta", "cua", "Ha",
         "Noi", "gỗ", "Gõ", "hòa", "THUỶ", "cửa", "đi", "đa", "tối", "gỏ", "dã",
     ]);
-    prop_oneof![known.prop_map(str::to_string), "[a-zA-Zđ]{1,6}"]
+    let odd = prop::sample::select(vec!["", "a1", "đ.", "gơ", "gố", "hòá", "ươ"]);
+    prop_oneof![
+        known.prop_map(str::to_string),
+        "[a-zA-Zđ]{1,6}",
+        odd.prop_map(str::to_string),
+    ]
 }
 
 proptest! {
@@ -77,6 +82,10 @@ proptest! {
                 let offered = p.choices.iter().any(|c| shape(c) == shape(typed));
                 prop_assert!(offered, "{typed}: {:?}", p);
                 prop_assert!(p.shown == *typed || only_adds(typed, &p.shown), "{typed}: {:?}", p);
+                let keeps = |c: &String| shape(c).1.chars().count() == shape(typed).1.chars().count()
+                    && only_adds(&shape(typed).1, &shape(c).1);
+                prop_assert!(p.choices.iter().all(keeps), "{typed}: {:?}", p);
+                prop_assert_eq!(shape(&p.choices[0]), shape(&p.best));
                 prop_assert!(!p.sure || p.shown == p.best, "{:?}", p);
                 prop_assert!((0.0..=1.0 + 1e-12).contains(&p.confidence), "{:?}", p);
             }
