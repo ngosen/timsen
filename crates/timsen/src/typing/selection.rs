@@ -31,7 +31,7 @@ pub struct Selected {
     /// tone placement when the table holds it). None drops a typed letter mark.
     pub choices: Vec<String>,
     /// The share of the probability the best spelling holds, each spelling scored by its best path;
-    /// 1 for a word kept as typed.
+    /// 1 for a word with nothing to choose from or with two tones.
     pub confidence: f64,
 }
 
@@ -42,7 +42,7 @@ impl Table {
     /// mark is never changed without asking. A word with nothing to choose from (unknown to the table,
     /// or no spelling keeps its typed letter marks) or with two tones stays as typed, sure. Words are
     /// read precomposed (NFC), as the rest of the crate reads them. Picks the same as
-    /// `research.selection`, which lowercases its input and reads no extras file.
+    /// `research.selection`, which takes lowercase words and reads no extras file.
     pub fn restore_selection(&self, run: &[&str], style: ToneStyle) -> Vec<Selected> {
         select(Typing::new(self), run, style)
     }
@@ -172,6 +172,12 @@ fn pick(
     let key = |k: usize| (mm[k] * 1e9).round_ties_even();
     let mut order = w.keeps.clone();
     order.sort_by(|&x, &y| key(y).total_cmp(&key(x)));
+    // The path never ends on a dropped mark unless extras outweigh the penalty; the box never does.
+    let best = if w.keeps.contains(&best) {
+        best
+    } else {
+        order[0]
+    };
     // Each spelling counts once, by its best candidate: two placements of one tone are one choice.
     let mut ranked: Vec<(usize, &Shape)> = vec![(best, &w.own[best])];
     let mut spellings: Vec<(&Shape, f64)> = Vec::new();
@@ -179,8 +185,9 @@ fn pick(
         if !ranked.iter().any(|r| *r.1 == w.own[k]) {
             ranked.push((k, &w.own[k]));
         }
-        if !spellings.iter().any(|s| *s.0 == w.own[k]) {
-            spellings.push((&w.own[k], mm[k]));
+        match spellings.iter_mut().find(|s| *s.0 == w.own[k]) {
+            Some(s) => s.1 = s.1.max(mm[k]),
+            None => spellings.push((&w.own[k], mm[k])),
         }
     }
     let lead = mm[order[0]];
@@ -253,6 +260,14 @@ mod tests {
             confidence: 1.0,
         };
         assert_eq!(picked[0], want);
+    }
+
+    #[test]
+    fn a_word_with_nothing_to_choose_from_does_not_tip_a_tie() {
+        // Pinned on the same run in tests/test_selection.py.
+        let run = ["nguoi", "tôi", "go", "quy", "gơ"];
+        let picked = table().restore_selection(&run, ToneStyle::New);
+        assert_eq!(picked[2].choices, ["gỗ", "gõ", "go"]);
     }
 
     #[test]

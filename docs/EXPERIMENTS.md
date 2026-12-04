@@ -7508,7 +7508,7 @@ without asking when its best spelling holds at least 0.98 of the probability ove
 each scored by its best path through the run, and the change only adds marks; otherwise it is asked
 about. An unsure word that only gains marks is written with its best spelling while it is asked about;
 one whose typed marks would change stays as typed until the user picks. The box offers the three best
-spellings that keep the typed letter marks, with the word as typed in the third place when the model
+spellings that keep the typed letter marks, with the word as typed in the last place when the model
 ranks it lower. The thresholds were chosen on the scoring sets below, so the numbers are not
 held out.
 
@@ -7564,3 +7564,9 @@ tone the table holds, those words stay as typed without asking, and the best spe
 first. Run again without a new prediction: the crate and `research.selection --check` still agree on all
 231,765 words; three figures move by 0.1 point (emotion, `1 wrong tone in 10`: sure 90.5% → 90.6%, asked
 9.5% → 9.4%; ViHOS, `no breve or horn`: truth in the best 3 92.6% → 92.5%), the rest are unchanged.
+
+A second review found Rust and Python breaking one exact tie differently (Python penalized every candidate
+of a word with nothing to choose from, the crate none) and Python dropping the second tone of a two-tone
+word, which `--check` then accepted; both fixed, with the best spelling kept to one that keeps the typed
+letter marks even when extras outweigh the penalty. Predicted before running, and so: 0 words differ on
+all ten runs, and every figure above is unchanged.

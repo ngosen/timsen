@@ -39,9 +39,10 @@ DROPPED = -1e6
 
 
 def parts(word):
-    """(tone, letters without the tone) of a lowercase word, wherever the tone was placed."""
+    """(tone, letters without the tone) of a lowercase word, wherever the tone was placed; a word
+    with two tones keeps both, so it matches no Vietnamese word."""
     d = unicodedata.normalize("NFD", canon(word))
-    tone = next((c for c in d if c in TONES), "")
+    tone = "".join(c for c in d if c in TONES)
     return tone, unicodedata.normalize("NFC", "".join(c for c in d if c not in TONES))
 
 
@@ -81,6 +82,10 @@ def lattice(m, typed, plain):
     bonus = []
     for t, own in zip(typed, shapes):
         b = np.zeros(len(own))
+        if not any(keeps_letters(t[1], w[1]) for w in own):
+            # Nothing to choose from: the candidates only give the other words context.
+            bonus.append(b)
+            continue
         for k, w in enumerate(own):
             if not keeps_letters(t[1], w[1]):
                 b[k] = DROPPED
@@ -129,7 +134,7 @@ def max_marginals(steps, end):
 
 def select(m, words):
     """A Pick for each lowercase word of a run as the user typed it."""
-    if not words:
+    if len(words) == 0:
         return []
     typed = [parts(w) for w in words]
     opts, shapes, bonus = lattice(m, typed, [strip_marks(w) for w in words])
@@ -150,12 +155,12 @@ def pick(t, own, keeps, k, mm):
     """The Pick of a word with candidates own, of which keeps keep its typed letter marks."""
     # Scores apart only by rounding are a tie, which table order breaks, so the crate offers the same.
     order = sorted(keeps, key=lambda j: -np.rint(mm[j] * 1e9))
-    best = own[k]
+    best = own[k if k in keeps else order[0]]
     # Each spelling counts once, by its best candidate: two placements of one tone are one choice.
     ranked = list(dict.fromkeys([best] + [own[j] for j in order]))
     top = {}
     for j in order:
-        top.setdefault(own[j], mm[j])
+        top[own[j]] = max(top.get(own[j], -np.inf), mm[j])
     lead = mm[order[0]]
     confidence = 1.0 / sum(np.exp(v - lead) for v in top.values())
     sure = confidence >= SURE and only_adds(t, best)

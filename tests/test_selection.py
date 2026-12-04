@@ -64,3 +64,14 @@ def test_a_word_with_two_tones_is_kept_as_typed():
 
 def test_an_empty_run_gives_nothing():
     assert select(tiny(), []) == []
+
+
+def test_a_word_with_nothing_to_choose_from_scores_no_differently_from_the_crate():
+    # Pinned on the same run in the crate: an offset on all of gơ's candidates once broke the tie.
+    pick = select(tiny(), ["nguoi", "tôi", "go", "quy", "gơ"])[2]
+    assert pick.choices == [parts(w) for w in ["gỗ", "gõ", "go"]]
+
+
+def test_two_tones_stay_apart_from_one():
+    assert parts("hòá") != parts("hoà")
+    assert select(tiny(), ["hòá"])[0].shown == parts("hòá")
