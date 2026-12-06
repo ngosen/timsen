@@ -4,7 +4,7 @@ from collections import Counter
 import pytest
 
 from research.fetch_names import names_in
-from research.names import Names, share, trusted
+from research.names import Names, main, share, trusted
 
 
 def test_trusted_takes_the_reading_the_corpora_use():
@@ -42,6 +42,19 @@ def test_share_must_be_from_0_to_1():
     for text in ("nan", "-0.1", "1.5", "inf"):
         with pytest.raises(ValueError):
             share(text)
+
+
+def test_a_bad_share_stops_before_writing_anything(tmp_path, monkeypatch):
+    names = tmp_path / "names.txt"
+    names.write_text("Hà Nội\n", encoding="utf-8")
+    counts = tmp_path / "counts.tsv"
+    counts.write_text("kept\n", encoding="utf-8")
+    argv = ["names", str(tmp_path / "out.txt"), str(names), "--corpora", "no-such-corpus"]
+    monkeypatch.setattr("sys.argv", argv + ["--counts", str(counts), "--capital-share", "nan"])
+    with pytest.raises(ValueError):
+        main()
+    assert counts.read_text(encoding="utf-8") == "kept\n"
+    assert not (tmp_path / "out.txt").exists()
 
 
 def test_count_file_counts_lower_case_uses(tmp_path):
