@@ -6,6 +6,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Completer::next_words` gives the offered words seen after a context, by the table and what was
+  learned, each with its score there, best first: a box before a letter is typed. On chat
+  typed without marks, showing two rows when the first word scores at least 0.2 shows the box
+  before 21% of the words, the word is in those rows 27% of the times, and keys saved rise by 1.4
+  points; `effort_eval --next ROWS --next-share S` measures it.
 - `Completer::with_floor` leaves out, when what was typed is itself an offered word, the words
   counted far fewer times than it (`nhân` → nhâng), so a finished word is not shown rare longer ones.
 - `Completer::whole_words` gives the offered words with exactly the letters typed (`ha` → hà, hạ)
