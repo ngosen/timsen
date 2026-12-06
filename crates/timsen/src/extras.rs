@@ -40,7 +40,8 @@ pub(crate) fn case_of(typed: &str, starts_sentence: bool, before: Option<&str>) 
 /// A list of runs, indexed by their letters without marks.
 #[derive(Default)]
 pub(crate) struct Phrases {
-    runs: Vec<Vec<String>>,
+    /// Each run with its words split by single spaces: one allocation a run, not one a word.
+    runs: Vec<Box<str>>,
     /// Hash of the unmarked words -> where the marked words are: run and first word. `None` when two
     /// entries read the same letters differently, or two letter sequences share the hash.
     index: HashMap<u64, Option<(u32, u32)>>,
@@ -56,13 +57,14 @@ fn key(plain: &[String]) -> u64 {
 
 impl Phrases {
     /// Every `k`-word window of every run, or with `k` of `None` every whole run.
-    fn new(runs: Vec<Vec<String>>, k: Option<usize>) -> Phrases {
+    fn new(runs: Vec<Box<str>>, k: Option<usize>) -> Phrases {
         let mut p = Phrases {
             runs,
             ..Phrases::default()
         };
         let mut lengths = Vec::new();
         for (r, run) in p.runs.iter().enumerate() {
+            let run: Vec<&str> = run.split(' ').collect();
             let n = k.unwrap_or(run.len());
             if n == 0 || run.len() < n {
                 continue;
@@ -78,7 +80,11 @@ impl Phrases {
                     Entry::Occupied(mut e) => {
                         let same = e.get().is_some_and(|(r0, s0)| {
                             let (r0, s0) = (r0 as usize, s0 as usize);
-                            p.runs[r0].get(s0..s0 + n) == Some(marked)
+                            p.runs[r0]
+                                .split(' ')
+                                .skip(s0)
+                                .take(n)
+                                .eq(marked.iter().copied())
                         });
                         if !same {
                             e.insert(None);
@@ -95,10 +101,12 @@ impl Phrases {
     }
 
     /// The marked words for `plain`, unless no entry or two entries read them.
-    fn get(&self, plain: &[String]) -> Option<&[String]> {
+    fn get(&self, plain: &[String]) -> Option<Vec<&str>> {
         let (r, s) = (*self.index.get(&key(plain))?)?;
-        let marked = self.runs[r as usize].get(s as usize..s as usize + plain.len())?;
-        let same = marked.iter().zip(plain).all(|(m, p)| tone::strip(m) == *p);
+        let run = self.runs[r as usize].split(' ');
+        let marked: Vec<&str> = run.skip(s as usize).take(plain.len()).collect();
+        let same = marked.len() == plain.len()
+            && marked.iter().zip(plain).all(|(m, p)| tone::strip(m) == *p);
         same.then_some(marked)
     }
 
@@ -148,10 +156,8 @@ impl<R: BufRead> Lines<R> {
         Ok(out)
     }
 
-    fn runs(&mut self, n: usize) -> Result<Vec<Vec<String>>, Error> {
-        (0..n)
-            .map(|_| Ok(self.next()?.split(' ').map(str::to_string).collect()))
-            .collect()
+    fn runs(&mut self, n: usize) -> Result<Vec<Box<str>>, Error> {
+        (0..n).map(|_| Ok(self.next()?.into())).collect()
     }
 }
 
@@ -230,6 +236,11 @@ impl Extras {
             .unwrap_or(self.cap_default)
     }
 
+    /// The marked words of the name with the letters `plain`.
+    pub(crate) fn name(&self, plain: &[String]) -> Option<&[String]> {
+        self.names.get(plain)
+    }
+
     pub(crate) fn has_lists(&self) -> bool {
         !self.sayings.is_empty() || !self.names.is_empty()
     }
@@ -253,7 +264,7 @@ impl Extras {
                 }
                 if let Some(marked) = self.names.get(window) {
                     for (k, w) in marked.iter().enumerate() {
-                        out[i + k] = Some(w.clone());
+                        out[i + k] = Some((*w).to_string());
                     }
                     i += n;
                     continue 'names;
@@ -266,7 +277,7 @@ impl Extras {
             for i in 0..=plain.len() - k {
                 if let Some(marked) = self.sayings.get(&plain[i..i + k]) {
                     for (j, w) in marked.iter().enumerate() {
-                        out[i + j] = Some(w.clone());
+                        out[i + j] = Some((*w).to_string());
                     }
                 }
             }
@@ -279,11 +290,8 @@ impl Extras {
 mod tests {
     use super::*;
 
-    fn runs(lines: &[&str]) -> Vec<Vec<String>> {
-        lines
-            .iter()
-            .map(|l| l.split(' ').map(str::to_string).collect())
-            .collect()
+    fn runs(lines: &[&str]) -> Vec<Box<str>> {
+        lines.iter().map(|&l| l.into()).collect()
     }
 
     fn plain(s: &str) -> Vec<String> {
@@ -312,7 +320,7 @@ mod tests {
         assert_eq!(p.get(&plain("van lang")), None);
         assert_eq!(
             p.get(&plain("nguyen van lang")),
-            Some(&plain("nguyễn văn lang")[..])
+            Some("nguyễn văn lang".split(' ').collect())
         );
         assert_eq!(p.lengths, [3, 2]);
     }
@@ -322,7 +330,7 @@ mod tests {
         let p = Phrases::new(runs(&["có công mài sắt có ngày nên kim"]), Some(4));
         assert_eq!(
             p.get(&plain("sat co ngay nen")),
-            Some(&plain("sắt có ngày nên")[..])
+            Some("sắt có ngày nên".split(' ').collect())
         );
         assert_eq!(p.get(&plain("co cong mai")), None);
     }
