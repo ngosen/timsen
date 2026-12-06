@@ -13,6 +13,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   caller can give marks there where it would leave a guess alone, such as a sentence's first word.
 - `Table::listed_name` gives the marks of the listed name spelled with some letters, so a caller can
   tell a word pair it offers is a name and write it with capitals (`Việt Nam`).
+- `Table::set_extras` loads another extras file into a table already shared, so a program can turn
+  the sayings on or off while it runs; typing begun before keeps the file it began with.
 - `Completer::next_words` gives the offered words seen after a context, by the table and what was
   learned, each with its score there, best first: a box before a letter is typed. On chat
   typed without marks, showing two rows when the first word scores at least 0.2 shows the box
