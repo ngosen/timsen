@@ -2,7 +2,9 @@ import gzip
 from collections import Counter
 
 from research.fetch_names import names_in
-from research.names import Names, trusted
+import pytest
+
+from research.names import Names, share, trusted
 
 
 def test_trusted_takes_the_reading_the_corpora_use():
@@ -33,6 +35,13 @@ def test_trusted_can_keep_only_names_written_with_capitals():
     assert sorted(trusted(index, seen)) == ["hà nội", "hỗ trợ"]
     assert trusted(index, seen, lower, capital_share=0.9) == ["hà nội"]
     assert trusted(index, seen, lower, capital_share=0.95) == []
+
+
+def test_share_must_be_from_0_to_1():
+    assert share("0.5") == 0.5
+    for text in ("nan", "-0.1", "1.5", "inf"):
+        with pytest.raises(ValueError):
+            share(text)
 
 
 def test_count_file_counts_lower_case_uses(tmp_path):

@@ -123,6 +123,15 @@ def trusted(index, seen, lower=None, capital_share=0.0):
     return out
 
 
+def share(text):
+    """`text` as a share from 0 to 1."""
+    value = float(text)
+    # Written so that nan fails too.
+    if not 0 <= value <= 1:
+        raise ValueError(f"share must be from 0 to 1, not {text}")
+    return value
+
+
 def main():
     """usage: python -m research.names OUT NAMES... --corpora NAME... [--capital-share S]
     [--counts TSV]  (keeps the trusted names; TSV gets each listed reading's capital and lower-case
@@ -148,7 +157,7 @@ def main():
         with open(options["--counts"], "w", encoding="utf-8") as f:
             for reading in sorted(set(seen) | set(lower)):
                 f.write(f"{' '.join(reading[1])}\t{seen[reading]}\t{lower[reading]}\n")
-    names = trusted(index, seen, lower, float(options.get("--capital-share", 0.0)))
+    names = trusted(index, seen, lower, share(options.get("--capital-share", "0")))
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(names) + "\n")
     print(f"{len(index):,} listed, {len(names):,} trusted")
