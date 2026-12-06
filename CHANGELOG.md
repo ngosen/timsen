@@ -90,6 +90,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- An extras file with no capital counts, such as a list of names alone, no longer keeps a share for
+  every word of the table: on a small table that saves about the memory of one float per word.
 - Tables are no longer counted from OpenSubtitles, which has no licence a Linux distribution can
   accept; the version 2 tables (`table-small-v2`, `table-large-v2`) use Wikipedia and FineWeb-2
   forum, technology and dialogue pages only. Against version 1 they score 0.76 and 0.92 points

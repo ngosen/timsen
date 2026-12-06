@@ -177,7 +177,12 @@ impl Extras {
         }
         let h = lines.header("capitals", 2)?;
         let (n, cap_default) = (count(&h[0])?, log_share(&h[1])?);
-        let mut cap_logp = vec![cap_default; table.len()];
+        // A file of names alone keeps no share per word: every word gets the default.
+        let mut cap_logp = if n == 0 {
+            Vec::new()
+        } else {
+            vec![cap_default; table.len()]
+        };
         for _ in 0..n {
             let line = lines.next()?;
             let (word, v) = line
@@ -288,6 +293,16 @@ mod tests {
         assert_eq!(case_of("Nam", true), None);
         assert_eq!(case_of("NAM", false), None);
         assert_eq!(case_of("A", false), Some(true));
+    }
+
+    #[test]
+    fn a_file_of_names_alone_keeps_no_share_per_word() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tiny.timsen");
+        let table = crate::Table::open(path).unwrap();
+        let file = "timsen-extras 1\ncapitals 0 0\nsayings 4 0\nnames 1\ngỗ bán\n";
+        let extras = Extras::read(&table, file.as_bytes()).unwrap();
+        assert!(extras.cap_logp.is_empty());
+        assert_eq!(extras.capital(1), 0.0);
     }
 
     #[test]
