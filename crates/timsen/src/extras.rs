@@ -237,7 +237,7 @@ impl Extras {
     }
 
     /// The marked words of the name with the letters `plain`.
-    pub(crate) fn name(&self, plain: &[String]) -> Option<&[String]> {
+    pub(crate) fn name(&self, plain: &[String]) -> Option<Vec<&str>> {
         self.names.get(plain)
     }
 
