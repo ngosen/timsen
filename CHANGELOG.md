@@ -9,6 +9,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 - `research.names --capital-share S` keeps only the names the corpora write with capitals at least
   `S` of the time mid-sentence, so ordinary words that are also titles on Wikidata (`hỗ trợ`) drop
   out; `--counts TSV` writes each listed reading's capital and lower-case uses.
+- `Typing::listed` and `Run::listed` say which syllables a listed name or saying respells, so a
+  caller can give marks there where it would leave a guess alone, such as a sentence's first word.
+- `Table::listed_name` gives the marks of the listed name spelled with some letters, so a caller can
+  tell a word pair it offers is a name and write it with capitals (`Việt Nam`).
 - `Completer::next_words` gives the offered words seen after a context, by the table and what was
   learned, each with its score there, best first: a box before a letter is typed. On chat
   typed without marks, showing two rows when the first word scores at least 0.2 shows the box
@@ -93,6 +97,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- A listed name or saying is kept as one string, split when a match is read, not one string a word.
+  Ngó Sen's list of 15,625 names takes 2.0 MB once loaded on its table, in place of 4.7 MB.
 - Tables are no longer counted from OpenSubtitles, which has no licence a Linux distribution can
   accept; the version 2 tables (`table-small-v2`, `table-large-v2`) use Wikipedia and FineWeb-2
   forum, technology and dialogue pages only. Against version 1 they score 0.76 and 0.92 points
