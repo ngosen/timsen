@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Table::saying_rest` gives the words that finish the one listed saying the last words typed come
+  from, so a caller can offer the rest of a saying once its first words are typed. Of the 21,501
+  sayings of five words or more in Ngó Sen's list, its first four words give the right rest for
+  19,841 and a wrong one for none; the others share their first words with another saying.
 - `research.names --capital-share S` keeps only the names the corpora write with capitals at least
   `S` of the time mid-sentence, so ordinary words that are also titles on Wikidata (`hỗ trợ`) drop
   out; `--counts TSV` writes each listed reading's capital and lower-case uses.
