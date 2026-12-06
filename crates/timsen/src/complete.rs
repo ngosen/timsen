@@ -112,8 +112,9 @@ impl Completer {
 
     /// Leaves out, when what was typed is itself a word the box offers, the words counted fewer
     /// than `1 / ratio` times as often as it (`nhân` → nhâng), so a finished word is not shown
-    /// rare longer ones. Words seen after the context stay. Only [`Completer::complete`], [`Completer::complete_learned`] and
-    /// [`Completer::complete_boosted`] change; a ratio that is not positive leaves out nothing.
+    /// rare longer ones. Words seen after the context stay. Only [`Completer::complete`],
+    /// [`Completer::complete_learned`] and [`Completer::complete_boosted`] change; a ratio that is
+    /// not positive leaves out nothing.
     pub fn with_floor(mut self, ratio: f64) -> Completer {
         self.floor = if ratio > 0.0 { ratio } else { 0.0 };
         self
