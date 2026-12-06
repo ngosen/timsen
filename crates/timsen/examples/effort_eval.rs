@@ -130,7 +130,7 @@ struct Options {
     /// The rows that can be taken before the first letter, from `Completer::next_words`; 0 shows
     /// no box there.
     next: usize,
-    /// How sure the first of those words must be for that box to show.
+    /// How high the first of those words must score for that box to show.
     next_share: f64,
     /// Share of the words typed with one slip of the finger and left so; with `habits`, the share of
     /// the words the typist slips on by habit, always the same way, in half of the times typed.
@@ -544,7 +544,8 @@ impl Pass<'_> {
         base: usize,
         (rows_seen, t): (&mut Vec<String>, &mut Totals),
     ) -> Option<Taken> {
-        if self.options.next == 0 {
+        // The arm with no box has none before a letter either.
+        if self.options.next == 0 || self.options.rows == 0 {
             return None;
         }
         let next = (self.completer).next_words(personal, context, self.options.next, STYLE);

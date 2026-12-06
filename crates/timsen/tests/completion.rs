@@ -159,6 +159,11 @@ fn the_next_words_are_those_seen_after_the_context() {
     }
     let learned = c.next_words(&p, &["bàn"], 3, ToneStyle::New);
     assert!(learned.iter().any(|w| w.0 == "gỗ"), "{learned:?}");
+    // A word neither the table nor the user knows says nothing of what follows.
+    for _ in 0..3 {
+        p.learn(&[Some("zùa"), Some("mẽ")]);
+    }
+    assert!(c.next_words(&p, &["xừa"], 3, ToneStyle::New).is_empty());
 }
 
 #[test]

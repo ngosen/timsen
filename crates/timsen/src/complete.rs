@@ -186,8 +186,9 @@ impl Completer {
     }
 
     /// Up to `n` words the box offers that were seen after `context`, by the table and what was
-    /// learned, each with its chance after the context, most likely first; none with no context.
-    /// For the box before a letter is typed: the caller decides how sure the first must be.
+    /// learned, each with its score after the context, best first; none with no context or after
+    /// an unknown word. For the box before a letter is typed: the caller decides how high the
+    /// first must score. Scores back off from trigrams to bigrams, so they need not sum to one.
     pub fn next_words(
         &self,
         personal: &Personal,
@@ -201,6 +202,10 @@ impl Completer {
             return Vec::new();
         }
         let (u, v) = source.context_ids(context);
+        // Unknown words share one id, so their followers belong to none of them.
+        if v == UNK {
+            return Vec::new();
+        }
         let offered = |id: u32| match self.plain.get(id as usize) {
             Some(p) => !p.is_empty(),
             None => !source.new_plain(id).is_empty(),
