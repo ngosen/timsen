@@ -6,6 +6,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Typing::listed` and `Run::listed` say which syllables a listed name or saying respells, so a
+  caller can give marks there where it would leave a guess alone, such as a sentence's first word.
 - `Completer::next_words` gives the offered words seen after a context, by the table and what was
   learned, each with its score there, best first: a box before a letter is typed. On chat
   typed without marks, showing two rows when the first word scores at least 0.2 shows the box
