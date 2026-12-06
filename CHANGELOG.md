@@ -7,8 +7,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 ### Added
 
 - `Completer::next_words` gives the offered words seen after a context, by the table and what was
-  learned, each with its chance there, most likely first: a box before a letter is typed. On chat
-  typed without marks, showing two rows when the first word's chance is at least 0.2 shows the box
+  learned, each with its score there, best first: a box before a letter is typed. On chat
+  typed without marks, showing two rows when the first word scores at least 0.2 shows the box
   before 21% of the words, the word is in those rows 27% of the times, and keys saved rise by 1.4
   points; `effort_eval --next ROWS --next-share S` measures it.
 - `Completer::with_floor` leaves out, when what was typed is itself an offered word, the words
