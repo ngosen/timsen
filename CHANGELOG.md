@@ -6,6 +6,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Completer::whole_words` gives the offered words with exactly the letters typed (`ha` → hà, hạ)
+  and how much of the weight after a context goes to them among the offered words that grow from
+  those letters (hai, hay), with what was learned and the completer's rule applied. Ngó Sen offers
+  only those spellings for a sentence's plain first word, and puts one first only when the letters
+  are more likely a whole word than the start of a longer one.
 - `Table::restore_selection` and `Personal::restore_selection` give marks for a run the user selected,
   typed with some marks or none. A typed letter mark is never dropped and a typed tone never changed
   without asking. Each word comes with whether it is `sure` (its best spelling holds at least
