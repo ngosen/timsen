@@ -6,6 +6,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `research.names --capital-share S` keeps only the names the corpora write with capitals at least
+  `S` of the time mid-sentence, so ordinary words that are also titles on Wikidata (`hỗ trợ`) drop
+  out; `--counts TSV` writes each listed reading's capital and lower-case uses.
 - `Typing::listed` and `Run::listed` say which syllables a listed name or saying respells, so a
   caller can give marks there where it would leave a guess alone, such as a sentence's first word.
 - `Table::listed_name` gives the marks of the listed name spelled with some letters, so a caller can

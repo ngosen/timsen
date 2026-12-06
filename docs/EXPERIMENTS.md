@@ -7570,3 +7570,39 @@ of a word with nothing to choose from, the crate none) and Python dropping the s
 word, which `--check` then accepted; both fixed, with the best spelling kept to one that keeps the typed
 letter marks even when extras outweigh the penalty. Predicted before running, and so: 0 words differ on
 all ten runs, and every figure above is unchanged.
+
+## 2026-12-06 · Names the corpora write with capitals
+
+Question: the trusted names hold Wikidata titles that are also ordinary words (`hỗ trợ`, `khả năng`,
+`thành phố`). Matched only when typed with capitals they do little harm, but a caller cannot treat a
+listed pair as one to write with capitals, as Ngó Sen's suggestion box wants for `Việt` → `Việt Nam`.
+How many trusted names do the corpora write with capitals mid-sentence, and what does keeping only
+those cost in names typed without marks?
+
+Setup: `research.names trusted.txt people.txt places.txt --corpora wiki forum tech dialogue --counts
+counts.tsv` counts, beside the capitalized uses, the uses of each listed reading written in lower case
+mid-sentence. A name's capital share is capital uses over both. Then Ngó Sen's engine, on the version 2
+small table, types every fifth trusted name (3,125) without marks, each word capitalized, after
+`toi gap`, with each list loaded as a names-only extras file.
+
+Prediction, before counting:
+
+- the list without a share is `trusted.txt` byte for byte;
+- 65–80% of the names have a share of at least 0.9;
+- `hỗ trợ`, `khả năng`, `lực lượng`, `hạnh phúc`, `thiết kế`, `búp bê` and `thành phố` fall below 0.5;
+  `việt nam`, `hà nội`, `sài gòn`, `đà nẵng`, `nhật bản` and `hoa kỳ` stay above 0.9;
+- names right: 3,030–3,045 with the 0.5 list, 3,005–3,030 with the 0.9 list.
+
+Result: the list without a share is `trusted.txt` byte for byte. Shares: 15,170 names (97.1%) at 0.5 or
+more, 14,925 at 0.7, 14,719 at 0.8, 14,295 (91.5%) at 0.9, 13,783 at 0.95. The ordinary words have
+shares of 0.000 (`khả năng`) to 0.029 (`búp bê`), `thành phố` 0.005; the names 0.962 (`đà nẵng`) to
+0.999 (`hoa kỳ`). Names right of 3,125: 2,712 with no list, 3,046 with the whole list, 3,031 with the
+0.5 list, 2,998 with the 0.9 list.
+
+Against the prediction: the ordinary words and the names fell where predicted, and the 0.5 list inside
+its range. Missed: 91.5% of the names reach 0.9, not 65–80%; and the 0.9 list keeps fewer names right
+than predicted (2,998, below 3,005). Between 0.5 and 0.9 the names are mostly real (`bình định` 0.76,
+`lan hương` 0.89, `ngộ không` 0.87) with a few words of two senses (`đồng tâm` 0.58).
+
+Conclusion: a share of 0.5 drops the ordinary words for 0.5 points of names typed without marks, and
+leaves a list a caller can write with capitals; 0.9 costs three times as much.
