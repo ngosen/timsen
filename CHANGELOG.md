@@ -6,6 +6,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Completer::with_floor` leaves out, when what was typed is itself an offered word, the words
+  counted far fewer times than it (`nhân` → nhâng), so a finished word is not shown rare longer ones.
 - `Completer::whole_words` gives the offered words with exactly the letters typed (`ha` → hà, hạ)
   and how much of the weight after a context goes to them among the offered words that grow from
   those letters (hai, hay), with what was learned and the completer's rule applied. Ngó Sen offers
