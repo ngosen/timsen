@@ -112,6 +112,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- A one-letter word in a heading typed in capitals counted as a capital mid-sentence, so a listed
+  name could match there: `nen CHU Y VUONG mac` came out `nên CHU Ý VƯƠNG mắc` with the names list.
+  A one-letter capital after a word in capitals now says nothing about case, in the crate and in
+  `research.text.cased_segments` alike.
 - `research.prune --bytes` kept every n-gram when the budget had room for none, and could write a
   file over the budget when many n-grams weighed the same as the last one kept.
 - A table written from the same model is now the same file on every machine: the floats it stores

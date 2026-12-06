@@ -82,18 +82,21 @@ def cased_segments(line):
         # Lower-casing changed the length (rare letters outside Vietnamese): positions would not line up.
         yield from ((run, [None] * len(run)) for run in segments(line))
         return
-    run, flags, start = [], [], True
+    run, flags, start, prev = [], [], True, ""
     # Tokens come from the lower-cased text, exactly as segments() splits it; case is read back by position.
     for m in TOKEN.finditer(low):
         tok, orig = m.group(), text[m.start() : m.end()]
         if WORD.match(tok):
+            # A one-letter capital after a word in capitals is part of a heading (CHÚ Ý).
+            heading = len(orig) == 1 and orig.isupper() and len(prev) > 1 and prev.isupper()
             run.append(tok)
-            flags.append(None if start or (len(orig) > 1 and orig.isupper()) else orig[0].isupper())
-            start = False
+            flags.append(None if start or heading or (len(orig) > 1 and orig.isupper()) else orig[0].isupper())
+            start, prev = False, orig
             continue
         if run:
             yield run, flags
             run, flags = [], []
+        prev = ""
         if tok in SENTENCE_START:
             start = True
     if run:

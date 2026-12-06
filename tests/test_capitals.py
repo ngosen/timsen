@@ -23,6 +23,12 @@ def test_cased_segments_split_like_segments():
     assert [run for run, _ in cased_segments(line)] == list(segments(line))
 
 
+def test_a_letter_in_a_heading_is_not_flagged():
+    flags = [f for _, fl in cased_segments("nên CHÚ Ý mưa, ông Ý nói") for f in fl]
+    # nên chú ý mưa | ông ý nói
+    assert flags == [None, None, None, False, False, True, False]
+
+
 def test_only_a_capital_mid_sentence_is_flagged():
     line = "Hôm qua ông Nguyễn nói: Tôi đi. HÀ NỘI mưa"
     flags = [f for _, fl in cased_segments(line) for f in fl]
