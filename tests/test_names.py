@@ -1,3 +1,4 @@
+import gzip
 from collections import Counter
 
 from research.fetch_names import names_in
@@ -21,6 +22,30 @@ def test_trusted_takes_the_reading_the_corpora_use():
         }
     )
     assert sorted(trusted(index, seen)) == ["hà nội", "văn lang", "đông đức"]
+
+
+def test_trusted_can_keep_only_names_written_with_capitals():
+    index = Names(["Hà Nội", "Hỗ Trợ"]).index
+    key = {k[0]: k for k in index}
+    seen = Counter({(key["ha"], ("hà", "nội")): 90, (key["ho"], ("hỗ", "trợ")): 20})
+    # The same words in lower case mid-sentence: an ordinary word, not a name.
+    lower = Counter({(key["ha"], ("hà", "nội")): 10, (key["ho"], ("hỗ", "trợ")): 900})
+    assert sorted(trusted(index, seen)) == ["hà nội", "hỗ trợ"]
+    assert trusted(index, seen, lower, capital_share=0.9) == ["hà nội"]
+    assert trusted(index, seen, lower, capital_share=0.95) == []
+
+
+def test_count_file_counts_lower_case_uses(tmp_path):
+    from research import names as module
+
+    path = tmp_path / "c.txt.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write("tôi ở Hà Nội và hà nội\nnói hỗ trợ\n")
+    index = Names(["Hà Nội", "Hỗ Trợ"]).index
+    module._init(set(index))
+    seen, lower = module.count_file(path)
+    assert seen == Counter({(("ha", "noi"), ("hà", "nội")): 1})
+    assert lower == Counter({(("ha", "noi"), ("hà", "nội")): 1, (("ho", "tro"), ("hỗ", "trợ")): 1})
 
 
 def test_names_in_splits_parts_and_drops_notes():

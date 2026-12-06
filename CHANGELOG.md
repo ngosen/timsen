@@ -6,6 +6,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `research.names --capital-share S` keeps only the names the corpora write with capitals at least
+  `S` of the time mid-sentence, so ordinary words that are also titles on Wikidata (`hỗ trợ`) drop
+  out; `--counts TSV` writes each listed reading's capital and lower-case uses.
 - `Completer::next_words` gives the offered words seen after a context, by the table and what was
   learned, each with its score there, best first: a box before a letter is typed. On chat
   typed without marks, showing two rows when the first word scores at least 0.2 shows the box
