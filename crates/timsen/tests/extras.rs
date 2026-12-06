@@ -145,6 +145,18 @@ fn a_run_lists_only_the_syllables_it_shows() {
 }
 
 #[test]
+fn listed_name_gives_the_marks_of_the_name_with_those_letters() {
+    let t = table_with_extras();
+    let name = |words: &[&str], style| t.listed_name(words, style);
+    assert_eq!(name(&["Ha", "Noi"], ToneStyle::New), Some(words("hà nội")));
+    assert_eq!(name(&["hả", "nói"], ToneStyle::New), Some(words("hà nội")));
+    assert_eq!(name(&["ha"], ToneStyle::New), None);
+    assert_eq!(name(&["toi", "go"], ToneStyle::New), None);
+    let plain = Table::open(fixture("tiny.timsen")).unwrap();
+    assert_eq!(plain.listed_name(&["ha", "noi"], ToneStyle::New), None);
+}
+
+#[test]
 fn a_broken_extras_file_is_an_error_and_changes_nothing() {
     let mut t = Table::open(fixture("tiny.timsen")).unwrap();
     let good = std::fs::read_to_string(fixture("tiny.extras")).unwrap();
