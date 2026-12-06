@@ -1,9 +1,9 @@
 import gzip
 from collections import Counter
 
-from research.fetch_names import names_in
 import pytest
 
+from research.fetch_names import names_in
 from research.names import Names, share, trusted
 
 
