@@ -18,11 +18,20 @@ const MAX_LINES: usize = 10_000_000;
 /// case mid-sentence, `None` when its case says nothing (it starts a sentence, or is all capitals).
 pub(crate) type Case = Option<bool>;
 
-pub(crate) fn case_of(typed: &str, starts_sentence: bool) -> Case {
-    let mut chars = typed.chars();
-    let first = chars.next()?;
-    let all_upper = typed.chars().count() > 1 && typed.chars().all(|c| !c.is_lowercase());
-    if starts_sentence || (all_upper && typed.chars().any(char::is_uppercase)) {
+/// Whether a word of two letters or more is written in capitals.
+fn in_capitals(word: &str) -> bool {
+    word.chars().count() > 1
+        && word.chars().all(|c| !c.is_lowercase())
+        && word.chars().any(char::is_uppercase)
+}
+
+/// The case of `typed`, after the syllable `before` in the same run, if any.
+pub(crate) fn case_of(typed: &str, starts_sentence: bool, before: Option<&str>) -> Case {
+    let first = typed.chars().next()?;
+    // A one-letter capital after a word in capitals is part of a heading (`CHÚ Ý`).
+    let heading =
+        typed.chars().count() == 1 && first.is_uppercase() && before.is_some_and(in_capitals);
+    if starts_sentence || in_capitals(typed) || heading {
         return None;
     }
     Some(first.is_uppercase())
@@ -283,11 +292,18 @@ mod tests {
 
     #[test]
     fn case_says_nothing_at_a_sentence_start_or_in_capitals() {
-        assert_eq!(case_of("Nam", false), Some(true));
-        assert_eq!(case_of("nam", false), Some(false));
-        assert_eq!(case_of("Nam", true), None);
-        assert_eq!(case_of("NAM", false), None);
-        assert_eq!(case_of("A", false), Some(true));
+        assert_eq!(case_of("Nam", false, None), Some(true));
+        assert_eq!(case_of("nam", false, None), Some(false));
+        assert_eq!(case_of("Nam", true, None), None);
+        assert_eq!(case_of("NAM", false, None), None);
+        assert_eq!(case_of("A", false, None), Some(true));
+        assert_eq!(case_of("A", false, Some("chu")), Some(true));
+        assert_eq!(
+            case_of("Y", false, Some("CHU")),
+            None,
+            "a letter in a heading"
+        );
+        assert_eq!(case_of("Y", false, Some("Chu")), Some(true));
     }
 
     #[test]
