@@ -68,3 +68,18 @@ def test_an_old_spelling_adds_a_modern_copy():
 def test_the_same_line_from_two_sources_is_kept_once():
     kept, _, _, _ = clean(["Ai đi mùa", "ai đi mùa."], KNOWN)
     assert kept == ["ai đi mùa"]
+
+
+def test_a_misspelled_copy_of_a_saying_reads_like_the_saying():
+    words = {w: 100 for w in "con cò cái lặn lội bờ sông song".split()}
+    kept, _, moved, _ = clean(["Con cò lặn lội bờ sông", "Cái cò lặn lội bờ song"], words)
+    assert kept == ["con cò lặn lội bờ sông", "cái cò lặn lội bờ sông"]
+    assert moved == 0
+    s = Sayings(kept, 4)
+    assert s.apply(plain("lan loi bo song"), plain("lan loi bo song")) == "lặn lội bờ sông".split()
+
+
+def test_a_fix_needs_its_whole_phrase():
+    words = {w: 100 for w in "nhớ song cửa sổ".split()}
+    kept, _, _, _ = clean(["nhớ song cửa sổ"], words)
+    assert kept == ["nhớ song cửa sổ"]

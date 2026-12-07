@@ -7662,3 +7662,39 @@ box gained more than predicted, web 0.80 (predicted 0.85–0.95) and chat 0.70 (
 
 Conclusion: the rule drops most of the prose from poem pages for a few one-off quotes of long văn tế
 and hát nói lines; restore does not move. Short prose lines need a source that marks them, not a count.
+
+## 2026-12-07 · Fixing misspelled copies of sayings
+
+Question: 98 windows of four words in the sayings list read two ways, so a saying typed there without
+marks takes none. Some are two lines that share four words (`đôi ta như lửa` / `như lúa`), some old or
+southern spellings (`mầy`, `nầy`, `chẩy`); others are a copy with a typo (`bờ song` beside `bờ sông`,
+`êch ngồi đáy giếng`). How many windows does fixing only the sure typos give back?
+
+Setup: `research.sayings` fixes the phrases in `FIXES` before it repairs tones. A phrase is listed
+only when one of its readings is not a word in that place (`chử dạ`, `huynh đẹ`, `lão nhan`) or
+breaks a well-known line (`hải đường là ngọn` for Kiều's `lả ngọn`, `rừng như biển thánh` for
+`rừng nho`); variants both written today (`thấm thoát`, `đèo bồng`, `góc`/`gốc con người`) stay.
+The stored sources are rebuilt as on 2026-12-07 above (the verse filter applied to `verse.txt`,
+`research.sayings` on `small-v3.timsen`, `research.extras` on `small-v3-nosubs.timsen`); without
+`FIXES` the sayings section matches Ngó Sen's `data/diacritics.sayings` byte for byte. Windows read
+two ways are counted on the runs of the extras file.
+
+Prediction, before rebuilding:
+
+- 98 → 66–70 windows read two ways (24 phrases, 30 windows that should read one way);
+- `sayings.txt` 29,436–29,438 lines, as a fixed copy can repeat a line (`êch ngồi đáy giếng`);
+- every phrase in `FIXES` is found at least once.
+
+Result, first run (24 phrases): 68 windows read two ways, `sayings.txt` 29,430 lines. Reading the
+changed lines, two phrases were not sure typos and were taken out before the run kept: `lão nhan`,
+written so in all eleven lines of one work, and `mày châu`, in four southern lines that write `au` as
+`âu` the way `mầy` and `nầy` are kept. Predicted again for 22 phrases: 70 windows.
+
+Result (22 phrases): 70 windows read two ways, none new; `thuốc đắng … tật` goes from three readings
+to two (`dã`, `đã`). `sayings.txt` 29,430 lines, 40,881 runs (from 40,889); every phrase was found.
+
+Against the prediction: the windows fell as predicted. Missed: 8 lines fewer, not 0–2, as eight fixed
+copies became the same as a line already listed (`chim trời ai dễ đếm lông`, `huynh đệ như thủ túc`).
+
+Conclusion: of the 98 windows, 28 came from typos; the 70 left are two lines sharing four words, old
+or southern spellings, or variants both written today, and are right to stay unmarked.

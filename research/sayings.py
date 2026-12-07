@@ -29,6 +29,32 @@ MODERN = {
     "quới": "quý",
     "tánh": "tính",
 }
+# Misspellings in the sources, each with enough words around it to mean only that saying. Left in, a
+# saying typed without marks reads two ways and takes no marks at all.
+FIXES = {
+    "đếm long": "đếm lông",
+    "đóng cữa": "đóng cửa",
+    "êch ngồi": "ếch ngồi",
+    "bỉ cực": "bĩ cực",
+    "chử dạ": "chữ dạ",
+    "huynh đẹ": "huynh đệ",
+    "hải đường là ngọn": "hải đường lả ngọn",
+    "nói pho rõ": "nói phô rõ",
+    "bờ song": "bờ sông",
+    "già trẽ": "già trẻ",
+    "rừng nhu biển": "rừng nho biển",
+    "rừng như biển thánh": "rừng nho biển thánh",
+    "ông chẳng bà chuộc": "ông chằng bà chuộc",
+    "con sải ở chùa": "con sãi ở chùa",
+    "sầu đong vời": "sầu đong vơi",
+    "sông sao thác": "sống sao thác",
+    "vô yểm": "vô yếm",
+    "đả vậy": "đã vậy",
+    "đắng đả tật": "đắng dã tật",
+    "vất vả chán tay": "vất vả chân tay",
+    "ý cẩm dạ hành": "y cẩm dạ hành",
+    "dẫn thân vào chốn": "dấn thân vào chốn",
+}
 
 
 class Sayings:
@@ -92,8 +118,17 @@ def repair(word, known):
     return word if n else None
 
 
+def fix(run):
+    """run with the misspellings in FIXES written right."""
+    text = f" {' '.join(run)} "
+    for wrong, right in FIXES.items():
+        text = text.replace(f" {wrong} ", f" {right} ")
+    return text.split()
+
+
 def clean(lines, known):
-    """Lines as runs joined by commas, misplaced tones moved, plus a modern copy of old spellings.
+    """Lines as runs joined by commas, misspellings fixed, misplaced tones moved, plus a modern copy of
+    old spellings.
 
     known maps each word to its count. Returns the lines kept and counts of lines dropped, tones moved
     and modern copies added.
@@ -101,11 +136,12 @@ def clean(lines, known):
     kept, seen = [], set()
     dropped = moved = copies = 0
     for line in lines:
-        runs = [[repair(w, known) for w in run] for run in segments(line, tone_style=True)]
+        fixed = [fix(run) for run in segments(line, tone_style=True)]
+        runs = [[repair(w, known) for w in run] for run in fixed]
         if not runs or any(w is None for run in runs for w in run):
             dropped += 1
             continue
-        moved += sum(a != b for a, b in zip(sum(segments(line, tone_style=True), []), sum(runs, [])))
+        moved += sum(a != b for a, b in zip(sum(fixed, []), sum(runs, [])))
         text = ", ".join(" ".join(run) for run in runs)
         modern = ", ".join(" ".join(MODERN.get(w, w) for w in run) for run in runs)
         copies += modern != text
