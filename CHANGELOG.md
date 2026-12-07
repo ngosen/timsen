@@ -122,6 +122,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- The verse list held notes and prose that Wikisource pages put among a poem's lines, such as the
+  medical explanations of Ngư Tiều y thuật vấn đáp, so `là một trong những` matched a note on Cung
+  oán ngâm khúc. `research.fetch_sayings` now keeps a poem line only with four to eight syllables and
+  no note run into it: 784 of 22,611 lines drop, and restore with the extras file does not move.
 - A one-letter word in a heading typed in capitals counted as a capital mid-sentence, so a listed
   name could match there: `nen CHU Y VUONG mac` came out `nên CHU Ý VƯƠNG mắc` with the names list.
   A one-letter capital after a word in capitals now says nothing about case, in the crate and in

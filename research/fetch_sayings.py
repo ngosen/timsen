@@ -65,6 +65,9 @@ AUTHORS = [
 ]
 HAN = re.compile(r"[一-鿿]")
 MIN_WORDS = 3
+# Lục bát, song thất, thất ngôn and ngũ ngôn lines; the notes and prose that some pages put inside
+# <poem> are longer or shorter.
+VERSE_SYLLABLES = range(4, 9)
 
 
 def api(site, **params):
@@ -146,6 +149,14 @@ def subpages(title, text):
     return [title + link for link in re.findall(r"\[\[(/[^]|#]+)", text)]
 
 
+def verse_line(line):
+    """Whether a line from a poem page reads as verse rather than a note or prose."""
+    syllables = [t for t in re.split(r"[\s-]+", line) if re.search(r"[^\W\d_]", t)]
+    # A note run into its line leaves a lower-case letter right before a capital.
+    glued = any(a.islower() and b.isupper() for a, b in zip(line, line[1:]))
+    return len(syllables) in VERSE_SYLLABLES and not glued
+
+
 def verse():
     out = []
     for title in WORKS:
@@ -156,7 +167,7 @@ def verse():
     for author in AUTHORS:
         for poem in re.findall(r"\[\[([^]|#:]+)", wikitext("vi.wikisource.org", author)):
             out += poem_lines(wikitext("vi.wikisource.org", poem.strip()), first_only=True)
-    return out
+    return [line for line in out if verse_line(line)]
 
 
 def write(name, lines):
