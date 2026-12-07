@@ -1,4 +1,13 @@
+from research import fetch_sayings
 from research.fetch_sayings import verse_line
+
+
+def test_the_verse_list_leaves_out_prose_on_a_poem_page(monkeypatch):
+    page = "<poem>\nTrăm năm trong cõi người ta\nBàng quang là phủ của thận cũng ở đấy\n</poem>"
+    monkeypatch.setattr(fetch_sayings, "WORKS", ["Work"])
+    monkeypatch.setattr(fetch_sayings, "AUTHORS", [])
+    monkeypatch.setattr(fetch_sayings, "wikitext", lambda site, title: page if title == "Work" else "")
+    assert fetch_sayings.verse() == ["Trăm năm trong cõi người ta"]
 
 
 def test_lines_in_verse_meter_are_kept():
