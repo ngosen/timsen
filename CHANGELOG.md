@@ -6,9 +6,9 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
-- `research.sayings` corrects 22 typos in the saying sources (`bờ song`, `êch ngồi đáy giếng`) that
+- `research.sayings` corrects 17 typos in the saying sources (`bờ song`, `êch ngồi đáy giếng`) that
   gave a saying two readings, so it took no marks typed without them: windows of four words read two
-  ways in Ngó Sen's list 98 → 70.
+  ways in Ngó Sen's list 98 → 77. Old spellings a source uses on purpose stay.
 
 ### Added
 

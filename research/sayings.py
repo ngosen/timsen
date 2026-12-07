@@ -33,9 +33,7 @@ MODERN = {
 # saying typed without marks reads two ways and takes no marks at all.
 FIXES = {
     "đếm long": "đếm lông",
-    "đóng cữa": "đóng cửa",
     "êch ngồi": "ếch ngồi",
-    "bỉ cực": "bĩ cực",
     "chử dạ": "chữ dạ",
     "huynh đẹ": "huynh đệ",
     "hải đường là ngọn": "hải đường lả ngọn",
@@ -44,16 +42,13 @@ FIXES = {
     "già trẽ": "già trẻ",
     "rừng nhu biển": "rừng nho biển",
     "rừng như biển thánh": "rừng nho biển thánh",
-    "ông chẳng bà chuộc": "ông chằng bà chuộc",
     "con sải ở chùa": "con sãi ở chùa",
     "sầu đong vời": "sầu đong vơi",
     "sông sao thác": "sống sao thác",
-    "vô yểm": "vô yếm",
     "đả vậy": "đã vậy",
     "đắng đả tật": "đắng dã tật",
     "vất vả chán tay": "vất vả chân tay",
     "ý cẩm dạ hành": "y cẩm dạ hành",
-    "dẫn thân vào chốn": "dấn thân vào chốn",
 }
 
 
@@ -120,10 +115,17 @@ def repair(word, known):
 
 def fix(run):
     """run with the misspellings in FIXES written right."""
-    text = f" {' '.join(run)} "
+    out = list(run)
     for wrong, right in FIXES.items():
-        text = text.replace(f" {wrong} ", f" {right} ")
-    return text.split()
+        wrong, right = wrong.split(), right.split()
+        i = 0
+        while i + len(wrong) <= len(out):
+            if out[i : i + len(wrong)] == wrong:
+                out[i : i + len(wrong)] = right
+                i += len(right)
+            else:
+                i += 1
+    return out
 
 
 def clean(lines, known):

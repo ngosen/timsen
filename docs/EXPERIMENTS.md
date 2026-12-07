@@ -7671,30 +7671,33 @@ southern spellings (`mầy`, `nầy`, `chẩy`); others are a copy with a typo (
 `êch ngồi đáy giếng`). How many windows does fixing only the sure typos give back?
 
 Setup: `research.sayings` fixes the phrases in `FIXES` before it repairs tones. A phrase is listed
-only when one of its readings is not a word in that place (`chử dạ`, `huynh đẹ`, `lão nhan`) or
-breaks a well-known line (`hải đường là ngọn` for Kiều's `lả ngọn`, `rừng như biển thánh` for
-`rừng nho`); variants both written today (`thấm thoát`, `đèo bồng`, `góc`/`gốc con người`) stay.
-The stored sources are rebuilt as on 2026-12-07 above (the verse filter applied to `verse.txt`,
-`research.sayings` on `small-v3.timsen`, `research.extras` on `small-v3-nosubs.timsen`); without
-`FIXES` the sayings section matches Ngó Sen's `data/diacritics.sayings` byte for byte. Windows read
-two ways are counted on the runs of the extras file.
+only when one of its readings is not a word in that place (`chử dạ`, `huynh đẹ`) or breaks a
+well-known line (`hải đường là ngọn` for Kiều's `lả ngọn`, `rừng như biển thánh` for `rừng nho`).
+Spellings a source uses on purpose stay: Huình Tịnh Của's 1896 spelling (`đóng cữa`, `bỉ cực`,
+`vô yểm`), southern `au` written `âu` (`mày châu`), a printed edition's reading (`dẫn thân` in Hoa
+Tiên), a Wiktionary title (`ông chẳng bà chuộc`), and variants both written today (`thấm thoát`,
+`góc`/`gốc con người`). The stored sources are rebuilt as on 2026-12-07 above (the verse filter
+applied to `verse.txt`, `research.sayings` on `small-v3.timsen`, `research.extras` on
+`small-v3-nosubs.timsen`); without `FIXES` the sayings section matches Ngó Sen's
+`data/diacritics.sayings` byte for byte. Windows read two ways are counted on the runs of the extras
+file.
 
-Prediction, before rebuilding:
+Prediction, before rebuilding, for a first list of 24 phrases:
 
-- 98 → 66–70 windows read two ways (24 phrases, 30 windows that should read one way);
+- 98 → 66–70 windows read two ways;
 - `sayings.txt` 29,436–29,438 lines, as a fixed copy can repeat a line (`êch ngồi đáy giếng`);
 - every phrase in `FIXES` is found at least once.
 
-Result, first run (24 phrases): 68 windows read two ways, `sayings.txt` 29,430 lines. Reading the
-changed lines, two phrases were not sure typos and were taken out before the run kept: `lão nhan`,
-written so in all eleven lines of one work, and `mày châu`, in four southern lines that write `au` as
-`âu` the way `mầy` and `nầy` are kept. Predicted again for 22 phrases: 70 windows.
+Result, 24 phrases: 68 windows, 29,430 lines. Reading the changed lines and the sources, seven
+phrases were spellings a source uses on purpose (`lão nhan`, in all eleven lines of one work, and the
+six named above) and were taken out. Predicted for the 17 left: 77 windows.
 
-Result (22 phrases): 70 windows read two ways, none new; `thuốc đắng … tật` goes from three readings
-to two (`dã`, `đã`). `sayings.txt` 29,430 lines, 40,881 runs (from 40,889); every phrase was found.
+Result, 17 phrases: 77 windows read two ways, none new; `thuốc đắng … tật` goes from three readings
+to two (`dã`, `đã`). `sayings.txt` 29,432 lines, 40,883 runs (from 40,889); every phrase was found.
 
-Against the prediction: the windows fell as predicted. Missed: 8 lines fewer, not 0–2, as eight fixed
-copies became the same as a line already listed (`chim trời ai dễ đếm lông`, `huynh đệ như thủ túc`).
+Against the prediction: the windows fell as predicted each time. Missed: 6 lines fewer, not 0–2, as
+fixed copies became the same as a line already listed (`chim trời ai dễ đếm lông`, `huynh đệ như thủ
+túc`).
 
-Conclusion: of the 98 windows, 28 came from typos; the 70 left are two lines sharing four words, old
-or southern spellings, or variants both written today, and are right to stay unmarked.
+Conclusion: of the 98 windows, 21 came from typos; the 77 left are two lines sharing four words, old
+or southern spellings, or variants in use, and are right to stay unmarked.

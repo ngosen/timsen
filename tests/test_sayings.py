@@ -1,4 +1,4 @@
-from research.sayings import Sayings, clean
+from research.sayings import Sayings, clean, fix
 from research.text import strip_marks
 
 
@@ -77,6 +77,10 @@ def test_a_misspelled_copy_of_a_saying_reads_like_the_saying():
     assert moved == 0
     s = Sayings(kept, 4)
     assert s.apply(plain("lan loi bo song"), plain("lan loi bo song")) == "lặn lội bờ sông".split()
+
+
+def test_a_typo_repeated_back_to_back_is_fixed_both_times():
+    assert fix("bờ song bờ song".split()) == "bờ sông bờ sông".split()
 
 
 def test_a_fix_needs_its_whole_phrase():
