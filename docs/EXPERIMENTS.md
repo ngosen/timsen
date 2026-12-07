@@ -7606,3 +7606,59 @@ than predicted (2,998, below 3,005). Between 0.5 and 0.9 the names are mostly re
 
 Conclusion: a share of 0.5 drops the ordinary words for 0.5 points of names typed without marks, and
 leaves a list a caller can write with capitals; 0.9 costs three times as much.
+
+## 2026-12-07 · Keeping only verse lines from poem pages
+
+Question: some Wikisource pages put notes and prose inside `<poem>`: a note on a line of Cung oán
+ngâm khúc, the medical explanations of Ngư Tiều y thuật vấn đáp, văn tế and hịch. Ngó Sen's
+suggestion box then offered a note as the rest of a saying after `là một trong những`. Does keeping
+only lines of four to eight syllables, with no note run into them, clean the list without losing verse
+people quote?
+
+Setup: `research.fetch_sayings` keeps a poem line when `verse_line` holds: four to eight syllables
+(hyphens split them) and no lower-case letter right before a capital. Applied to the stored
+`verse.txt`, it keeps 21,827 of 22,611 lines; a sample of 60 of the 784 dropped is prose or notes
+but for a few long lines of hát nói and văn tế. The stored files are rebuilt first with the old list,
+and match byte for byte: `research.sayings` on the version 1 small table (`small-v3.timsen`, which
+drops 7 more lines than the version 2 table) gives `sayings.txt`, and `research.extras` on the version 2 small
+table gives `v2.extras`. Then with the new list. Ngó Sen's box is measured as for its suggestion block
+list (FineWeb-2 web text, 16.8M words, and chat comments, 3.6M words, neither used to pick the nine
+windows it holds back): sayings offered where the text goes on otherwise, per 10k words.
+`research.evaluate --extras` scores restore with each extras file on the version 2 small table.
+
+Prediction, before rebuilding:
+
+- `sayings.txt` 29,400–29,500 lines (from 30,204); 41,000–42,000 runs in the extras file (from 42,985);
+- the box: web 0.97 → 0.85–0.95 per 10k words, chat 0.80 → 0.75–0.80; no quote of a listed saying
+  lost or late that was not before;
+- the nine windows Ngó Sen holds back, recounted on the first web text with the new list, are the
+  same nine;
+- restore on `wiki`, `forum-5` and `dialogue-frozen` within 0.02 points of the old list.
+
+Result: `sayings.txt` 29,438 lines; the extras file 40,889 runs (82,964 windows of four words, from
+87,638). The box, nine windows held back: web 0.97 → 0.80 per 10k words (1,631 → 1,345 offers the
+text did not take), chat 0.80 → 0.70 (285 → 250); of the quotes each list offers, 7 and 2 late both times and
+none lost by the held-back windows. The nine
+windows recounted with the new list are the same nine. Restore, old → new: `wiki` 96.26% → 96.27%,
+`forum-5` 95.14% → 95.15%, `dialogue-frozen` 92.73% both.
+
+The web text quoted 803 offers with the old list and 760 with the new. Counted on the first web text,
+the windows the new list no longer offers had been taken 77 times: 38 by `không biết làm thế`
+(`nào`), from a line of Ngư Tiều y thuật vấn đáp that ordinary text writes the same way, the others
+once or twice each, mostly long lines of văn tế and hát nói by Trần Tế Xương and Nguyễn Công Trứ.
+Chat quoted 192 offers with the old list and 185 with the new.
+
+The rule misses both ways. Of the 784 lines dropped, 15 split at `.`, `;`, `!` or `?` into pieces that
+would each pass; one or two of them are two verse lines on one source line (`Hội binh một khắc giải
+liền hai vây. Khác gì hùm cũi ra ngoài`), the rest parallel prose of the medical work, so lines are
+not split. And short medical prose passes, such as `Mạch Sác một hơi thở đến sáu lần` (eight syllables);
+how much was not counted, as the work mixes it with lục bát on the same topics.
+
+Against the prediction: the line count, the nine windows and restore fell as predicted. The box's
+quotes cannot be checked as predicted: the probe counts quotes per list, so a quote of a line the new
+list drops is missing, not lost; the 43 web quotes fewer are read above instead. Missed: fewer
+runs than predicted (40,889, below 41,000), as the long lines split into many runs at commas; and the
+box gained more than predicted, web 0.80 (predicted 0.85–0.95) and chat 0.70 (0.75–0.80).
+
+Conclusion: the rule drops most of the prose from poem pages for a few one-off quotes of long văn tế
+and hát nói lines; restore does not move. Short prose lines need a source that marks them, not a count.
