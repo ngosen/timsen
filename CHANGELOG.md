@@ -6,6 +6,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Table::saying_rests` gives every way listed sayings go on from the last words typed, up to
+  `MAX_SAYING_RESTS` (3), so variants of one saying are offered side by side (`công cha như núi` →
+  `thái sơn`, `ngất trời`); `Table::saying_rest` now also gives the rest where another line ends at
+  those words. In Ngó Sen's list, 1,138 windows of four words were found in places that go on
+  differently: 1,099 now give their rests (257 one, 786 two, 56 three) and 39 still give none.
 - `Table::saying_rest` gives the words that finish the one listed saying the last words typed come
   from, so a caller can offer the rest of a saying once its first words are typed. Of the 21,501
   sayings of five words or more in Ngó Sen's list, its first four words give the right rest for
