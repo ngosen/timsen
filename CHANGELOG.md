@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Completer::phrases` gives runs of two or three words that begin with the word typed or one it
+  grows into, ranked by how likely the whole run is after the context (`cong` → `công ty`, `cộng
+  hoà`; `troi` → `trời ơi`, `trời đất`), for a box that offers phrases beside single words. A call
+  on Ngó Sen's table takes 0.4 to 6 ms.
 - `Table::saying_rests` gives every way listed sayings go on from the last words typed, up to
   `MAX_SAYING_RESTS` (3), so variants of one saying are offered side by side (`công cha như núi` →
   `thái sơn`, `ngất trời`); `Table::saying_rest` now also gives the rest where another line ends at
