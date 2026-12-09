@@ -7758,3 +7758,46 @@ letter costs 1.6–4.1 ms here, and a phone is slower; if that shows on the UI t
 skip weighing at a word's first letter or weigh fewer keys there. The 81% is not an accuracy of key
 choice: touches here are the letter meant and its neighbours with no geometry, so it only says the
 weights favour what was typed.
+
+## 2026-12-09 · `Completer::word_weight` for a tone key mid-word
+
+Question: Ngó Sen's Android keyboard weighed a Telex tone key pressed mid-word by `prefix_weight`,
+which credits every word growing from the syllable, so after `ki` the tone key `s` (kí, with kích,
+kín, kíp) beat `a` (kia). Scored instead as `word_weight("kí") + prefix_weight("kis", "kis")`, does
+`a` win, and how long does a call to `word_weight` take?
+
+Setup: `cargo run --release --example word_weight_check TABLE test/dialogue-frozen` with TABLE
+`small-v4-standard.timsen` and `large-v4-standard.timsen`. Part one prints both scores of `s` and the
+score of `a` after no context and after `cái`, `người`, `anh` and `nhìn`. Part two times
+`word_weight` once for each word of the test file, marked as the file has it, after the two words
+before; each call is timed alone with `Instant`, table only. Same machine as the entry above.
+
+Part one was first run as a throwaway example before this entry was written, so it shows the change
+and is not a prediction tested. That run, on the small table: after no context, before
+`prefix_weight("kí", "kis")` 9.2e-4 against `prefix_weight("kia", "kia")` 1.7e-4, so `s` won; after,
+`s` scores 3.7e-5 and `a` wins. After the four words, `a` won both ways.
+
+Prediction for part two, before running: `word_weight` reads only the words with the same unmarked
+letters, a handful, so p50 under 0.01 ms and p99 under 0.05 ms on both tables, far below
+`prefix_weight` at a first letter.
+
+Result, two runs per table (part one gives the same numbers each run):
+
+- Part one, small table: as the throwaway run. Large table: after no context and after `anh`, `s`
+  won before (9.3e-4 and 5.2e-4 against 1.7e-4 and 5.1e-4) and `a` wins after (3.7e-5 and 7.8e-5);
+  after the other three, `a` won both ways.
+- Part two, 5,861 calls: small p50 0.009–0.010 ms, p99 0.033–0.034 ms, max 0.058–0.066 ms; large
+  p50 0.009–0.010 ms, p99 0.031–0.032 ms, max 0.051–0.058 ms. Earlier versions of the example
+  joined words across punctuation (5,902 calls) and timed the 48 Greek and Cyrillic words of the
+  test file as words and as context (5,909 calls), and one of the function read every learned word
+  starting with the letters; their p99 was 0.028–0.036 ms. These runs are from the fixed ones.
+
+Against the prediction: held on both tables. A first version gathered every word that starts with the
+letters and kept those of the same length (524 for `a` on the small table, where six have the
+unmarked form `a`); it was not timed.
+
+Conclusion: scored by the word it finishes, a tone key mid-word no longer takes the credit of every
+longer word, and `a` wins where `s` won. One call to `word_weight` took at most 0.066 ms in this
+replay (whole words of the test file, table only); a tone key's score also calls `prefix_weight`,
+timed in the entry above. Five contexts are an illustration: how often the keyboard now picks the right
+key is for Ngó Sen's touch bench to measure.
