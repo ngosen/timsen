@@ -5,9 +5,9 @@
 //! usage: cargo run --release --example exact_word_check TABLE TESTFILE
 //! Part one: `word_weight` and `exact_word_weight` of `da`, `đa`, `đã` after `tôi` and of `ca`,
 //! `cá`, `cả` after `khó khăn nhất`, and the sum over every form of `da` and `ca`. Part two:
-//! `exact_word_weight` and `word_weight`, taking turns at going first, once each for each word of
-//! TESTFILE (marked text in NFC; punctuation, line ends and non-Latin words end a run), as marked,
-//! after the two words before; prints percentiles per call.
+//! `exact_word_weight` and `word_weight`, each in its own replay, twice in turned order, once for
+//! each word of TESTFILE (marked text in NFC; punctuation, line ends and non-Latin words end a
+//! run), as marked, after the two words before; prints percentiles per call.
 
 use std::time::{Duration, Instant};
 
@@ -126,28 +126,33 @@ fn main() {
         );
     }
     let text = std::fs::read_to_string(test).expect("cannot read test file");
-    // Both on the same calls, taking turns at going first.
-    let (mut exact, mut whole): (Vec<Duration>, Vec<Duration>) = (Vec::new(), Vec::new());
-    let mut turn = false;
-    for run in runs(&text) {
-        for (k, word) in run.iter().enumerate() {
-            let context: Vec<&str> = run[k.saturating_sub(2)..k]
-                .iter()
-                .map(String::as_str)
-                .collect();
-            turn = !turn;
-            for first in [turn, !turn] {
-                let start = Instant::now();
-                if first {
-                    std::hint::black_box(c.exact_word_weight(&t, None, &context, word));
-                    exact.push(start.elapsed());
-                } else {
-                    std::hint::black_box(c.word_weight(&t, None, &context, word));
-                    whole.push(start.elapsed());
-                }
+    // The same calls for each, one function per replay so neither finds the other's lookups warm;
+    // two rounds in turned order.
+    let runs = runs(&text);
+    let calls: Vec<(Vec<&str>, &str)> = (runs.iter())
+        .flat_map(|run| {
+            (0..run.len()).map(move |k| {
+                let context = run[k.saturating_sub(2)..k].iter().map(String::as_str);
+                (context.collect(), run[k].as_str())
+            })
+        })
+        .collect();
+    let replay = |exactly: bool, samples: &mut Vec<Duration>| {
+        for (context, word) in &calls {
+            let start = Instant::now();
+            if exactly {
+                std::hint::black_box(c.exact_word_weight(&t, None, context, word));
+            } else {
+                std::hint::black_box(c.word_weight(&t, None, context, word));
             }
+            samples.push(start.elapsed());
         }
-    }
+    };
+    let (mut exact, mut whole): (Vec<Duration>, Vec<Duration>) = (Vec::new(), Vec::new());
+    replay(true, &mut exact);
+    replay(false, &mut whole);
+    replay(false, &mut whole);
+    replay(true, &mut exact);
     report("exact_word_weight", &mut exact);
     report("word_weight", &mut whole);
 }
