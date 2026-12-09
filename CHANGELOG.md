@@ -14,6 +14,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   At the start of a sentence on Ngó Sen's table, `ki` + `a` (kia) now outweighs `ki` + `s` scored as
   `word_weight("kí") + prefix_weight("kis", "kis")`; scored as `prefix_weight("kí", "kis")`, `s` won. A
   call on Ngó Sen's table takes 0.01 ms at p50 and 0.03 ms at p99.
+- `Run` and `Typing` are `Clone`, so an input method can try a key on a copy of its live run and
+  keep the original as it was. A clone shares the table and the personal dictionary and guesses on
+  its own exactly as the run would; neither writes anything. Cloning a run of `MAX_RUN` syllables
+  takes 0.1 ms at p50 and 0.17 ms at p99 on Ngó Sen's table.
 
 ## 0.1.1 - 2026-12-09
 
