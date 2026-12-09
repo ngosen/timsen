@@ -4,6 +4,16 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-09
+
+### Added
+
+- `Completer::word_weight` gives the weight after the context of the words that are what was typed
+  and no more (`kí`, not kích or kín), counted as `prefix_weight` counts each word, so a touch
+  keyboard can weigh a tone key by the word it finishes rather than every word that grows from it.
+  At the start of a sentence on Ngó Sen's table, `ki` + `a` (kia) now outweighs `ki` + `s` scored as
+  `word_weight("kí") + prefix_weight("kis", "kis")`; scored as `prefix_weight("kí", "kis")`, `s` won.
+
 ## 0.1.1 - 2026-12-09
 
 ### Added
