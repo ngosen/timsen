@@ -562,8 +562,8 @@ impl Completer {
         let (u, v) = source.context_ids(context);
         // Only words of exactly these letters can count, so read those and not every longer one.
         let plain = typed.plain.as_str();
-        let learned = (source.new_starting(plain))
-            .filter(|&id| source.new_plain(id) == plain && self.allows(source, id));
+        let learned = (source.new_spelled(plain).iter().copied())
+            .filter(|&id| !source.new_plain(id).is_empty() && self.allows(source, id));
         (self.spelled(plain).iter().copied().chain(learned))
             .filter(|&id| typed.is(source.word(id)))
             .map(|id| source.logp(u, v, id).exp())
@@ -818,6 +818,14 @@ impl<'a> Source<'a> {
         match self {
             Source::Table(_) => &[],
             Source::Learned(p) => p.after(v),
+        }
+    }
+
+    /// Learned words the table lacks whose unmarked form is `plain`.
+    fn new_spelled(self, plain: &str) -> &'a [u32] {
+        match self {
+            Source::Table(_) => &[],
+            Source::Learned(p) => p.new_spelled(plain),
         }
     }
 

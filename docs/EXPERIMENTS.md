@@ -7786,8 +7786,10 @@ Result, two runs per table (part one gives the same numbers each run):
 - Part one, small table: as the throwaway run. Large table: after no context and after `anh`, `s`
   won before (9.3e-4 and 5.2e-4 against 1.7e-4 and 5.1e-4) and `a` wins after (3.7e-5 and 7.8e-5);
   after the other three, `a` won both ways.
-- Part two, 5,902 calls: small p50 0.008–0.009 ms, p99 0.028–0.029 ms, max 0.060–0.062 ms; large
-  p50 0.009 ms, p99 0.033–0.036 ms, max 0.061–0.078 ms.
+- Part two, 5,909 calls: small p50 0.008–0.009 ms, p99 0.028–0.029 ms, max 0.058–0.064 ms; large
+  p50 0.008–0.009 ms, p99 0.028–0.030 ms, max 0.047–0.063 ms. A first version of the example joined
+  words across punctuation (5,902 calls, large p99 0.033–0.036 ms) and of the function read every
+  learned word starting with the letters; these runs are from the fixed ones.
 
 Against the prediction: held on both tables. A first version gathered every word that starts with the
 letters and kept those of the same length (524 for `a` on the small table, where six have the

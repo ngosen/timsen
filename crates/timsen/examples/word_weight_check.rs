@@ -5,29 +5,26 @@
 //! Part one: after `ki`, the tone key `s` scored as `prefix_weight("kí", "kis")` and as
 //! `word_weight("kí") + prefix_weight("kis", "kis")`, against `a` scored as
 //! `prefix_weight("kia", "kia")`, after a few contexts. Part two: `word_weight` once for each word
-//! of TESTFILE (marked text in NFC; anything but letters and spaces ends a run), as marked, after
+//! of TESTFILE (marked text in NFC; punctuation and line ends end a run), as marked, after
 //! the two words before; prints percentiles per call.
 
 use std::time::{Duration, Instant};
 
 use timsen::{Completer, Table};
 
+/// The runs of a text, in lower case: punctuation and line ends end a run, and end a word.
 fn runs(text: &str) -> Vec<Vec<String>> {
-    let mut runs = Vec::new();
-    for line in text.lines() {
-        let mut run: Vec<String> = Vec::new();
-        for token in line.split_whitespace() {
-            let word: String = token.chars().filter(|c| c.is_alphabetic()).collect();
-            if !word.is_empty() {
-                run.push(word.to_lowercase());
-            }
-            // A word with anything but letters ends its run after it.
-            if word.chars().count() != token.chars().count() && !run.is_empty() {
-                runs.push(std::mem::take(&mut run));
-            }
+    let (mut runs, mut run, mut word) = (Vec::new(), Vec::new(), String::new());
+    for c in text.chars().chain(std::iter::once('\n')) {
+        if c.is_alphabetic() {
+            word.extend(c.to_lowercase());
+            continue;
         }
-        if !run.is_empty() {
-            runs.push(run);
+        if !word.is_empty() {
+            run.push(std::mem::take(&mut word));
+        }
+        if (!c.is_whitespace() || c == '\n') && !run.is_empty() {
+            runs.push(std::mem::take(&mut run));
         }
     }
     runs
@@ -46,7 +43,11 @@ fn main() {
         let after = c.word_weight(&t, None, context, "kí")
             + c.prefix_weight(&t, None, context, "kis", "kis");
         let a = c.prefix_weight(&t, None, context, "kia", "kia");
-        let wins = |s: f64| if s > a { "s" } else { "a" };
+        let wins = |s: f64| match s.total_cmp(&a) {
+            std::cmp::Ordering::Greater => "s",
+            std::cmp::Ordering::Less => "a",
+            std::cmp::Ordering::Equal => "tie",
+        };
         println!(
             "after {context:?}: s before {before:.3e}, after {after:.3e}; a {a:.3e}; wins before {}, after {}",
             wins(before),
