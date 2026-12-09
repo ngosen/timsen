@@ -7801,3 +7801,52 @@ longer word, and `a` wins where `s` won. One call to `word_weight` took at most 
 replay (whole words of the test file, table only); a tone key's score also calls `prefix_weight`,
 timed in the entry above. Five contexts are an illustration: how often the keyboard now picks the right
 key is for Ngó Sen's touch bench to measure.
+
+## 2026-12-09 · How long cloning a `Run` takes
+
+Question: Ngó Sen's Android keyboard will try a key on a copy of its live engine, Đoán dấu included,
+cloning the `Run` once per candidate key, about four times per edge touch, with the whole of
+`rank_keys` under 8 ms at p99. How long does `Run::clone` take for a full run?
+
+Setup: `cargo run --release --example clone_cost TABLE TESTFILE LEARNED` with TABLE
+`small-v4-standard.timsen` and `large-v4-standard.timsen`, TESTFILE `test/dialogue-frozen`, LEARNED
+`test/forum-1`. The unmarked syllables of the test file are pushed into runs of `MAX_RUN` (200)
+syllables, ending each word as Ngó Sen does (`Run::change`, `Run::apply`, fixing at `FIX_MARGIN`),
+one run with the table alone and one with the personal dictionary. Each run is then cloned 2,000
+times, each clone timed alone with `Instant` and dropped outside the timing. Runs of 20 syllables
+are timed the same way, for a run of ordinary length.
+
+Prediction, before running: a run keeps per syllable its candidates and a score and back-pointer
+table of a few hundred numbers, about 2 KB, so a run of 200 copies some 400 KB: p50 0.1–0.3 ms,
+p99 under 1 ms on both tables, with or without the personal dictionary (it is shared, not copied).
+Runs of 20 syllables: under 0.05 ms at p99.
+
+Result. The first version of the example built one run per length and cloned it 2,000 times:
+one clone of 200 syllables p50 0.087–0.101 ms, p99 0.142–0.168 ms; of 20 syllables p50 0.005 ms,
+p99 0.017–0.020 ms. The conclusion first drawn from it multiplied the single-clone p99 by four and
+left out the drops. A second version built runs from 100 places in the test file and timed four
+clones with their drops as one sample, but ended the run after every word and timed each batch
+right after a clone of the same run. The version kept ends a word as Ngó Sen does at a space
+(`change(false, …)`) and the run at a line's end, and times batches in their own loop; both kinds
+are warm, as the run was just built. Runs of 200 syllables span many lines, which Ngó Sen would
+split into several runs, so they are a stress test. Two runs per table, 2,000 samples each:
+
+| Table | One clone, 200 syl., p50 / p99 | Four clones and drops, 200 syl., p50 / p99 |
+| --- | --- | --- |
+| small, table only | 0.101–0.112 / 0.158–0.167 ms | 0.565–0.628 / 0.737–0.793 ms |
+| small, with personal | 0.102–0.112 / 0.168 ms | 0.563–0.623 / 0.757–0.781 ms |
+| large, table only | 0.105–0.107 / 0.160–0.174 ms | 0.590–0.605 / 0.782–0.902 ms |
+| large, with personal | 0.106–0.111 / 0.160–0.185 ms | 0.592–0.639 / 0.915–0.916 ms |
+
+Runs of 20 syllables, all four: one clone p50 0.005 ms, p99 0.017–0.021 ms; four clones and drops
+p50 0.028–0.032 ms, p99 0.062–0.079 ms. The largest four-clone sample of a full run took 1.45 ms
+(3.05 ms in the second version).
+
+Against the prediction: the single-clone p99 held, far under 1 ms, and the personal dictionary costs
+nothing, as it is shared. The p50 of one clone fell at the bottom of the predicted 0.1–0.3 ms, once
+below it (0.087 ms) with the fixed run. Runs of 20 syllables held. Four clones and their drops cost
+more than four single clones (p50 0.6 ms against 0.45 ms): freeing a clone is not free.
+
+Conclusion: a touch that clones a full run four times costs under 1 ms at p99 on this machine, warm,
+of the 8 ms `rank_keys` may take; a run of ordinary length costs under 0.1 ms. A phone is slower,
+and the first touch after a pause may find caches cold, which this does not measure.
