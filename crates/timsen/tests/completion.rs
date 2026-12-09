@@ -116,6 +116,10 @@ fn a_common_start_weighs_more_than_a_rare_one_after_the_same_words() {
     assert!(weight("o", "o") > 0.0);
     // The composed start and the keys each bring their words: gõ grows from both.
     assert!(weight("gõ", "gox") > 0.0);
+    // Where they share no word, the weight is the two sides added: êm grows from ê, xem from x.
+    let (composed, raw) = (weight("ê", "ê"), weight("x", "x"));
+    assert!(composed > 0.0 && raw > 0.0);
+    assert!((weight("ê", "x") - (composed + raw)).abs() < 1e-12 * (composed + raw));
     assert_eq!(weight("xyzq", "xyzq"), 0.0);
     assert_eq!(weight("", "g"), 0.0);
     assert_eq!(weight("g", ""), 0.0);

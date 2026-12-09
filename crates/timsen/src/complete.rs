@@ -567,13 +567,16 @@ impl Completer {
                 continue;
             }
             ids.extend_from_slice(self.starting_with(prefix));
-            let new = source.new_starting(prefix);
-            ids.extend(
-                new.filter(|&id| !source.new_plain(id).is_empty() && self.allows(source, id)),
-            );
+            ids.extend(source.new_starting(prefix));
         }
         ids.sort_unstable();
         ids.dedup();
+        // Learned words the table lacks count only where the box would offer them; deduplicated
+        // first, so the rule is asked once for each.
+        let in_table = self.plain.len();
+        ids.retain(|&id| {
+            (id as usize) < in_table || !source.new_plain(id).is_empty() && self.allows(source, id)
+        });
         let (mut raw, mut all) = (0.0, 0.0);
         for id in ids {
             let word = source.word(id);

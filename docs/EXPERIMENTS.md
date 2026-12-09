@@ -7723,22 +7723,23 @@ with it), so it sets the tail. Small table, table only: p50 under 0.05 ms, p99 u
 personal dictionary up to twice that; the large table up to twice the small. The letter meant weighs
 most of the four on more than 70% of touches.
 
-Result, two runs per table, 75,732 calls and 18,933 touches each (per call, of the runs alike). The
+Result, three runs per table, 75,732 calls and 18,933 touches each (per call, of the runs alike). The
 first version of the example had two keys at a row's end the same (`a` → `s`, `s`, `z`), always
-timed the personal calls second, and joined words across punctuation, and the first version of the
+timed the personal calls second, and joined words across punctuation and across words it left out, and the first version of the
 function read the words of one prefix twice where typed and keys are the same. Fixed, the numbers
 moved little (small table, table only: p50 0.024–0.025 → 0.020–0.021 ms, p99 0.82–0.87 → 0.79 ms);
 these are from the fixed versions:
 
 | Table | Call p50 / p99, table only | Call p50 / p99, with personal |
 | --- | --- | --- |
-| small | 0.020–0.021 / 0.79 ms | 0.023–0.024 / 0.99–1.01 ms |
-| large | 0.021–0.022 / 0.90 ms | 0.024 / 1.10 ms |
+| small | 0.020–0.021 / 0.79–0.81 ms | 0.023–0.024 / 0.99–1.02 ms |
+| large | 0.021–0.022 / 0.90 ms | 0.024–0.025 / 1.10–1.11 ms |
 
-A touch, four calls, table only: at a word's first letter p50 1.55–1.56 ms and p99 2.71–2.81 ms on
-the small table (5,844 touches; large p50 1.61–1.64 ms, p99 3.52–3.61 ms); at later letters p50
+A touch, four calls, table only: at a word's first letter p50 1.55–1.56 ms and p99 2.71–2.99 ms on
+the small table (5,844 touches; large p50 1.61–1.65 ms, p99 3.52–3.62 ms); at later letters p50
 0.10 ms and p99 0.70–0.71 ms (13,089 touches; large 0.10 and 0.73 ms). The letter meant weighs more
-than the other three on 81.2% of touches (small) and 81.5% (large), and ties the most on 0.4%.
+than the other three on 81.2% of touches (small) and 81.5% (large), and ties the most on 0.4%; the
+last run, which no longer learns pairs across left-out words, moves the wins by 2 and 4 touches.
 
 Against the prediction: p50 and the table-only p99 held, and the personal dictionary costs a quarter
 more, not up to twice. The large table costs barely more than the small one, not up to twice. The

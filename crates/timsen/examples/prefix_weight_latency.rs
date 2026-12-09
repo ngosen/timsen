@@ -67,8 +67,8 @@ fn percentiles(name: &str, samples: &mut [Duration]) {
     );
 }
 
-/// The runs of a text, in lower case: punctuation and line ends end a run, and only words whose
-/// keys are ASCII letters are kept.
+/// The runs of a text, in lower case: punctuation, line ends and words whose keys are not ASCII
+/// letters end a run.
 fn runs(text: &str) -> Vec<Vec<String>> {
     let (mut runs, mut run, mut word) = (Vec::new(), Vec::new(), String::new());
     for c in text.chars().chain(std::iter::once('\n')) {
@@ -80,7 +80,11 @@ fn runs(text: &str) -> Vec<Vec<String>> {
             if unmarked(&word).bytes().all(|b| b.is_ascii_lowercase()) {
                 run.push(std::mem::take(&mut word));
             } else {
+                // A word left out ends the run, so its neighbours are not taken as a pair.
                 word.clear();
+                if !run.is_empty() {
+                    runs.push(std::mem::take(&mut run));
+                }
             }
         }
         if (!c.is_whitespace() || c == '\n') && !run.is_empty() {
