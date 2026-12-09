@@ -7850,3 +7850,51 @@ more than four single clones (p50 0.6 ms against 0.45 ms): freeing a clone is no
 Conclusion: a touch that clones a full run four times costs under 1 ms at p99 on this machine, warm,
 of the 8 ms `rank_keys` may take; a run of ordinary length costs under 0.1 ms. A phone is slower,
 and the first touch after a pause may find caches cold, which this does not measure.
+
+## 2026-12-09 · `Completer::exact_word_weight` for Space on an edge tap
+
+Question: Ngó Sen's Android keyboard will score Space on an edge tap by the word the field gets when
+the word ends there. Where the user types tones, `word_weight` credits a bare `ca` with cá and cả,
+and a bare `da` with đã. Does `exact_word_weight`, which counts only the word with exactly the marks
+typed, separate them, and do the exact weights of every form of a bare word add up to its
+`word_weight`?
+
+Setup: `cargo run --release --example exact_word_check TABLE test/dialogue-frozen` with TABLE
+`small-v4-standard.timsen` and `large-v4-standard.timsen`. Part one prints `word_weight` and
+`exact_word_weight` of `da`, `đa`, `đã` after `tôi`, and of `ca`, `cá`, `cả` after `khó khăn
+nhất`, and the sum of the exact weights over every form `da` and `ca` cover. Part two times
+`exact_word_weight` once for each word of the test file, as marked, after the two words before,
+table only; punctuation, line ends and non-Latin words end a run.
+
+Prediction, before running (the `word_weight` figures are the handoff's, on the small table):
+
+- after `tôi`, `word_weight("da")` about 5.4e-2, `exact_word_weight("đã")` most of it, and
+  `exact_word_weight("da")` under a hundredth of it;
+- after `khó khăn nhất`, `word_weight("ca")` about 6.4e-4, `exact_word_weight("cá")` about 4.5e-4,
+  `exact_word_weight("cả")` about 1.7e-4 and `exact_word_weight("ca")` about 1.7e-5;
+- the exact weights of the forms add up to `word_weight` within 1e-12 of it, on both tables;
+- timing as `word_weight`, which reads the same words: p50 about 0.01 ms, p99 under 0.05 ms.
+
+Result, two runs per table (identical but for timing):
+
+| | small-v4-standard | large-v4-standard |
+| --- | --- | --- |
+| after `tôi`: `word_weight("da")` / exact `da`, `đa`, `đã` | 5.40e-2 / 1.9e-6, 6.9e-6, 5.39e-2 | 5.40e-2 / 6.2e-7, 4.2e-6, 5.39e-2 |
+| after `khó khăn nhất`: `word_weight("ca")` / exact `ca`, `cá`, `cả` | 6.38e-4 / 1.7e-5, 4.5e-4, 1.7e-4 | 5.14e-4 / 1.4e-5, 3.6e-4, 1.3e-4 |
+| sum of exact over the forms of `da` (36), `ca` (18), off by | 1.3e-16, 0 | 1.3e-16, 2.1e-16 |
+| `exact_word_weight`, 11,722 calls, p50 / p95 / p99 / max | 0.010 / 0.019 / 0.025 / 0.052–0.106 ms | 0.010 / 0.017–0.020 / 0.022–0.026 / 0.051–0.059 ms |
+| `word_weight`, same calls, p50 / p95 / p99 / max | 0.010–0.011 / 0.021–0.022 / 0.027–0.029 / 0.062–0.079 ms | 0.011 / 0.021–0.022 / 0.027–0.029 / 0.046–0.048 ms |
+
+The timing rows are from the third version of the example, which replays the test file once per
+function, twice in turned order (two replays of 5,861 calls each). The first version timed
+`exact_word_weight` alone (p50 0.009–0.010 ms, p99 0.027–0.029 ms); the second timed both on each
+call in turn, so the second call found the first one's lookups warm (p99 0.024–0.027 against
+0.028–0.030 ms). As predicted on every line. The sums are not bit-exact: they
+add the same terms in another grouping. The property test `exact_words_add_up_to_the_bare_word`
+checks the sum for 17 bare words, with and without learned words, one of them with two tones
+(`hòá`), which the personal dictionary accepts and no table word has. It fails when `đ` is left out
+of the forms (red-checked on `dinh`) and when forms with two tones are (on `hoa`, learned).
+
+Conclusion: `exact_word_weight` tells a bare word from the marked words it covers, at the cost of
+`word_weight`, and the forms add up to `word_weight`, so Ngó Sen can use either for Space
+depending on who places the marks.

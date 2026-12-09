@@ -4,6 +4,14 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Added
+
+- `Completer::exact_word_weight` gives the weight of the word that is exactly what was typed, marks
+  and tone included (`ca`: ca only, not cá, cả or câ), so a touch keyboard can weigh Space by the
+  word the field keeps when the user types tones. A bare word's `word_weight` is the sum of it over
+  every form the word covers. After `tôi` on Ngó Sen's table, `da` weighs 1.9e-6 against 5.4e-2
+  for `đã`; a call takes 0.01 ms at p50 and 0.03 ms at p99.
+
 ## 0.1.2 - 2026-12-09
 
 ### Added
