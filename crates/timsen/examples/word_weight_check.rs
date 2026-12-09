@@ -5,14 +5,23 @@
 //! Part one: after `ki`, the tone key `s` scored as `prefix_weight("kí", "kis")` and as
 //! `word_weight("kí") + prefix_weight("kis", "kis")`, against `a` scored as
 //! `prefix_weight("kia", "kia")`, after a few contexts. Part two: `word_weight` once for each word
-//! of TESTFILE (marked text in NFC; punctuation and line ends end a run), as marked, after
+//! of TESTFILE (marked text in NFC; punctuation, line ends and non-Latin words end a run), as marked, after
 //! the two words before; prints percentiles per call.
 
 use std::time::{Duration, Instant};
 
 use timsen::{Completer, Table};
 
-/// The runs of a text, in lower case: punctuation and line ends end a run, and end a word.
+/// Whether a letter is Latin, as Vietnamese letters are: ASCII, Latin-1 to IPA, or Latin Extended
+/// Additional.
+fn is_latin(c: char) -> bool {
+    c.is_ascii_alphabetic()
+        || ('\u{c0}'..='\u{2af}').contains(&c)
+        || ('\u{1e00}'..='\u{1eff}').contains(&c)
+}
+
+/// The runs of a text, in lower case: punctuation, line ends and words in another script end a
+/// run, and punctuation ends a word.
 fn runs(text: &str) -> Vec<Vec<String>> {
     let (mut runs, mut run, mut word) = (Vec::new(), Vec::new(), String::new());
     for c in text.chars().chain(std::iter::once('\n')) {
@@ -21,7 +30,15 @@ fn runs(text: &str) -> Vec<Vec<String>> {
             continue;
         }
         if !word.is_empty() {
-            run.push(std::mem::take(&mut word));
+            if word.chars().all(is_latin) {
+                run.push(std::mem::take(&mut word));
+            } else {
+                // A word in another script ends the run, so it is neither timed nor taken as context.
+                word.clear();
+                if !run.is_empty() {
+                    runs.push(std::mem::take(&mut run));
+                }
+            }
         }
         if (!c.is_whitespace() || c == '\n') && !run.is_empty() {
             runs.push(std::mem::take(&mut run));

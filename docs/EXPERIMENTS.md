@@ -7786,17 +7786,18 @@ Result, two runs per table (part one gives the same numbers each run):
 - Part one, small table: as the throwaway run. Large table: after no context and after `anh`, `s`
   won before (9.3e-4 and 5.2e-4 against 1.7e-4 and 5.1e-4) and `a` wins after (3.7e-5 and 7.8e-5);
   after the other three, `a` won both ways.
-- Part two, 5,909 calls: small p50 0.008–0.009 ms, p99 0.028–0.029 ms, max 0.058–0.064 ms; large
-  p50 0.008–0.009 ms, p99 0.028–0.030 ms, max 0.047–0.063 ms. A first version of the example joined
-  words across punctuation (5,902 calls, large p99 0.033–0.036 ms) and of the function read every
-  learned word starting with the letters; these runs are from the fixed ones.
+- Part two, 5,861 calls: small p50 0.009–0.010 ms, p99 0.033–0.034 ms, max 0.058–0.066 ms; large
+  p50 0.009–0.010 ms, p99 0.031–0.032 ms, max 0.051–0.058 ms. Earlier versions of the example
+  joined words across punctuation (5,902 calls) and timed the 48 Greek and Cyrillic words of the
+  test file as words and as context (5,909 calls), and one of the function read every learned word
+  starting with the letters; their p99 was 0.028–0.036 ms. These runs are from the fixed ones.
 
 Against the prediction: held on both tables. A first version gathered every word that starts with the
 letters and kept those of the same length (524 for `a` on the small table, where six have the
 unmarked form `a`); it was not timed.
 
 Conclusion: scored by the word it finishes, a tone key mid-word no longer takes the credit of every
-longer word, and `a` wins where `s` won. One call to `word_weight` took at most 0.064 ms in this
+longer word, and `a` wins where `s` won. One call to `word_weight` took at most 0.066 ms in this
 replay (whole words of the test file, table only); a tone key's score also calls `prefix_weight`,
 timed in the entry above. Five contexts are an illustration: how often the keyboard now picks the right
 key is for Ngó Sen's touch bench to measure.
