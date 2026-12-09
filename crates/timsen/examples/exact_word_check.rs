@@ -1,13 +1,13 @@
 //! Shows how `Completer::exact_word_weight` separates a bare word from the marked words it covers,
 //! checks that the exact weights of every form of a bare word add up to its `word_weight`, and times
-//! it on the words of a test file.
+//! both on the words of a test file.
 //!
 //! usage: cargo run --release --example exact_word_check TABLE TESTFILE
 //! Part one: `word_weight` and `exact_word_weight` of `da`, `đa`, `đã` after `tôi` and of `ca`,
 //! `cá`, `cả` after `khó khăn nhất`, and the sum over every form of `da` and `ca`. Part two:
-//! `exact_word_weight` once for each word of TESTFILE (marked text in NFC; punctuation, line ends
-//! and non-Latin words end a run), as marked, after the two words before; prints percentiles per
-//! call.
+//! `exact_word_weight` and `word_weight`, taking turns at going first, once each for each word of
+//! TESTFILE (marked text in NFC; punctuation, line ends and non-Latin words end a run), as marked,
+//! after the two words before; prints percentiles per call.
 
 use std::time::{Duration, Instant};
 
@@ -48,8 +48,8 @@ fn runs(text: &str) -> Vec<Vec<String>> {
     runs
 }
 
-/// Every lowercase form a bare word covers: each letter as typed or with a hat, breve, horn or
-/// stroke, and the word with no tone or one of five, put on its first vowel.
+/// Every lowercase form a bare word covers, one per letter shape and tone sequence: each letter as
+/// typed or with a hat, breve, horn or stroke, and each vowel with no tone or one of five.
 fn forms(bare: &str) -> Vec<String> {
     const GROUPS: [&str; 6] = [
         "aàáảãạăằắẳẵặâầấẩẫậ",
@@ -59,39 +59,39 @@ fn forms(bare: &str) -> Vec<String> {
         "uùúủũụưừứửữự",
         "yỳýỷỹỵ",
     ];
-    let group = |c: char| GROUPS.iter().find(|g| g.starts_with(c));
-    let mut shaped = vec![Vec::<(char, usize)>::new()];
+    type Form = (String, Vec<usize>, Vec<usize>);
+    let mut words: Vec<Form> = vec![(String::new(), Vec::new(), Vec::new())];
     for c in bare.chars() {
-        let shapes: Vec<(char, usize)> = match group(c) {
-            Some(g) => (0..g.chars().count() / 6).map(|s| (c, s)).collect(),
-            None if c == 'd' => vec![('d', 0), ('đ', 0)],
-            None => vec![(c, 0)],
+        // Each choice: the letter, its shape, its tone.
+        let choices: Vec<(char, usize, usize)> = match GROUPS.iter().find(|g| g.starts_with(c)) {
+            Some(g) => (g.chars().enumerate())
+                .map(|(i, l)| (l, i / 6, i % 6))
+                .collect(),
+            None if c == 'd' => vec![('d', 0, 0), ('đ', 1, 0)],
+            None => vec![(c, 0, 0)],
         };
-        shaped = (shaped.iter())
-            .flat_map(|w| shapes.iter().map(move |&s| [w.clone(), vec![s]].concat()))
+        words = (words.iter())
+            .flat_map(|(w, shapes, tones)| {
+                choices.iter().map(move |&(l, shape, tone)| {
+                    let mut tones = tones.clone();
+                    if tone > 0 {
+                        tones.push(tone);
+                    }
+                    (
+                        format!("{w}{l}"),
+                        [shapes.clone(), vec![shape]].concat(),
+                        tones,
+                    )
+                })
+            })
             .collect();
     }
-    let mut out = Vec::new();
-    for word in shaped {
-        let first_vowel = word.iter().position(|&(c, _)| group(c).is_some());
-        for tone in 0..6 {
-            let spelled = word
-                .iter()
-                .enumerate()
-                .map(|(i, &(c, shape))| match group(c) {
-                    Some(g) => {
-                        let t = if Some(i) == first_vowel { tone } else { 0 };
-                        g.chars().nth(shape * 6 + t).unwrap()
-                    }
-                    None => c,
-                });
-            out.push(spelled.collect());
-            if first_vowel.is_none() {
-                break;
-            }
-        }
-    }
-    out
+    // Forms with the same shapes and tones in the same order are one word, wherever the tones sit.
+    let mut seen = std::collections::HashSet::new();
+    (words.into_iter())
+        .filter(|(_, shapes, tones)| seen.insert((shapes.clone(), tones.clone())))
+        .map(|(w, _, _)| w)
+        .collect()
 }
 
 fn main() {
@@ -118,34 +118,50 @@ fn main() {
         let sum: f64 = (forms.iter())
             .map(|f| c.exact_word_weight(&t, None, context, f))
             .sum();
+        // Relative to the weight when there is one; both are 0 on a table without the word.
+        let off = (sum - whole).abs() / if whole > 0.0 { whole } else { 1.0 };
         println!(
-            "; sum over {} forms {sum:.6e}, off by {:.1e} of word_weight",
-            forms.len(),
-            (sum - whole).abs() / whole
+            "; sum over {} forms {sum:.6e}, off by {off:.1e} of word_weight",
+            forms.len()
         );
     }
     let text = std::fs::read_to_string(test).expect("cannot read test file");
-    let mut samples: Vec<Duration> = Vec::new();
+    // Both on the same calls, taking turns at going first.
+    let (mut exact, mut whole): (Vec<Duration>, Vec<Duration>) = (Vec::new(), Vec::new());
+    let mut turn = false;
     for run in runs(&text) {
         for (k, word) in run.iter().enumerate() {
             let context: Vec<&str> = run[k.saturating_sub(2)..k]
                 .iter()
                 .map(String::as_str)
                 .collect();
-            let start = Instant::now();
-            std::hint::black_box(c.exact_word_weight(&t, None, &context, word));
-            samples.push(start.elapsed());
+            turn = !turn;
+            for first in [turn, !turn] {
+                let start = Instant::now();
+                if first {
+                    std::hint::black_box(c.exact_word_weight(&t, None, &context, word));
+                    exact.push(start.elapsed());
+                } else {
+                    std::hint::black_box(c.word_weight(&t, None, &context, word));
+                    whole.push(start.elapsed());
+                }
+            }
         }
     }
+    report("exact_word_weight", &mut exact);
+    report("word_weight", &mut whole);
+}
+
+fn report(name: &str, samples: &mut [Duration]) {
     if samples.is_empty() {
-        println!("exact_word_weight: no samples");
+        println!("{name}: no samples");
         return;
     }
     samples.sort();
     let at =
         |p: f64| samples[((samples.len() - 1) as f64 * p).round() as usize].as_secs_f64() * 1e3;
     println!(
-        "exact_word_weight, table only: {} calls, p50 {:.4} p95 {:.4} p99 {:.4} max {:.4} ms",
+        "{name}, table only: {} calls, p50 {:.4} p95 {:.4} p99 {:.4} max {:.4} ms",
         samples.len(),
         at(0.5),
         at(0.95),

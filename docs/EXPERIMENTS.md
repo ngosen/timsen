@@ -7882,11 +7882,16 @@ Result, two runs per table (identical but for timing):
 | after `tôi`: `word_weight("da")` / exact `da`, `đa`, `đã` | 5.40e-2 / 1.9e-6, 6.9e-6, 5.39e-2 | 5.40e-2 / 6.2e-7, 4.2e-6, 5.39e-2 |
 | after `khó khăn nhất`: `word_weight("ca")` / exact `ca`, `cá`, `cả` | 6.38e-4 / 1.7e-5, 4.5e-4, 1.7e-4 | 5.14e-4 / 1.4e-5, 3.6e-4, 1.3e-4 |
 | sum of exact over the forms of `da` (36), `ca` (18), off by | 1.3e-16, 0 | 1.3e-16, 2.1e-16 |
-| `exact_word_weight`, 5,861 calls, p50 / p99 | 0.009 / 0.028–0.029 ms | 0.010 / 0.027–0.029 ms |
+| `exact_word_weight`, 5,861 calls, p50 / p99 | 0.009 / 0.024–0.027 ms | 0.009 / 0.025 ms |
+| `word_weight`, same calls, p50 / p99 | 0.010 / 0.029–0.030 ms | 0.010 / 0.028–0.029 ms |
 
-As predicted on every line. The sums are not bit-exact: they add the same terms in another grouping.
-The property test `exact_words_add_up_to_the_bare_word` checks the sum for 17 bare words, with and
-without learned words; it fails when `đ` is left out of the forms (red-checked on `dinh`).
+The timing rows are from a second version of the example, which times both functions on the same
+calls, taking turns at going first; the first version timed `exact_word_weight` alone (p50
+0.009–0.010 ms, p99 0.027–0.029 ms). As predicted on every line. The sums are not bit-exact: they
+add the same terms in another grouping. The property test `exact_words_add_up_to_the_bare_word`
+checks the sum for 17 bare words, with and without learned words, one of them with two tones
+(`hòá`), which the personal dictionary accepts and no table word has. It fails when `đ` is left out
+of the forms (red-checked on `dinh`) and when forms with two tones are (on `hoa`, learned).
 
 Conclusion: `exact_word_weight` tells a bare word from the marked words it covers, at the cost of
 `word_weight`, and the forms add up to `word_weight`, so Ngó Sen can use either for Space

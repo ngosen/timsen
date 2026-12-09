@@ -237,8 +237,8 @@ fn a_learned_whole_word_counts_with_the_personal_dictionary() {
     );
 }
 
-/// Every lowercase form a bare word covers: each letter as typed or with a hat, breve, horn or
-/// stroke, and the word with no tone or one of five, put on its first vowel.
+/// Every lowercase form a bare word covers, one per letter shape and tone sequence: each letter as
+/// typed or with a hat, breve, horn or stroke, and each vowel with no tone or one of five.
 fn forms(bare: &str) -> Vec<String> {
     const GROUPS: [&str; 6] = [
         "aàáảãạăằắẳẵặâầấẩẫậ",
@@ -248,39 +248,39 @@ fn forms(bare: &str) -> Vec<String> {
         "uùúủũụưừứửữự",
         "yỳýỷỹỵ",
     ];
-    let group = |c: char| GROUPS.iter().find(|g| g.starts_with(c));
-    let mut shaped = vec![Vec::<(char, usize)>::new()];
+    type Form = (String, Vec<usize>, Vec<usize>);
+    let mut words: Vec<Form> = vec![(String::new(), Vec::new(), Vec::new())];
     for c in bare.chars() {
-        let shapes: Vec<(char, usize)> = match group(c) {
-            Some(g) => (0..g.chars().count() / 6).map(|s| (c, s)).collect(),
-            None if c == 'd' => vec![('d', 0), ('đ', 0)],
-            None => vec![(c, 0)],
+        // Each choice: the letter, its shape, its tone.
+        let choices: Vec<(char, usize, usize)> = match GROUPS.iter().find(|g| g.starts_with(c)) {
+            Some(g) => (g.chars().enumerate())
+                .map(|(i, l)| (l, i / 6, i % 6))
+                .collect(),
+            None if c == 'd' => vec![('d', 0, 0), ('đ', 1, 0)],
+            None => vec![(c, 0, 0)],
         };
-        shaped = (shaped.iter())
-            .flat_map(|w| shapes.iter().map(move |&s| [w.clone(), vec![s]].concat()))
+        words = (words.iter())
+            .flat_map(|(w, shapes, tones)| {
+                choices.iter().map(move |&(l, shape, tone)| {
+                    let mut tones = tones.clone();
+                    if tone > 0 {
+                        tones.push(tone);
+                    }
+                    (
+                        format!("{w}{l}"),
+                        [shapes.clone(), vec![shape]].concat(),
+                        tones,
+                    )
+                })
+            })
             .collect();
     }
-    let mut out = Vec::new();
-    for word in shaped {
-        let first_vowel = word.iter().position(|&(c, _)| group(c).is_some());
-        for tone in 0..6 {
-            let spelled = word
-                .iter()
-                .enumerate()
-                .map(|(i, &(c, shape))| match group(c) {
-                    Some(g) => {
-                        let t = if Some(i) == first_vowel { tone } else { 0 };
-                        g.chars().nth(shape * 6 + t).unwrap()
-                    }
-                    None => c,
-                });
-            out.push(spelled.collect());
-            if first_vowel.is_none() {
-                break;
-            }
-        }
-    }
-    out
+    // Forms with the same shapes and tones in the same order are one word, wherever the tones sit.
+    let mut seen = std::collections::HashSet::new();
+    (words.into_iter())
+        .filter(|(_, shapes, tones)| seen.insert((shapes.clone(), tones.clone())))
+        .map(|(w, _, _)| w)
+        .collect()
 }
 
 #[test]
@@ -329,6 +329,8 @@ fn a_learned_exact_word_counts_with_the_personal_dictionary() {
     assert!(learned > 0.0);
     assert_eq!(learned, c.word_weight(&t, Some(&p), &after, "phở"));
     assert_eq!(c.exact_word_weight(&t, Some(&p), &after, "pho"), 0.0);
+    learn(&mut p, &["tôi", "hòá"], MIN_LEARNED_COUNT);
+    assert!(c.exact_word_weight(&t, Some(&p), &after, "hòá") > 0.0);
 }
 
 proptest! {
@@ -351,6 +353,8 @@ proptest! {
         if learned {
             learn(&mut p, &["tôi", "phở"], MIN_LEARNED_COUNT);
             learn(&mut p, &["bạn", "phò"], MIN_LEARNED_COUNT);
+            // A learned word may carry two tones, which no table word does.
+            learn(&mut p, &["tôi", "hòá"], MIN_LEARNED_COUNT);
         }
         let context: Vec<&str> = context.into_iter().collect();
         let whole = c.word_weight(&t, Some(&p), &context, bare);
