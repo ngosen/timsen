@@ -545,7 +545,8 @@ impl Completer {
     /// kín), counted as [`Completer::prefix_weight`] counts each word, so the two compare after one
     /// context: a word counts when it has as many letters as `typed` and grows from it, case and
     /// tone placement aside (`hoà` is `hòa`); `typed` without a tone counts every tone (`ki`: kì,
-    /// kí, kị). 0 when there is none, or when `typed` is empty.
+    /// kí, kị). 0 when there is none, or when `typed` is empty. `self` must be built from `table`,
+    /// and `personal` on it.
     pub fn word_weight(
         &self,
         table: &Table,
@@ -559,12 +560,14 @@ impl Completer {
         }
         let typed = Composed::new(typed);
         let (u, v) = source.context_ids(context);
-        (self
-            .candidates(source, [typed.plain.as_str(), ""])
-            .into_iter())
-        .filter(|&id| typed.is(source.word(id)))
-        .map(|id| source.logp(u, v, id).exp())
-        .sum()
+        // Only words of exactly these letters can count, so read those and not every longer one.
+        let plain = typed.plain.as_str();
+        let learned = (source.new_starting(plain))
+            .filter(|&id| source.new_plain(id) == plain && self.allows(source, id));
+        (self.spelled(plain).iter().copied().chain(learned))
+            .filter(|&id| typed.is(source.word(id)))
+            .map(|id| source.logp(u, v, id).exp())
+            .sum()
     }
 
     /// The weight after `context` of the words that grow from `keys`, and of those with the words
@@ -689,6 +692,14 @@ impl Completer {
         rule.shows.get(id as usize).is_some_and(|&shows| shows)
             || source.learned(id) >= MIN_LEARNED_COUNT
                 && in_both_styles(source.word(id), &rule.keeps)
+    }
+
+    /// Offered ids whose unmarked form is `plain`.
+    fn spelled(&self, plain: &str) -> &[u32] {
+        let form = |id: &u32| &*self.plain[*id as usize];
+        let lo = self.by_plain.partition_point(|id| form(id) < plain);
+        let len = self.by_plain[lo..].partition_point(|id| form(id) == plain);
+        &self.by_plain[lo..lo + len]
     }
 
     /// Offered ids whose unmarked form starts with `prefix`.
