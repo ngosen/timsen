@@ -7821,29 +7821,32 @@ table of a few hundred numbers, about 2 KB, so a run of 200 copies some 400 KB: 
 p99 under 1 ms on both tables, with or without the personal dictionary (it is shared, not copied).
 Runs of 20 syllables: under 0.05 ms at p99.
 
-Result, first version of the example (one run per length, cloned 2,000 times), two runs per table:
+Result. The first version of the example built one run per length and cloned it 2,000 times:
 one clone of 200 syllables p50 0.087–0.101 ms, p99 0.142–0.168 ms; of 20 syllables p50 0.005 ms,
-p99 0.017–0.020 ms. That version cloned one fixed run, and the conclusion drawn from it multiplied
-the single-clone p99 by four, leaving out the drops. The example now builds runs from 100 places in
-the test file and also times four clones with their drops as one sample. Two runs per table, 2,000
-samples each:
+p99 0.017–0.020 ms. The conclusion first drawn from it multiplied the single-clone p99 by four and
+left out the drops. A second version built runs from 100 places in the test file and timed four
+clones with their drops as one sample, but ended the run after every word and timed each batch
+right after a clone of the same run. The version kept ends a word as Ngó Sen does at a space
+(`change(false, …)`) and the run at a line's end, and times batches in their own loop; both kinds
+are warm, as the run was just built. Runs of 200 syllables span many lines, which Ngó Sen would
+split into several runs, so they are a stress test. Two runs per table, 2,000 samples each:
 
 | Table | One clone, 200 syl., p50 / p99 | Four clones and drops, 200 syl., p50 / p99 |
 | --- | --- | --- |
-| small, table only | 0.105–0.115 / 0.196–0.199 ms | 0.583–0.636 / 0.903–1.018 ms |
-| small, with personal | 0.112–0.117 / 0.194–0.239 ms | 0.619–0.643 / 0.766–0.849 ms |
-| large, table only | 0.114–0.118 / 0.199–0.260 ms | 0.631–0.648 / 0.931–1.158 ms |
-| large, with personal | 0.111–0.113 / 0.229–0.254 ms | 0.615–0.635 / 0.821–0.904 ms |
+| small, table only | 0.101–0.112 / 0.158–0.167 ms | 0.565–0.628 / 0.737–0.793 ms |
+| small, with personal | 0.102–0.112 / 0.168 ms | 0.563–0.623 / 0.757–0.781 ms |
+| large, table only | 0.105–0.107 / 0.160–0.174 ms | 0.590–0.605 / 0.782–0.902 ms |
+| large, with personal | 0.106–0.111 / 0.160–0.185 ms | 0.592–0.639 / 0.915–0.916 ms |
 
-Runs of 20 syllables, all four: one clone p50 0.005–0.006 ms, p99 0.020–0.022 ms; four clones and
-drops p50 0.028–0.035 ms, p99 0.061–0.073 ms. The largest four-clone sample of a full run took
-3.05 ms.
+Runs of 20 syllables, all four: one clone p50 0.005 ms, p99 0.017–0.021 ms; four clones and drops
+p50 0.028–0.032 ms, p99 0.062–0.079 ms. The largest four-clone sample of a full run took 1.45 ms
+(3.05 ms in the second version).
 
 Against the prediction: the single-clone p99 held, far under 1 ms, and the personal dictionary costs
 nothing, as it is shared. The p50 of one clone fell at the bottom of the predicted 0.1–0.3 ms, once
 below it (0.087 ms) with the fixed run. Runs of 20 syllables held. Four clones and their drops cost
 more than four single clones (p50 0.6 ms against 0.45 ms): freeing a clone is not free.
 
-Conclusion: a touch that clones a full run four times costs up to about 1.2 ms at p99 on this
-machine, of the 8 ms `rank_keys` may take; a run of ordinary length costs well under 0.1 ms. A phone
-is slower.
+Conclusion: a touch that clones a full run four times costs under 1 ms at p99 on this machine, warm,
+of the 8 ms `rank_keys` may take; a run of ordinary length costs under 0.1 ms. A phone is slower,
+and the first touch after a pause may find caches cold, which this does not measure.
