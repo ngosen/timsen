@@ -559,9 +559,14 @@ impl Completer {
         let typed_len = typed_low.chars().count();
         let first = tone::strip(&typed_low);
         let (u, v) = source.context_ids(context);
-        let mut ids: Vec<u32> = self.starting_with(&first).to_vec();
-        ids.extend_from_slice(self.starting_with(&keys));
-        for prefix in [first.as_str(), keys.as_str()] {
+        // Typed without marks, both are one prefix: read its words once.
+        let second = if keys == first { "" } else { keys.as_str() };
+        let mut ids: Vec<u32> = Vec::new();
+        for prefix in [first.as_str(), second] {
+            if prefix.is_empty() {
+                continue;
+            }
+            ids.extend_from_slice(self.starting_with(prefix));
             let new = source.new_starting(prefix);
             ids.extend(
                 new.filter(|&id| !source.new_plain(id).is_empty() && self.allows(source, id)),

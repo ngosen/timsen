@@ -1,9 +1,9 @@
 //! Times `Completer::prefix_weight` as a touch keyboard would call it: for each letter of each word
 //! of a test file, once for the letter meant and once for each of three keys next to it, after the
-//! words before, as restored.
+//! words before as the test file marks them, not as a keyboard would have restored them.
 //!
 //! usage: cargo run --release --example prefix_weight_latency TABLE TESTFILE LEARNED
-//! TESTFILE: marked text; punctuation and line ends end a run. LEARNED: marked text learned into a
+//! TESTFILE: marked text in NFC; punctuation and line ends end a run. LEARNED: marked text learned into a
 //! personal dictionary for the calls with one. Prints percentiles per call without and with the
 //! personal dictionary, and per touch (four calls) at a word's first letter and at later ones, and
 //! how often the letter meant weighs more than the other three, or ties the most.
