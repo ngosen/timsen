@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- The crate can go on crates.io: its package leaves out the measurement examples, which need
+  bamboo-core from git, so `cargo test` passes on the published crate, and it carries the licence
+  file. CI tests the packaged crate.
+
 - `research.sayings` corrects 17 typos in the saying sources (`bờ song`, `êch ngồi đáy giếng`) that
   gave a saying two readings, so it took no marks typed without them: windows of four words read two
   ways in Ngó Sen's list 98 → 77. Old spellings a source uses on purpose stay.
