@@ -63,8 +63,8 @@ fn drive(run: &mut Run, ops: &[Op]) -> Vec<Step> {
 
 /// Runs `before`, clones, runs `after` on the clone and then on the original, and compares both
 /// with a run that was never cloned.
-fn check(
-    fresh: impl Fn() -> Run<'static>,
+fn check<'t>(
+    fresh: impl Fn() -> Run<'t>,
     before: &[Op],
     after: &[Op],
 ) -> Result<(), TestCaseError> {
@@ -81,19 +81,15 @@ fn check(
     Ok(())
 }
 
-fn leaked_table() -> &'static Table {
-    Box::leak(Box::new(table()))
-}
-
 proptest! {
     #[test]
     fn a_clone_goes_on_as_the_original_would(
         before in prop::collection::vec(op(), 0..12),
         after in prop::collection::vec(op(), 1..12),
     ) {
-        let t = leaked_table();
+        let t = table();
         check(
-            || Run::new(Typing::new(t), 0.99).fixing(Some(FIX_MARGIN)),
+            || Run::new(Typing::new(&t), 0.99).fixing(Some(FIX_MARGIN)),
             &before,
             &after,
         )?;
@@ -104,16 +100,15 @@ proptest! {
         before in prop::collection::vec(op(), 0..12),
         after in prop::collection::vec(op(), 1..12),
     ) {
-        let t = leaked_table();
-        let mut p = Personal::new(t);
+        let t = table();
+        let mut p = Personal::new(&t);
         for run in [["nha", "ta"], ["co", "gõ"], ["tôi", "thích"]] {
             for _ in 0..3 {
                 p.learn(&run.map(Some));
             }
         }
-        let p: &'static Personal<'static> = Box::leak(Box::new(p));
         check(
-            || Run::new(Typing::with_personal(p), 0.99).fixing(Some(FIX_MARGIN)),
+            || Run::new(Typing::with_personal(&p), 0.99).fixing(Some(FIX_MARGIN)),
             &before,
             &after,
         )?;

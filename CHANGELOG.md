@@ -17,7 +17,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 - `Run` and `Typing` are `Clone`, so an input method can try a key on a copy of its live run and
   keep the original as it was. A clone shares the table and the personal dictionary and guesses on
   its own exactly as the run would; neither writes anything. Cloning a run of `MAX_RUN` syllables
-  takes 0.1 ms at p50 and 0.17 ms at p99 on Ngó Sen's table.
+  takes 0.11 ms at p50 and 0.2 ms at p99 on Ngó Sen's table; four clones and their drops, 0.6 and
+  1.0 ms.
 
 ## 0.1.1 - 2026-12-09
 
