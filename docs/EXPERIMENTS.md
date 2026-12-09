@@ -7796,6 +7796,7 @@ letters and kept those of the same length (524 for `a` on the small table, where
 unmarked form `a`); it was not timed.
 
 Conclusion: scored by the word it finishes, a tone key mid-word no longer takes the credit of every
-longer word, and `a` wins where `s` won; adding `word_weight` to a touch costs a few hundredths of a
-millisecond at most. Five contexts are an illustration: how often the keyboard now picks the right
+longer word, and `a` wins where `s` won. One call to `word_weight` took at most 0.064 ms in this
+replay (whole words of the test file, table only); a tone key's score also calls `prefix_weight`,
+timed in the entry above. Five contexts are an illustration: how often the keyboard now picks the right
 key is for Ngó Sen's touch bench to measure.

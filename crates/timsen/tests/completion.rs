@@ -227,6 +227,14 @@ fn a_learned_whole_word_counts_with_the_personal_dictionary() {
     // Not where the rule would keep it out of the box.
     let ruled = Completer::with_rule(&t, |_, _| true, |_, _| false);
     assert_eq!(ruled.word_weight(&t, Some(&p), &after, "phở"), 0.0);
+    // Several learned spellings of one start weigh exactly as their start does, as nothing longer
+    // grows from it: the sums add the same words in the same order.
+    learn(&mut p, &["tôi", "phò"], MIN_LEARNED_COUNT);
+    learn(&mut p, &["tôi", "phọ"], MIN_LEARNED_COUNT + 2);
+    assert_eq!(
+        c.word_weight(&t, Some(&p), &after, "pho"),
+        c.prefix_weight(&t, Some(&p), &after, "pho", "pho")
+    );
 }
 
 #[test]

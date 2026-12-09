@@ -564,10 +564,12 @@ impl Completer {
         let plain = typed.plain.as_str();
         let learned = (source.new_spelled(plain).iter().copied())
             .filter(|&id| !source.new_plain(id).is_empty() && self.allows(source, id));
-        (self.spelled(plain).iter().copied().chain(learned))
+        let mut ids: Vec<u32> = self.spelled(plain).iter().copied().chain(learned).collect();
+        // Added in id order, as prefix_sums adds them, so the same words give the same sum.
+        ids.sort_unstable();
+        (ids.into_iter())
             .filter(|&id| typed.is(source.word(id)))
-            .map(|id| source.logp(u, v, id).exp())
-            .sum()
+            .fold(0.0, |all, id| all + source.logp(u, v, id).exp())
     }
 
     /// The weight after `context` of the words that grow from `keys`, and of those with the words
