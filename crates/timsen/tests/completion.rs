@@ -114,8 +114,10 @@ fn a_common_start_weighs_more_than_a_rare_one_after_the_same_words() {
     // A touch between p and o after bàn: phím follows it, ở never does.
     assert!(weight("p", "p") > 10.0 * weight("o", "o"));
     assert!(weight("o", "o") > 0.0);
-    // The composed start and the keys each bring their words: gõ grows from both.
+    // The composed start and the keys each bring their words, each counted once: every word that
+    // grows from gõ also starts with g.
     assert!(weight("gõ", "gox") > 0.0);
+    assert_eq!(weight("gõ", "g"), weight("g", "g"));
     // Where they share no word, the weight is the two sides added: êm grows from ê, xem from x.
     let (composed, raw) = (weight("ê", "ê"), weight("x", "x"));
     assert!(composed > 0.0 && raw > 0.0);

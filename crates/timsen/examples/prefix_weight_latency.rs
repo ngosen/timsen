@@ -5,8 +5,9 @@
 //! usage: cargo run --release --example prefix_weight_latency TABLE TESTFILE LEARNED
 //! TESTFILE: marked text in NFC; punctuation and line ends end a run. LEARNED: marked text learned into a
 //! personal dictionary for the calls with one. Prints percentiles per call without and with the
-//! personal dictionary, and per touch (four calls) at a word's first letter and at later ones, and
-//! how often the letter meant weighs more than the other three, or ties the most.
+//! personal dictionary, and per touch (four calls) at a word's first letter and at later ones, each
+//! mode replayed on its own, and how often the letter meant weighs more than the other three, or ties
+//! the most, without the personal dictionary.
 
 use std::time::{Duration, Instant};
 
@@ -114,6 +115,48 @@ fn weigh(
         .collect()
 }
 
+/// A touch: the two words before, the prefix ending in the letter meant and in its three neighbours,
+/// and whether the letter is a word's first.
+struct Touch {
+    context: Vec<String>,
+    tries: Vec<String>,
+    first: bool,
+}
+
+fn touches(text: &str) -> Vec<Touch> {
+    let mut touches = Vec::new();
+    for run in runs(text) {
+        for (k, word) in run.iter().enumerate() {
+            let keys = unmarked(word);
+            for (n, meant) in keys.char_indices() {
+                let before = &keys[..n];
+                let candidates = std::iter::once(meant).chain(neighbours(meant));
+                touches.push(Touch {
+                    context: run[k.saturating_sub(2)..k].to_vec(),
+                    tries: candidates.map(|c| format!("{before}{c}")).collect(),
+                    first: n == 0,
+                });
+            }
+        }
+    }
+    touches
+}
+
+type Replay = (Vec<Duration>, Vec<Duration>, Vec<Duration>, Vec<Vec<f64>>);
+
+/// Times every call and every touch, split by first and later letters, and keeps the weights.
+fn replay(c: &Completer, t: &Table, p: Option<&Personal>, touches: &[Touch]) -> Replay {
+    let (mut calls, mut first, mut later, mut weights) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for touch in touches {
+        let context: Vec<&str> = touch.context.iter().map(String::as_str).collect();
+        let start = Instant::now();
+        weights.push(weigh(c, t, p, &context, &touch.tries, &mut calls));
+        if touch.first { &mut first } else { &mut later }.push(start.elapsed());
+    }
+    (calls, first, later, weights)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, table, test, learned] = args.as_slice() else {
@@ -129,48 +172,39 @@ fn main() {
         p.learn(&run);
     }
     let text = std::fs::read_to_string(test).expect("cannot read test file");
-    let (mut plain, mut personal) = (Vec::new(), Vec::new());
-    let (mut first, mut later) = (Vec::new(), Vec::new());
-    let (mut wins, mut ties, mut touches) = (0usize, 0usize, 0usize);
-    for run in runs(&text) {
-        for (k, word) in run.iter().enumerate() {
-            let context: Vec<&str> = run[k.saturating_sub(2)..k]
-                .iter()
-                .map(String::as_str)
-                .collect();
-            let keys = unmarked(word);
-            for (n, meant) in keys.char_indices() {
-                let before = &keys[..n];
-                let candidates = std::iter::once(meant).chain(neighbours(meant));
-                let tries: Vec<String> = candidates.map(|c| format!("{before}{c}")).collect();
-                // Alternate which goes first, so neither finds the table warmed by the other.
-                let (weights, touch) = if touches % 2 == 0 {
-                    let start = Instant::now();
-                    let w = weigh(&c, &t, None, &context, &tries, &mut plain);
-                    let touch = start.elapsed();
-                    weigh(&c, &t, Some(&p), &context, &tries, &mut personal);
-                    (w, touch)
-                } else {
-                    weigh(&c, &t, Some(&p), &context, &tries, &mut personal);
-                    let start = Instant::now();
-                    let w = weigh(&c, &t, None, &context, &tries, &mut plain);
-                    (w, start.elapsed())
-                };
-                if n == 0 { &mut first } else { &mut later }.push(touch);
-                touches += 1;
-                let best = weights[1..].iter().copied().fold(0.0f64, f64::max);
-                if weights[0] > best {
-                    wins += 1;
-                } else if weights[0] == best {
-                    ties += 1;
-                }
-            }
-        }
-    }
+    let touches = touches(&text);
+    // Each mode replays every touch on its own, so neither finds what it reads warmed by the other.
+    let (mut plain, mut plain_first, mut plain_later, weights) = replay(&c, &t, None, &touches);
+    let (mut personal, mut personal_first, mut personal_later, _) =
+        replay(&c, &t, Some(&p), &touches);
     percentiles("call, table only", &mut plain);
     percentiles("call, with personal", &mut personal);
-    percentiles("touch (4 calls) at a first letter, table only", &mut first);
-    percentiles("touch (4 calls) at a later letter, table only", &mut later);
+    percentiles(
+        "touch (4 calls) at a first letter, table only",
+        &mut plain_first,
+    );
+    percentiles(
+        "touch (4 calls) at a later letter, table only",
+        &mut plain_later,
+    );
+    percentiles(
+        "touch (4 calls) at a first letter, with personal",
+        &mut personal_first,
+    );
+    percentiles(
+        "touch (4 calls) at a later letter, with personal",
+        &mut personal_later,
+    );
+    let (mut wins, mut ties) = (0usize, 0usize);
+    for w in &weights {
+        let best = w[1..].iter().copied().fold(0.0f64, f64::max);
+        if w[0] > best {
+            wins += 1;
+        } else if w[0] == best {
+            ties += 1;
+        }
+    }
+    let touches = touches.len();
     let share = |n: usize| 100.0 * n as f64 / touches.max(1) as f64;
     println!(
         "letter meant, table only, of {touches} touches: weighs most {wins} ({:.1}%), ties the most {ties} ({:.1}%)",
