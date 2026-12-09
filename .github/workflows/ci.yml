@@ -44,3 +44,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup toolchain install stable --profile minimal
       - run: scripts/abuse.sh
+
+  # Tests the crate as crates.io would serve it, which is what distributions build from.
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo package -p timsen
+      - run: |
+          mkdir "$RUNNER_TEMP/crate"
+          tar -xzf target/package/timsen-*.crate -C "$RUNNER_TEMP/crate" --strip-components=1
+          test -f "$RUNNER_TEMP/crate/LICENSE"
+          cd "$RUNNER_TEMP/crate" && cargo test

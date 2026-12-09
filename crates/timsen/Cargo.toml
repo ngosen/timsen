@@ -7,6 +7,11 @@ edition.workspace = true
 rust-version = "1.88"
 license.workspace = true
 repository.workspace = true
+keywords = ["vietnamese", "diacritics", "input-method"]
+categories = ["text-processing"]
+# The measurement examples need bamboo-core from git, which crates.io drops, so the published
+# crate would not pass `cargo test` with them.
+exclude = ["examples/"]
 
 [dev-dependencies]
 # Ngó Sen's typing core is built on it; only the readings measurement uses it.
