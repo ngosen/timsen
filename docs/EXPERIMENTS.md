@@ -7721,26 +7721,29 @@ with it), so it sets the tail. Small table, table only: p50 under 0.05 ms, p99 u
 personal dictionary up to twice that; the large table up to twice the small. The letter meant weighs
 most of the four on more than 70% of touches.
 
-Result, two runs per table, then one more with touches split by letter (75,732 calls and 18,933
-touches each; per call, of the runs alike):
+Result, two runs per table, 75,732 calls and 18,933 touches each (per call, of the runs alike). The
+first version of the example had two keys at a row's end the same (`a` → `s`, `s`, `z`), always
+timed the personal calls second, and joined words across punctuation. Fixed, the numbers moved little
+(small table, table only: p50 0.024–0.025 → 0.021–0.022 ms, p99 0.82–0.87 → 0.79–0.82 ms); these are
+from the fixed one:
 
 | Table | Call p50 / p99, table only | Call p50 / p99, with personal |
 | --- | --- | --- |
-| small | 0.024–0.025 / 0.81–0.87 ms | 0.025–0.026 / 1.02–1.09 ms |
-| large | 0.025 / 0.90–0.94 ms | 0.025–0.026 / 1.12–1.14 ms |
+| small | 0.021–0.022 / 0.79–0.82 ms | 0.024–0.025 / 1.01–1.04 ms |
+| large | 0.022–0.023 / 0.90–0.91 ms | 0.025–0.026 / 1.12–1.13 ms |
 
-A touch, four calls, table only: at a word's first letter p50 1.61 ms and p99 2.68 ms on the small
-table (5,838 touches; large 1.71 and 3.85 ms); at later letters p50 0.11 ms and p99 0.71 ms (13,095
-touches; large 0.11 and 0.76 ms). The letter meant weighs most of the four on 81.5% of touches
-(small) and 81.9% (large).
+A touch, four calls, table only: at a word's first letter p50 1.57–1.58 ms and p99 2.70–3.12 ms on
+the small table (5,844 touches; large p50 1.66 ms, p99 3.69–3.72 ms); at later letters p50 0.10 ms
+and p99 0.70 ms (13,089 touches; large 0.11 and 0.74 ms). The letter meant weighs more than the
+other three on 81.2% of touches (small) and 81.5% (large), and ties the most on 0.4%.
 
 Against the prediction: p50 and the table-only p99 held, and the personal dictionary costs a quarter
 more, not up to twice. The large table costs barely more than the small one, not up to twice. The
-first letter does set the tail: its calls read every word starting with that letter, about ten times
-the later ones.
+first letter does set the tail: its calls read every word starting with that letter, about fifteen
+times the later ones.
 
 Conclusion: one call is well under a millisecond on this machine, but a touch at a word's first
-letter costs 1.6–3.9 ms here, and a phone is slower; if that shows on the UI thread, the caller can
-skip weighing at a word's first letter or weigh fewer keys there. The 81.5% is not an accuracy of
-key choice: touches here are the letter meant and its neighbours with no geometry, so it only says
-the weights favour what was typed. Raw output: kept outside git with the runs.
+letter costs 1.6–3.7 ms here, and a phone is slower; if that shows on the UI thread, the caller can
+skip weighing at a word's first letter or weigh fewer keys there. The 81% is not an accuracy of key
+choice: touches here are the letter meant and its neighbours with no geometry, so it only says the
+weights favour what was typed.

@@ -523,7 +523,9 @@ impl Completer {
     /// the input method composed of them, counted as [`Completer::raw_share`] counts its whole, but
     /// not divided: so a rare start weighs little even where all of its words grow from the keys.
     /// With `personal`, built on `table`, learned counts weigh in as [`Completer::complete_learned`]
-    /// scores them, and learned words the table lacks count once it would offer them. 0 when no
+    /// scores them, and learned words the table lacks count once the box would offer them, by the
+    /// rule of [`Completer::with_rule`] too; words of the table count as for
+    /// [`Completer::raw_share`], with a rule as without. 0 when no
     /// word grows from either, or when `typed` or `keys` is empty. Only weights after one context
     /// compare: they back off from trigrams to bigrams, so they need not sum to one.
     pub fn prefix_weight(
@@ -561,7 +563,9 @@ impl Completer {
         ids.extend_from_slice(self.starting_with(&keys));
         for prefix in [first.as_str(), keys.as_str()] {
             let new = source.new_starting(prefix);
-            ids.extend(new.filter(|&id| !source.new_plain(id).is_empty()));
+            ids.extend(
+                new.filter(|&id| !source.new_plain(id).is_empty() && self.allows(source, id)),
+            );
         }
         ids.sort_unstable();
         ids.dedup();

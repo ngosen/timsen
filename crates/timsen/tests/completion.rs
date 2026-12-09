@@ -150,6 +150,14 @@ fn learned_words_add_to_the_weight_of_their_start() {
     assert_eq!(weight(Some(&p), "pho"), 0.0);
     learn(&mut p, &["tôi", "phở"], 1);
     assert!(weight(Some(&p), "pho") > 0.0);
+    // Not where the rule would keep it out of the box.
+    let ruled = Completer::with_rule(&t, |_, _| true, |_, _| false);
+    assert_eq!(
+        ruled.prefix_weight(&t, Some(&p), &["tôi"], "pho", "pho"),
+        0.0
+    );
+    let kept = Completer::with_rule(&t, |_, _| true, |new, _| new == "phở");
+    assert!(kept.prefix_weight(&t, Some(&p), &["tôi"], "pho", "pho") > 0.0);
 }
 
 #[test]
