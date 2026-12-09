@@ -7701,3 +7701,60 @@ túc`).
 
 Conclusion: of the 98 windows, 21 came from typos; the 77 left are two lines sharing four words, old
 or southern spellings, or variants in use, and are right to stay unmarked.
+
+## 2026-12-09 · How long `Completer::prefix_weight` takes
+
+Question: Ngó Sen's Android keyboard will weigh the keys a touch near a key's edge may have meant,
+about four, by `Completer::prefix_weight`, on the UI thread as the finger lands. How long does one
+call take on the table Ngó Sen ships?
+
+Setup: `cargo run --release --example prefix_weight_latency TABLE TESTFILE LEARNED` with TABLE
+`small-v4-standard.timsen` (as Ngó Sen ships it) and `large-v4-standard.timsen`, TESTFILE
+`test/dialogue-frozen`, LEARNED `test/forum-1` (public text, as a stand-in for what a typist learned).
+For each letter of each word, the call is made for the prefix ending in that letter and in three keys
+next to it on QWERTY, typed without marks (typed = keys), after the two words before as the test file
+marks them: the weights after what a keyboard restored could differ where it restored wrong. Both
+files are NFC.
+Each call is timed alone with `Instant`; a touch is the four calls without the personal dictionary.
+Machine: Xeon E5-2696 v4, shared, load average near 20 of 88 threads.
+
+Prediction, before running: the first letter of a word reads the longest list (every word starting
+with it), so it sets the tail. Small table, table only: p50 under 0.05 ms, p99 under 1 ms; with the
+personal dictionary up to twice that; the large table up to twice the small. The letter meant weighs
+most of the four on more than 70% of touches.
+
+Result, two runs per table, 75,732 calls and 18,933 touches each, the table-only and the personal
+calls replayed apart (ranges are over the two runs):
+
+| Table | Call p50 / p99, table only | Call p50 / p99, with personal |
+| --- | --- | --- |
+| small | 0.022 / 0.82 ms | 0.024 / 0.99–1.00 ms |
+| large | 0.022–0.023 / 0.90–0.92 ms | 0.025–0.026 / 1.10–1.11 ms |
+
+| Table | Touch at a first letter, p50 / p99 | Touch at a later letter, p50 / p99 |
+| --- | --- | --- |
+| small, table only | 1.57–1.60 / 2.87–2.88 ms | 0.10 / 0.72–0.73 ms |
+| small, with personal | 1.95–1.97 / 3.04–3.08 ms | 0.12 / 0.83 ms |
+| large, table only | 1.65 / 3.57–3.64 ms | 0.11 / 0.75 ms |
+| large, with personal | 2.05–2.10 / 4.01–4.07 ms | 0.12–0.13 / 0.86 ms |
+
+A touch is four calls: 5,844 touches at a first letter, 13,089 at later ones. Without the personal
+dictionary the letter meant weighs more than the other three on 81.2% of touches (small) and 81.5%
+(large), and ties the most on 0.4%.
+
+Earlier runs of the example are a different workload, not a baseline: they had two keys at a row's
+end the same (`a` → `s`, `s`, `z`), timed both modes in one replay, joined words across punctuation
+and left-out words, and ran a function that read the words of one prefix twice where typed and keys
+are the same. Their numbers were close to these (small, table only: call p50 0.024 ms, p99 0.82–0.87
+ms).
+
+Against the prediction: p50 and the table-only p99 held, and the personal dictionary costs a fifth to a quarter
+more, not up to twice. The large table costs barely more than the small one, not up to twice. The
+first letter does set the tail: its calls read every word starting with that letter, about fifteen
+times the later ones.
+
+Conclusion: one call is well under a millisecond on this machine, but a touch at a word's first
+letter costs 1.6–4.1 ms here, and a phone is slower; if that shows on the UI thread, the caller can
+skip weighing at a word's first letter or weigh fewer keys there. The 81% is not an accuracy of key
+choice: touches here are the letter meant and its neighbours with no geometry, so it only says the
+weights favour what was typed.

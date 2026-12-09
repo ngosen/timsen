@@ -16,6 +16,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Completer::prefix_weight` gives the weight after the context of every word that grows from a
+  start, counted as `raw_share` counts its whole but not divided, optionally with learned counts, so a
+  touch keyboard can compare the keys a touch may have meant. A call on Ngó Sen's table takes 0.02 ms
+  at p50 and 0.8 ms at p99; the tail is a word's first letter.
 - `Completer::phrases` gives runs of two or three words that begin with the word typed or one it
   grows into, ranked by how likely the whole run is after the context (`cong` → `công ty`, `cộng
   hoà`; `troi` → `trời ơi`, `trời đất`), for a box that offers phrases beside single words. A call
