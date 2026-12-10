@@ -11,6 +11,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   word the field keeps when the user types tones. A bare word's `word_weight` is the sum of it over
   every form the word covers. After `tôi` on Ngó Sen's table, `da` weighs 1.9e-6 against 5.4e-2
   for `đã`; a call takes 0.01 ms at p50 and 0.03 ms at p99.
+- `Table::from_shared` reads a table from bytes shared with other processes, such as a file each
+  one maps into memory, instead of a copy of its own. It checks the bytes as `from_bytes` does and
+  restores the same. Each read goes through the owner, so a key on Ngó Sen's table takes about a
+  fifth longer than on a table of its own: 0.09 against 0.07 ms at p50, 0.51 against 0.42 at p95.
 
 ## 0.1.2 - 2026-12-09
 
