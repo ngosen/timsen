@@ -422,3 +422,9 @@ fn a_word_listed_twice_keeps_its_best_score_and_its_highest_bonus() {
         assert!(close(fix.margin, 7.0), "{nearby:?}: {}", fix.margin);
     }
 }
+
+#[test]
+fn a_table_can_cross_threads_and_unwinding() {
+    fn check<T: Send + Sync + std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+    check::<timsen::Table>();
+}
