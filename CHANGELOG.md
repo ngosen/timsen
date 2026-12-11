@@ -6,6 +6,14 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Dictionary::set_pinned` names words that fading leaves whole and leaves out of the weight set
+  against the cap, so words a user adds on purpose never fade and never crowd out what was learned
+  from typing; `Personal::faded_sparing` is the same on one set of counts.
+- `Dictionary::forget_word` forgets one learned word the table lacks and every n-gram holding it,
+  in the runs not yet saved too, so a reloaded file does not learn it back. `Personal::forgot` is
+  public API now, and `Personal::new_words` lists the words it can forget.
+- `Dictionary::take_in` takes in a saved file, each n-gram at the larger of its two counts
+  (`Personal::joined`), so restoring a backup twice counts it once.
 - `Completer::exact_word_weight` gives the weight of the word that is exactly what was typed, marks
   and tone included (`ca`: ca only, not cá, cả or câ), so a touch keyboard can weigh Space by the
   word the field keeps when the user types tones. A bare word's `word_weight` is the sum of it over
