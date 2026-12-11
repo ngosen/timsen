@@ -29,8 +29,8 @@ pub use run::{Change, Held, MAX_RUN, Reach, Run};
 pub use table::{Error, Table};
 pub use tone::{ToneStyle, stored_spelling};
 pub use typing::{
-    Choices, FIX_MARGIN, Fix, MARKS_MARGIN, Nearby, RAW_CONFIDENCE, SENSITIVE_CONFIDENCE,
-    SURE_CONFIDENCE, Selected, Typing,
+    Choices, FIX_MARGIN, Fix, FixScoring, MARKS_MARGIN, MAX_KEEP_PENALTY, NEARBY_SHARE, Nearby,
+    RAW_CONFIDENCE, SENSITIVE_CONFIDENCE, SURE_CONFIDENCE, Selected, Typing,
 };
 
 use table::BOS;
