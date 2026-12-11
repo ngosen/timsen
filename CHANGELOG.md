@@ -10,6 +10,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   a typed word, each place only to the letters the caller allows there and at their cost, so an
   input method can fix two- and three-key slips. It walks the forms by prefix: under 0.15 ms per
   call for 9 letters and three substitutions on Ngó Sen's tables.
+- `Run::keep_penalty`, `Run::fixing_split` and `Run::nearby_share` tune how a run fixes a syllable
+  nothing knows: a handicap on keeping it as typed, separate margins over keeping it and over the
+  next word, and the least share of the table a nearby word must be. `Typing::fix_with` and
+  `Typing::fix_nearby_with` take the same as a `FixScoring`, and `Fix` reports `over_keep` and
+  `over_runner` beside `margin`. Each is off by default, and the defaults fix as before.
 - `Dictionary::set_pinned` names words that fading leaves whole and leaves out of the weight set
   against the cap, so words a user adds on purpose never fade and never crowd out what was learned
   from typing; `Personal::faded_sparing` is the same on one set of counts.
