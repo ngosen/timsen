@@ -7898,3 +7898,49 @@ of the forms (red-checked on `dinh`) and when forms with two tones are (on `hoa`
 Conclusion: `exact_word_weight` tells a bare word from the marked words it covers, at the cost of
 `word_weight`, and the forms add up to `word_weight`, so Ngó Sen can use either for Space
 depending on who places the marks.
+
+## 2026-12-11 · `Table::near_plain` for multi-key slips
+
+Question: Ngó Sen will try fixing a syllable nothing knows the way Laban Key does, to a known
+syllable up to two or three substituted keys away. Typing every candidate key string through its
+engine costs 35–120 µs a string, so two or three substitutions would cost 0.5–3 s per Space.
+`Table::near_plain` walks the table's unmarked forms by prefix instead. Does a call stay under 1 ms
+at p99 for 9 letters, `max_subs` 3 and about 5 keys per place, on both tables?
+
+Setup: `cargo run --release --example near_plain_latency TABLE test/dialogue-frozen test/forum-3`
+with TABLE `small-v4-standard.timsen` and `large-v4-standard.timsen`. Each place may take the keys
+around it on a QWERTY keyboard (2–6, most often 5–6). Three sets: every word of the dialogue set
+without marks, slipped in 1–3 places by a key beside, at `max_subs` 3; the same at the Laban limit
+(2, 3 from 7 letters, at most (letters − 1) / 2); and 9 letters at `max_subs` 3, the 9-letter words
+of `forum-3` slipped in three places, then random letters up to 4,000 calls. Each set is replayed
+twice per run; the machine is the 88-thread Xeon E5-2696 v4, shared with other jobs.
+
+Prediction, before running: the walk stops on the first letter no form starts with, and most forms
+are 1–7 letters, so most branches die within three letters. Words at `max_subs` 3: p50 about
+0.02 ms, p99 about 0.15 ms. The Laban limit about half that. 9 letters: p50 under 0.02 ms (random
+letters die at once), p99 about 0.2 ms. The large table at most 1.5 times the small one: its extra
+forms are rare syllables and foreign words, which add branches only where their prefixes go.
+
+Result, two runs per table, each replaying every set twice (four replays per table; ranges over
+them):
+
+| Set, calls | small-v4-standard p50 / p99 / max | large-v4-standard p50 / p99 / max |
+| --- | --- | --- |
+| words, `max_subs` 3, 5,844 | 0.025–0.026 / 0.070–0.076 / 0.10–0.12 ms | 0.024 / 0.066–0.068 / 0.09–0.13 ms |
+| words, Laban limit, 5,844 | 0.005–0.006 / 0.036–0.039 / 0.07–0.08 ms | 0.005–0.006 / 0.031–0.037 / 0.05–0.06 ms |
+| 9 letters, `max_subs` 3, 4,000 | 0.023–0.024 / 0.063–0.071 / 0.10–0.14 ms | 0.022–0.033 / 0.058–0.089 / 0.09–0.12 ms |
+
+The words found 112,252 forms at `max_subs` 3 and 11,495 at the Laban limit, the same on both
+tables: both hold the same 12,910 unmarked forms (header `n_plain`) and differ only in n-grams.
+The 9-letter set held 58 slipped words of `forum-3` and 3,942 random strings, which found 38 forms.
+Load average 8–9 on 88 threads during the runs.
+
+Against the prediction: p99 came in under it (0.07 against 0.15 ms for words, 0.06–0.09 against
+0.2 ms for 9 letters), p50 as predicted for words and the Laban limit, and above it for 9 letters
+(0.023 against under 0.02 ms): random letters do not die at once, since most two-letter prefixes
+start some form. The tables did not differ, as they hold the same forms; the prediction's reason
+was wrong.
+
+Conclusion: `near_plain` takes under 0.15 ms for every call measured, far inside the 1 ms budget,
+so Ngó Sen can look for two- and three-key slips on every Space. Typing the forms found back into
+spellings, and scoring them, is Ngó Sen's cost and is not measured here.
