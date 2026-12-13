@@ -151,7 +151,8 @@ pub struct Run<'t> {
     fix_again: bool,
     waiting: Option<Waiting>,
     offer_margin: Option<f64>,
-    offer: Option<Offer>,
+    /// The offer, with the fix as the table spells it, and the syllable as typed.
+    offer: Option<(Offer, String)>,
 }
 
 impl<'t> Run<'t> {
@@ -360,17 +361,23 @@ impl<'t> Run<'t> {
         Some(fix)
     }
 
-    /// The fix offered for the word before the last, once the last one ended, or `None`. It holds
-    /// until the next syllable is pushed or popped.
-    pub fn offer(&self) -> Option<&Offer> {
-        self.offer.as_ref()
+    /// The fix offered for the word before the last, once the last one ended, spelled in `style`,
+    /// or `None`. It holds until the next syllable is pushed or popped.
+    pub fn offer(&self, style: ToneStyle) -> Option<Offer> {
+        let (offer, typed) = self.offer.as_ref()?;
+        let word = fix_case(typed, &tone::with_style(&offer.word, style))?;
+        Some(Offer {
+            word,
+            ..offer.clone()
+        })
     }
 
     /// Makes the fix [`Run::offer`] holds, which the input method has shown in the field already:
     /// [`Run::shown`] has it, so no [`Run::change`] shows it again. The user chose the word, so it
     /// stays as it is, like a word pushed as typed, and is no fix to undo. `None`, changing nothing, when there is no offer.
-    pub fn take_offer(&mut self) -> Option<Offer> {
-        let offer = self.offer.take()?;
+    pub fn take_offer(&mut self, style: ToneStyle) -> Option<Offer> {
+        let offer = self.offer(style)?;
+        self.offer = None;
         self.shown[offer.at] = offer.word.clone();
         // Chosen by the user, it is guessed no more.
         self.pushed[offer.at] = Pushed::Kept(offer.word.clone());
@@ -420,8 +427,15 @@ impl<'t> Run<'t> {
                         .fix_marks(i, false, &nearby)
                         .filter(|f| f.margin >= m)
                 })
-                .and_then(|f| Some((fix_case(&typed, &f.word)?, f.margin)))
-                .map(|(word, margin)| Offer { at, word, margin });
+                .filter(|f| fix_case(&typed, &f.word).is_some())
+                .map(|f| {
+                    let offer = Offer {
+                        at,
+                        word: f.word,
+                        margin: f.margin,
+                    };
+                    (offer, typed)
+                });
             return;
         }
         let fix = (self.fix_margin)
@@ -1746,9 +1760,13 @@ mod tests {
         let mut run = offering(&t, 6.0);
         type_words(&mut run, &["bàn"], Reach::LastWord);
         type_slip(&mut run, "gõ", &[("gỗ", 1.0)], FIX_MARGIN);
-        assert_eq!(run.offer(), None, "only the word after offers");
+        assert_eq!(
+            run.offer(ToneStyle::New),
+            None,
+            "only the word after offers"
+        );
         type_words(&mut run, &["lim"], Reach::LastWord);
-        let offer = run.offer().unwrap();
+        let offer = run.offer(ToneStyle::New).unwrap();
         assert_eq!((offer.at, offer.word.as_str()), (1, "gỗ"));
         assert_eq!(
             run.shown(),
@@ -1760,7 +1778,7 @@ mod tests {
         type_words(&mut run, &["bạn", "thích"], Reach::LastWord);
         type_slip(&mut run, "gõ", &[("gỗ", 1.0)], FIX_MARGIN);
         type_words(&mut run, &["phím"], Reach::LastWord);
-        assert_eq!(run.offer(), None);
+        assert_eq!(run.offer(ToneStyle::New), None);
     }
 
     #[test]
@@ -1770,7 +1788,7 @@ mod tests {
         type_words(&mut run, &["bàn"], Reach::LastWord);
         type_slip(&mut run, "gõ", &[("gỗ", 1.0)], FIX_MARGIN);
         type_words(&mut run, &["lim"], Reach::LastWord);
-        assert_eq!(run.offer(), None);
+        assert_eq!(run.offer(ToneStyle::New), None);
     }
 
     #[test]
@@ -1780,7 +1798,7 @@ mod tests {
             type_words(&mut run, &["bàn"], Reach::LastWord);
             type_slip(&mut run, gõ, &[("gỗ", 1.0)], FIX_MARGIN);
             type_words(&mut run, &["lim"], Reach::LastWord);
-            run.offer().cloned()
+            run.offer(ToneStyle::New)
         };
         let plain = Run::new(Typing::new(&t), 0.99).fixing(Some(FIX_MARGIN));
         assert_eq!(type_bàn_gõ_lim(plain, "gõ"), None);
@@ -1800,13 +1818,13 @@ mod tests {
         type_words(&mut run, &["bàn"], Reach::LastWord);
         type_slip(&mut run, "gõ", &[("gỗ", 1.0)], FIX_MARGIN);
         type_words(&mut run, &["lim"], Reach::LastWord);
-        assert!(run.offer().is_some());
+        assert!(run.offer(ToneStyle::New).is_some());
         let mut popped = run.clone();
         type_words(&mut run, &["đẹp"], Reach::LastWord);
-        assert_eq!(run.offer(), None);
+        assert_eq!(run.offer(ToneStyle::New), None);
         popped.pop();
-        assert_eq!(popped.offer(), None);
-        assert_eq!(popped.take_offer(), None);
+        assert_eq!(popped.offer(ToneStyle::New), None);
+        assert_eq!(popped.take_offer(ToneStyle::New), None);
         assert_eq!(popped.shown(), strings(&["bàn", "gõ"]));
     }
 
@@ -1817,11 +1835,14 @@ mod tests {
         type_words(&mut run, &["bàn"], Reach::LastWord);
         type_slip(&mut run, "gõ", &[("gỗ", 1.0)], FIX_MARGIN);
         type_words(&mut run, &["lim"], Reach::LastWord);
-        assert_eq!(run.take_offer().map(|o| o.word), Some("gỗ".to_string()));
+        assert_eq!(
+            run.take_offer(ToneStyle::New).map(|o| o.word),
+            Some("gỗ".to_string())
+        );
         assert_eq!(run.shown(), strings(&["bàn", "gỗ", "lim"]));
         assert_eq!(run.change(true, Reach::Run, ToneStyle::New), None);
         assert_eq!(run.last_fix(), None);
-        assert_eq!(run.take_offer(), None, "taken once");
+        assert_eq!(run.take_offer(ToneStyle::New), None, "taken once");
         type_words(&mut run, &["đẹp"], Reach::LastWord);
         assert_eq!(run.shown()[1], "gỗ", "later words go on from it");
     }

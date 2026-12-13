@@ -233,8 +233,8 @@ proptest! {
                     }
                 }
                 Op::Take => {
-                    let offered = run.offer().cloned();
-                    prop_assert_eq!(run.take_offer(), offered.clone());
+                    let offered = run.offer(ToneStyle::New);
+                    prop_assert_eq!(run.take_offer(ToneStyle::New), offered.clone());
                     if let Some(o) = offered {
                         // The word before the last, which a slip left as typed.
                         prop_assert_eq!(o.at + 2, field.len());
