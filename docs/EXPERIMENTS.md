@@ -7944,3 +7944,20 @@ was wrong.
 Conclusion: `near_plain` takes under 0.15 ms for every call measured, far inside the 1 ms budget,
 so Ngó Sen can look for two- and three-key slips on every Space. Typing the forms found back into
 spellings, and scoring them, is Ngó Sen's cost and is not measured here.
+
+## 2026-12-13 · Units of the `Run::push_slip` margin
+
+Not a measurement: what the margin an input method passes to `Run::push_slip` means, so that it is
+tuned in the right units. The margin is in nats, as `FIX_MARGIN` (4.0) and `MARKS_MARGIN` (12.0): the
+summed log-probability of the trigrams ending at the word (only the words before it, since it is
+the last word of the run when pushed), with the near word less `NEARBY_SCALE` (2.0) times its cost,
+against keeping the word as the best of its readings. A near word whose cost is `c` units above
+another's needs `2c` more nats of context. A ratio of 30 between the two words' probabilities is
+3.4 nats; 1,000 is 6.9.
+
+The cost, and with it how near a touch must be, is the input method's. Ngó Sen's Android keyboard
+plans to weigh only touches outside 85 % of the key (near odds at least 0.932) and to tune the margin
+on held-out subtitles with its tap bench; that measurement belongs to Ngó Sen.
+
+On the test table: `bàn` for `bạn` after `cái` wins by 12.26 nats at cost 1; `gỗ` for `gõ` after
+`bạn thích` loses by 2.69 (`run::tests::a_slip_into_a_known_word_is_fixed_by_the_words_before`).

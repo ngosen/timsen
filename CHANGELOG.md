@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Run::push_slip` fixes a word the table knows that a slip typed in place of another known word
+  (`đàn` for `đang`), from the words before it only, when a word near its keys wins over keeping it
+  by the margin the input method gives. A word with a capital letter stays as typed. It returns the
+  best fix weighed, made or not, so that a close call can be told apart.
 - `Table::near_plain` finds the unmarked forms the table knows a few substituted letters away from
   a typed word, each place only to the letters the caller allows there and at their cost, so an
   input method can fix two- and three-key slips. It walks the forms by prefix: under 0.15 ms per
