@@ -6,6 +6,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Run::offering` lets the word after one that `Run::push_slip` left as typed weigh its fix again,
+  now with words on both sides, and offer it when it wins by the margin the input method gives.
+  `Run::offer` holds it, spelled in the tone style asked for, until the next syllable;
+  `Run::take_offer` makes it once the user picks it. A word the user has moved on from is never
+  changed unasked (`bàn gõ lim` offers `gỗ`).
 - `Run::push_slip` fixes a word the table knows that a slip typed in place of another known word
   (`đàn` for `đang`), from the words before it only, when a word near its keys wins over keeping it
   by the margin the input method gives. A word with a capital letter stays as typed. It returns the
