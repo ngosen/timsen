@@ -6,6 +6,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Personal::learned_count` says how many times a word was learned, whether the table has it or
+  not; `Personal::new_words` lists only the words the table lacks.
 - `Run::offering` lets the word after one that `Run::push_slip` left as typed weigh its fix again,
   now with words on both sides, and offer it when it wins by the margin the input method gives.
   `Run::offer` holds it, spelled in the tone style asked for, until the next syllable;
