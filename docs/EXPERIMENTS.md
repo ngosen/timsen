@@ -7961,3 +7961,29 @@ on held-out subtitles with its tap bench; that measurement belongs to Ngó Sen.
 
 On the test table: `bàn` for `bạn` after `cái` wins by 12.26 nats at cost 1; `gỗ` for `gõ` after
 `bạn thích` loses by 2.69 (`run::tests::a_slip_into_a_known_word_is_fixed_by_the_words_before`).
+
+## 2026-12-14 · A swap's bonus against the runner
+
+Question: Ngó Sen's Android keyboard leaves `vfi`, `gfi`, `ddso`, `chsu` (the tone key typed before
+the vowel) as typed and only offers `vì`, `gì`, `đó`, `chú`. The swap reading wins, but a rival
+that drops a key (`fi` for `vfi`) sits within the runner margin; the swap's keep bonus counted only
+against keeping the keys. Change: under split margins, `over_runner` is the larger of the scores'
+gap and the gap with each word's keep bonus added.
+
+Measured with Ngó Sen's Android tap bench (wide fixing on), on held-out subtitles and sets built
+from them; the bench, sets and raw logs are Ngó Sen's. Predicted before the run: rescues stay those
+of a first variant that always added the bonus (subtitles +675), broken words on subtitles 8–20,
+on four foreign-text sets 0–2.
+
+| Set | Rescued | Broken |
+| --- | --- | --- |
+| Subtitles, 2 sets (~400k words, touches σ 22 and 20 px low) | 675 | 14 |
+| Foreign text, 4 sets | 55 | 1 |
+| 3,000 sentences, first word typed tone-early, σ 0 | 247 | 1 |
+| 3,000 sentences, any word typed tone-early, σ 0 | 113 | 0 |
+
+As predicted. The broken words are mostly names or foreign words made Vietnamese (`soran` to oán,
+`hiro` to hỏi, `en` to em) and one slang word (`mịa` to mại). The first variant, which also let a
+runner's bonus lower the margin, broke 45 on subtitles, most of them words left as typed that the
+scores alone had fixed; taking the larger of the two gaps removed those.
+

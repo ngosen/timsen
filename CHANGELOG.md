@@ -47,6 +47,13 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   restores the same. Each read goes through the owner, so a key on Ngó Sen's table takes about a
   fifth longer than on a table of its own: 0.09 against 0.07 ms at p50, 0.51 against 0.42 at p95.
 
+### Changed
+
+- With split margins (`Run::fixing_split`), a nearby word with a keep bonus, such as keys swapped
+  into it, now beats a runner without one by that bonus too, so `vfi` is fixed to `vì` rather than
+  held back by `fi`. A runner with a bonus of its own is weighed as before, and the single margin
+  of `Run::fixing` does not change.
+
 ## 0.1.2 - 2026-12-09
 
 ### Added
