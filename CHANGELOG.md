@@ -6,6 +6,10 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Run::push_misspelled` fixes a word the table knows though its keys spell no word of the
+  language (`cso`, typed for `có` with the tone key early) as `Run::push_slip` does, except that a
+  capital first letter does not mark a name: a keyboard capitalizes the first word, so `Cso` is
+  fixed to `Có`. Words in capitals, or with a capital inside, are still left as typed.
 - `Run::context` gives the words a run carries from the run before, which `Run::shown` leaves out.
 - `with_style` spells a word from the table in the old or new tone place, for a caller that takes a
   word from elsewhere than `Run` or `Completer`.
