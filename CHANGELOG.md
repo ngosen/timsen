@@ -6,6 +6,7 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Run::context` gives the words a run carries from the run before, which `Run::shown` leaves out.
 - `with_style` spells a word from the table in the old or new tone place, for a caller that takes a
   word from elsewhere than `Run` or `Completer`.
 - `Personal::learned_count` says how many times a word was learned, whether the table has it or
