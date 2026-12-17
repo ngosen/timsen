@@ -4,6 +4,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-18
+
 ### Added
 
 - `Run::push_misspelled` fixes a word the table knows though its keys spell no word of the
@@ -53,6 +55,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- `Fix` has two new public fields, `over_keep` and `over_runner`. Existing `Fix` struct literals
+  need both fields to compile, so this release is `0.2.0` rather than `0.1.3`.
 - With split margins (`Run::fixing_split`), a nearby word with a keep bonus, such as keys swapped
   into it, now beats a runner without one by that bonus too, so `vfi` is fixed to `vì` rather than
   held back by `fi`. A runner with a bonus of its own is weighed as before, and the single margin
