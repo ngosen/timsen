@@ -7987,3 +7987,37 @@ As predicted. The broken words are mostly names or foreign words made Vietnamese
 runner's bonus lower the margin, broke 45 on subtitles, most of them words left as typed that the
 scores alone had fixed; taking the larger of the two gaps removed those.
 
+
+## 2026-12-18 · An English word read as typed, at a cost
+
+Question: with marks added, Ngó Sen gives an English word typed as its letters the table's marks
+when the table knows a reading (`it` to ít, `that` to thật, `but` to bút), whatever the words
+around it are. A hard rule on the input method's side (keep it as typed after another English
+word) chained through plain Vietnamese that spells English words (`tap hop tat ca` stayed plain)
+and broke 203 words in 6,000 sentences typed with no marks. Change: `Typing::or_as_typed` lets the
+caller give such a syllable one more candidate, read as typed and scored as a word the table does
+not know less a cost, so the words around it decide.
+
+Cost tuned on even sentences of four 6,000-sentence probe sets (clean keys, learning off) and
+reported on the odd ones; predicted before each run. Held-out halves, rescued / broken against
+the input method without the change:
+
+| Set (3,000 sentences) | Hard rule | Cost 6 |
+| --- | --- | --- |
+| English among Vietnamese | 51 / 0 | 56 / 0 |
+| Marks typed on ~70% of words | 3 / 9 | 3 / 3 |
+| Full Telex | 3 / 0 | 3 / 1 |
+| No marks typed | 9 / 115 | 4 / 15 |
+
+Then Ngó Sen's Android tap bench (touches, app settings) with cost 6. Predicted: 400–900 rescued
+on the English-among-Vietnamese set, 2–15 Vietnamese words broken per subtitle set.
+
+| Set | Rescued | Broken | Vietnamese words broken |
+| --- | --- | --- | --- |
+| Subtitles, 3 sets (~606k words) | 42 | 1 | 1 |
+| English among Vietnamese (468k words, 54k English) | 277 | 14 | 7 |
+
+Rescues were lower than predicted (277: about 40% of the English words that got marks), broken
+Vietnamese words fewer (1 on subtitles). Most of the 14 broken on the English set are slips the
+input method no longer fixes (`dfi` for đi, `kyoon` for luôn): an English word read as typed next
+to them gives weaker context. `that` to thật (3) goes the other way.
