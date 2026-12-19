@@ -786,8 +786,10 @@ impl<'t> Run<'t> {
         };
         let mut wanted = guess[self.context.len() + from..].to_vec();
         // A fix went in with its mark placed as the table places it, and the guess keeps marks.
+        // One to the very word typed keeps the mark where the user put it.
         for (word, typed) in wanted.iter_mut().zip(&self.fixed[from..]) {
             if let Some(typed) = typed
+                && word != typed
                 && let Some(fix) = fix_case(typed, &tone::with_style(&word.to_lowercase(), style))
             {
                 *word = fix;
@@ -1170,6 +1172,22 @@ mod tests {
             let back = run.change(false, Reach::Run, ToneStyle::Old).unwrap();
             assert_eq!(back.new, strings(&[typed]));
         }
+    }
+
+    #[test]
+    fn a_fix_to_the_word_typed_leaves_its_mark_where_the_user_put_it() {
+        let t = table();
+        let mut run = Run::new(Typing::new(&t), 0.99).fixing(Some(FIX_MARGIN));
+        type_words(&mut run, &["chúc", "anh"], Reach::Run);
+        let nearby = [Nearby {
+            word: "khoe",
+            cost: 1.0,
+            keep_bonus: 6.0,
+            later_bonus: 0.0,
+        }];
+        run.push_slip("khoẻ", None, &nearby, 4.0);
+        assert_eq!(run.last_fix(), Some(2), "the word typed won");
+        assert_eq!(run.change(false, Reach::Run, ToneStyle::Old), None);
     }
 
     #[test]
