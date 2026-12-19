@@ -9,6 +9,11 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 - `Typing::or_as_typed` lets a syllable typed without marks, such as an English word, also be read
   as typed at a cost the caller gives, so the words around it decide.
 
+### Fixed
+
+- `Run::change` spells a word it fixed in the tone style asked for: `khỏe` in the old style, where it
+  gave `khoẻ`.
+
 ## 0.2.0 - 2026-12-18
 
 ### Added

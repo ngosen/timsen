@@ -785,6 +785,14 @@ impl<'t> Run<'t> {
             self.typing.guess(style)
         };
         let mut wanted = guess[self.context.len() + from..].to_vec();
+        // A fix went in with its mark placed as the table places it, and the guess keeps marks.
+        for (word, typed) in wanted.iter_mut().zip(&self.fixed[from..]) {
+            if let Some(typed) = typed
+                && let Some(fix) = fix_case(typed, &tone::with_style(&word.to_lowercase(), style))
+            {
+                *word = fix;
+            }
+        }
         let live = n.saturating_sub(WINDOW).max(from);
         for i in from..live {
             if let Some(reading) = &self.readings[i] {
@@ -1132,6 +1140,36 @@ mod tests {
             (change.old, change.new),
             (strings(&["Phmi"]), strings(&["Phím"]))
         );
+    }
+
+    #[test]
+    fn a_fix_is_spelled_in_the_tone_style_asked_for() {
+        let t = table();
+        for (typed, new, old) in [
+            ("khaor", "khoẻ", "khỏe"),
+            ("Khaor", "Khoẻ", "Khỏe"),
+            ("KHAOR", "KHOẺ", "KHỎE"),
+        ] {
+            let mut run = Run::new(Typing::new(&t), 0.99).fixing(Some(FIX_MARGIN));
+            type_words(&mut run, &["chúc", "anh"], Reach::Run);
+            let nearby = [Nearby {
+                word: "khoẻ",
+                cost: 1.0,
+                keep_bonus: 0.0,
+                later_bonus: 0.0,
+            }];
+            run.push_nearby(typed, &nearby);
+            assert_eq!(run.last_fix(), Some(2));
+            let change = run.change(false, Reach::Run, ToneStyle::New).unwrap();
+            assert_eq!(change.new, strings(&[new]));
+            let change = run.change(false, Reach::Run, ToneStyle::Old).unwrap();
+            assert_eq!(change.new, strings(&[old]));
+            assert!(run.apply(&change));
+            assert_eq!(run.change(true, Reach::Run, ToneStyle::Old), None);
+            assert!(run.undo_fix());
+            let back = run.change(false, Reach::Run, ToneStyle::Old).unwrap();
+            assert_eq!(back.new, strings(&[typed]));
+        }
     }
 
     #[test]
