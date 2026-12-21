@@ -6,6 +6,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Table::count` gives how often a word occurs, case and tone place aside, as a prior for a
+  caller that weighs a whole vocabulary, such as a swipe decoder.
 - `Typing::or_as_typed` lets a syllable typed without marks, such as an English word, also be read
   as typed at a cost the caller gives, so the words around it decide.
 
