@@ -8,7 +8,6 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 - `Personal::learned_words` lists every learned word with its count, table words included, where
   `new_words` lists only the words the table lacks.
-
 - `Table::count` gives how often a word occurs, case and tone place aside, as a prior for a
   caller that weighs a whole vocabulary, such as a swipe decoder.
 - `Typing::or_as_typed` lets a syllable typed without marks, such as an English word, also be read
