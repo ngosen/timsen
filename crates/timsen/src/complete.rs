@@ -273,13 +273,47 @@ impl Completer {
         least: [f64; 2],
         style: ToneStyle,
     ) -> Vec<String> {
+        self.runs(
+            personal, context, typed, keys, words, n, least, style, false,
+        )
+    }
+
+    /// As [`Completer::phrases`], with only first words `typed` has every letter of, marks aside
+    /// (`cong` → công ty, not `con` → công ty): a longer word takes no place from them.
+    #[allow(clippy::too_many_arguments)]
+    pub fn whole_phrases(
+        &self,
+        personal: &Personal,
+        context: &[&str],
+        typed: &str,
+        words: usize,
+        n: usize,
+        least: [f64; 2],
+        style: ToneStyle,
+    ) -> Vec<String> {
+        self.runs(personal, context, typed, "", words, n, least, style, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn runs(
+        &self,
+        personal: &Personal,
+        context: &[&str],
+        typed: &str,
+        keys: &str,
+        words: usize,
+        n: usize,
+        least: [f64; 2],
+        style: ToneStyle,
+        whole: bool,
+    ) -> Vec<String> {
         let source = Source::Learned(personal);
         if n == 0 || words < 2 || typed.is_empty() || self.plain.len() != source.table().len() {
             return Vec::new();
         }
         let (u, v) = source.context_ids(context);
         let mut runs: Vec<(f64, Vec<u32>)> = Vec::new();
-        for (p1, w) in self.first_words(source, u, v, typed, keys) {
+        for (p1, w) in self.first_words(source, u, v, typed, keys, whole) {
             for (p2, x) in self.scored_after(source, v, w) {
                 if p2 < least[0] || runs.iter().filter(|r| r.1[0] == w).count() == PHRASE_NEXT {
                     break;
@@ -308,7 +342,7 @@ impl Completer {
     }
 
     /// The words of the table `typed` is or grows into that score highest after `u v`, at most
-    /// [`PHRASE_FIRST`], each with its score.
+    /// [`PHRASE_FIRST`], each with its score; with `whole`, only those it has every letter of.
     fn first_words(
         &self,
         source: Source,
@@ -316,6 +350,7 @@ impl Completer {
         v: u32,
         typed: &str,
         keys: &str,
+        whole: bool,
     ) -> Vec<(f64, u32)> {
         let typed_low = typed.to_lowercase();
         let keys = keys.to_lowercase();
@@ -333,6 +368,9 @@ impl Completer {
             composed || (!keys.is_empty() && word.starts_with(&keys))
         };
         let mut ids: Vec<u32> = self.starting_with(&first).to_vec();
+        if whole {
+            ids.retain(|&id| *self.plain[id as usize] == *first);
+        }
         if !keys.is_empty() && keys != first {
             ids.extend_from_slice(self.starting_with(&keys));
         }

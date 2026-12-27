@@ -6,6 +6,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `Completer::whole_phrases` gives the phrases whose first word has just the letters typed, where
+  `phrases` also goes on from longer words.
 - `Personal::learned_words` lists every learned word with its count, table words included, where
   `new_words` lists only the words the table lacks.
 - `Dictionary::forget_learned` and `Personal::forgot_learned` forget what was learned of any word,

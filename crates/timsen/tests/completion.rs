@@ -452,6 +452,25 @@ fn phrases_go_on_from_the_word_typed_with_the_words_that_follow_it() {
 }
 
 #[test]
+fn whole_phrases_begin_with_the_letters_typed_and_no_longer_word() {
+    let t = table();
+    let p = Personal::new(&t);
+    let c = Completer::new(&t);
+    let least = [0.0, 1.1];
+    let whole = |typed: &str| c.whole_phrases(&p, &[], typed, 2, 3, least, ToneStyle::New);
+    // chúc grows from "chu", so only `phrases` goes on from it.
+    let grown = c.phrases(&p, &[], "chu", "chu", 2, 3, least, ToneStyle::New);
+    assert!(grown.iter().any(|w| w.starts_with("chúc ")), "{grown:?}");
+    let chu = whole("chu");
+    assert!(!chu.iter().any(|w| w.starts_with("chúc ")), "{chu:?}");
+    assert_eq!(whole("chuc")[0], "chúc anh");
+    assert_eq!(whole("Chúc")[0], "Chúc anh");
+    // Marks typed still narrow the word.
+    assert!(whole("chùc").is_empty());
+    assert!(whole("").is_empty());
+}
+
+#[test]
 fn the_whole_words_weigh_the_word_typed_against_longer_ones() {
     let t = table();
     let p = Personal::new(&t);
