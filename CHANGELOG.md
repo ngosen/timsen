@@ -4,6 +4,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-28
+
 ### Added
 
 - `Personal::learned_words` lists every learned word with its count, table words included, where
