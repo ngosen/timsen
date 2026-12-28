@@ -516,7 +516,7 @@ impl Completer {
         keys: &str,
     ) -> Option<f64> {
         let (raw, all) = self.prefix_sums(Source::Table(table), context, typed, keys)?;
-        (all > 0.0).then(|| raw / all)
+        (all > 0.0).then_some(raw / all)
     }
 
     /// The weight after `context` of every word that grows from the keys as pressed or from what
@@ -664,7 +664,7 @@ impl Completer {
                 words.push(tone::with_style(source.word(id), style));
             }
         }
-        (all > 0.0).then(|| (words, whole / all))
+        (all > 0.0).then_some((words, whole / all))
     }
 
     /// The words whose unmarked form starts with either prefix (an empty one adds none), each once:

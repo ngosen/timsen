@@ -4,6 +4,8 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-28
+
 ### Added
 
 - `Personal::learned_words` lists every learned word with its count, table words included, where
@@ -14,6 +16,12 @@ All notable changes to Tim Sen. The format follows [Keep a Changelog](https://ke
   caller that weighs a whole vocabulary, such as a swipe decoder.
 - `Typing::or_as_typed` lets a syllable typed without marks, such as an English word, also be read
   as typed at a cost the caller gives, so the words around it decide.
+
+### Changed
+
+- `Typing` and `Run` are no longer `UnwindSafe`, since they may hold the caller's closure of
+  `Typing::or_as_typed`. A crate that captures one in `catch_unwind` has to wrap it in
+  `AssertUnwindSafe`, so this release is `0.3.0` rather than `0.2.1`.
 
 ### Fixed
 
