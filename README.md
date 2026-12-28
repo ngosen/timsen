@@ -8,6 +8,7 @@
 [![Rust](https://img.shields.io/badge/rust-1.88%2B-1f6e5c)](crates/timsen)
 [![Python](https://img.shields.io/badge/python-3.11%2B-1f6e5c)](pyproject.toml)
 [![Status](https://img.shields.io/badge/status-%C4%91ang%20ph%C3%A1t%20tri%E1%BB%83n-c9a96e)](#tien-do)
+[![Stars](https://img.shields.io/github/stars/ngosen/timsen?style=flat&label=stars&color=c9a96e)](https://github.com/ngosen/timsen/stargazers)
 
 [Bản đầu tiên](#ban-dau-tien) · [Tiến độ](#tien-do) · [Cách hoạt động](#cach-hoat-dong) ·
 [Bảng & độ chính xác](#bang-va-do-chinh-xac) · [Crate Rust](#crate-rust) ·
